@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only hooks for adb-driven device checks. Not present in release builds. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:networkSecurityConfig="@xml/network_security_config">
+        <receiver
+            android:name=".debug.DebugCommandReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="app.stickerdock.debug.COMMAND" />
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".debug.ShowcaseActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <activity
+            android:name=".create.CreateStickerActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            tools:replace="android:exported" />
+        <activity
+            android:name=".create.CreateVideoStickerActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            tools:replace="android:exported" />
+        <!-- Debug/QA builds only: a plain field that logs what a keyboard commits, for on-device keyboard
+             checks without touching any messaging app. Declared here so it is absent from release. -->
+        <activity
+            android:name=".keyboard.KeyboardTestActivity"
+            android:exported="true"
+            android:label="Keyboard test"
+            android:showWhenLocked="true"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+    </application>
+</manifest>

@@ -1,0 +1,513 @@
+import kotlin.Boolean;
+
+-- Sticker-first library: one row + one file per unique sticker (sha256 of stored WebP bytes).
+-- Packs are ordered collections that reference stickers; a sticker may live in many packs.
+CREATE TABLE sticker (
+    id TEXT NOT NULL PRIMARY KEY,
+    sha256 TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL,                 -- STATIC | ANIMATED
+    rating TEXT NOT NULL DEFAULT 'GENERAL', -- GENERAL | ADULT (18+ humor lane)
+    vault INTEGER AS Boolean NOT NULL DEFAULT 0, -- private, never synced or shared publicly
+    byte_size INTEGER NOT NULL,
+    frame_count INTEGER NOT NULL DEFAULT 1,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    label TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',      -- normalized, space separated
+    emojis TEXT NOT NULL DEFAULT '',    -- up to 3, comma separated
+    origin TEXT NOT NULL,               -- IMPORT | CREATE | DISCOVER | SHARE | RESTORE
+    origin_ref TEXT,                    -- discover id, archive/pack name or source file name
+    favorite INTEGER AS Boolean NOT NULL DEFAULT 0,
+    use_count INTEGER NOT NULL DEFAULT 0,
+    last_used_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,                 -- soft delete enables undo; purged later
+    dhash INTEGER,                      -- 64-bit difference hash of the first frame (near-duplicate check)
+    auto_tags TEXT NOT NULL DEFAULT '', -- words read on the sticker + label/emoji words (on device), search only
+    auto_tagged_at INTEGER,             -- when auto_tags were computed; NULL = still to do
+    auto_caption TEXT NOT NULL DEFAULT '', -- caption read on the sticker; shown only while the user gave no name
+    auto_tag_version INTEGER NOT NULL DEFAULT 0 -- AutoTags.VERSION that produced auto_tags/auto_caption
+);
+
+CREATE INDEX sticker_browse ON sticker(deleted_at, kind, created_at);
+CREATE INDEX sticker_recent ON sticker(last_used_at);
+
+-- Personal Discover bookmarks contain identifiers only. Sticker files stay on Discover until explicitly saved.
+CREATE TABLE discover_like (
+    remote_id TEXT NOT NULL PRIMARY KEY,
+    sha256 TEXT NOT NULL,
+    rating TEXT NOT NULL,
+    liked_at INTEGER NOT NULL
+);
+CREATE INDEX discover_like_sha ON discover_like(sha256);
+
+-- Like changes waiting to go to the person's other phones: the last one per sticker. Never a vault sticker.
+CREATE TABLE like_change (
+    remote_id TEXT NOT NULL PRIMARY KEY,
+    liked INTEGER AS Boolean NOT NULL,
+    first_merge INTEGER AS Boolean NOT NULL DEFAULT 0, -- queued when sync was turned on: kept even if unliked elsewhere
+    changed_at INTEGER NOT NULL
+);
+
+CREATE TABLE pack (
+    id TEXT NOT NULL PRIMARY KEY,       -- also the WhatsApp sticker_pack_identifier
+    name TEXT NOT NULL,
+    publisher TEXT NOT NULL DEFAULT 'StickerDock',
+    kind TEXT NOT NULL,
+    rating TEXT NOT NULL DEFAULT 'GENERAL',
+    vault INTEGER AS Boolean NOT NULL DEFAULT 0,
+    tray_sticker_id TEXT,
+    data_version INTEGER NOT NULL DEFAULT 1, -- WhatsApp image_data_version; bump on any visual change
+    on_shelf INTEGER AS Boolean NOT NULL DEFAULT 0, -- exposed to WhatsApp's provider
+    origin TEXT NOT NULL,               -- USER | IMPORT | DISCOVER
+    remote_id TEXT,                     -- Discover pack id for followed packs
+    remote_version INTEGER,
+    follow_updates INTEGER AS Boolean NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX pack_remote ON pack(remote_id) WHERE remote_id IS NOT NULL;
+
+CREATE TABLE pack_item (
+    pack_id TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+    sticker_id TEXT NOT NULL REFERENCES sticker(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (pack_id, sticker_id)
+);
+
+CREATE INDEX pack_item_sticker ON pack_item(sticker_id);
+
+-- Discover sticker ids a followed pack has already offered; updates only bring new ids (removed/deleted stay away).
+CREATE TABLE remote_offer (
+    pack_id TEXT NOT NULL REFERENCES pack(id) ON DELETE CASCADE,
+    remote_sticker_id TEXT NOT NULL,
+    PRIMARY KEY (pack_id, remote_sticker_id)
+);
+
+-- What a pack held each time it went to WhatsApp or changed after that. Hashes, not references: the pack or a sticker
+-- may be gone by now. Vault packs are never recorded. Bounded by prunePackHistory.
+CREATE TABLE pack_history (
+    id TEXT NOT NULL PRIMARY KEY,
+    pack_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    publisher TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    rating TEXT NOT NULL,
+    reason TEXT NOT NULL,               -- SENT | CHANGED
+    cover_sha TEXT,
+    sticker_shas TEXT NOT NULL,         -- in pack order, space separated
+    made_at INTEGER NOT NULL
+);
+
+CREATE INDEX pack_history_made ON pack_history(made_at);
+CREATE INDEX pack_history_pack ON pack_history(pack_id, made_at);
+
+-- Resumable imports (folder scans survive process death).
+CREATE TABLE import_session (
+    id TEXT NOT NULL PRIMARY KEY,
+    source TEXT NOT NULL,               -- tree/document URI or label
+    mode TEXT NOT NULL,                 -- FOLDER | ARCHIVE
+    state TEXT NOT NULL DEFAULT 'RUNNING', -- RUNNING | PAUSED | DONE | FAILED
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    message TEXT
+);
+
+CREATE TABLE import_item (
+    session_id TEXT NOT NULL REFERENCES import_session(id) ON DELETE CASCADE,
+    source_key TEXT NOT NULL,
+    outcome TEXT NOT NULL,              -- ADDED | DUPLICATE | REJECTED
+    sticker_id TEXT,
+    group_key TEXT,                     -- original pack name (EXIF) or folder; packs are built per group
+    reason TEXT,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, source_key)
+);
+
+-- ---------- stickers ----------
+insertSticker:
+INSERT INTO sticker(id, sha256, kind, rating, vault, byte_size, frame_count, duration_ms, label, tags, emojis,
+    origin, origin_ref, favorite, use_count, last_used_at, created_at, updated_at, deleted_at, dhash)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, NULL, ?);
+
+stickerHashes:
+SELECT id, dhash, frame_count, duration_ms FROM sticker WHERE dhash IS NOT NULL AND deleted_at IS NULL AND kind = ?;
+
+stickerById:
+SELECT * FROM sticker WHERE id = ?;
+
+stickerBySha:
+SELECT * FROM sticker WHERE sha256 = ?;
+
+-- A saved copy may predate the like, or already be in the library from another import.
+-- A Discover sticker the person moved to the vault: a like that comes back from sync must not show it outside.
+vaultHolds:
+SELECT id FROM sticker WHERE vault = 1 AND deleted_at IS NULL
+  AND (sha256 = :sha256 OR (origin = 'DISCOVER' AND origin_ref = :remoteId)) LIMIT 1;
+
+discoverLike:
+SELECT sha256 FROM discover_like WHERE remote_id = :remoteId;
+
+discoverLikeMatchingLocal:
+SELECT remote_id FROM discover_like WHERE rating = :rating AND (remote_id = :remoteId OR sha256 = :sha256) LIMIT 1;
+
+likedDiscoverOnly:
+SELECT d.remote_id FROM discover_like d
+WHERE (:includeAdult = 1 OR d.rating = 'GENERAL')
+AND NOT EXISTS (
+    SELECT 1 FROM sticker s WHERE s.favorite = 1 AND s.deleted_at IS NULL AND s.vault = 0 AND s.rating = d.rating
+      AND (s.sha256 = d.sha256 OR (s.origin = 'DISCOVER' AND s.origin_ref = d.remote_id))
+)
+ORDER BY d.liked_at DESC, d.remote_id;
+
+isDiscoverLiked:
+SELECT remote_id AS id FROM discover_like WHERE remote_id = :remoteId
+UNION ALL
+SELECT id FROM sticker
+WHERE favorite = 1 AND deleted_at IS NULL AND vault = 0 AND rating = :rating
+  AND (sha256 = :sha256 OR (origin = 'DISCOVER' AND origin_ref = :remoteId))
+LIMIT 1;
+
+insertDiscoverLike:
+INSERT OR IGNORE INTO discover_like(remote_id, sha256, rating, liked_at) VALUES (?, ?, ?, ?);
+
+linkDiscoverLike:
+UPDATE discover_like SET sha256 = :sha256 WHERE remote_id = :remoteId;
+
+deleteDiscoverLike:
+DELETE FROM discover_like WHERE remote_id = ?;
+
+discoverLikesMatchingLocal:
+SELECT remote_id FROM discover_like WHERE rating = :rating AND (remote_id = :remoteId OR sha256 = :sha256);
+
+deleteDiscoverLikesMatchingLocal:
+DELETE FROM discover_like WHERE rating = :rating AND (remote_id = :remoteId OR sha256 = :sha256);
+
+setLocalDiscoverFavorite:
+UPDATE sticker SET favorite = :favorite, updated_at = :now
+WHERE deleted_at IS NULL AND vault = 0 AND rating = :rating
+  AND (sha256 = :sha256 OR (origin = 'DISCOVER' AND origin_ref = :remoteId));
+
+-- ---------- likes on their way to the other phones ----------
+queueLikeChange:
+INSERT OR REPLACE INTO like_change(remote_id, liked, first_merge, changed_at) VALUES (?, ?, ?, ?);
+
+-- Everything liked now, as a first merge: Discover likes, and favourites that came from Discover. No vault stickers.
+queueAllLikes:
+INSERT OR REPLACE INTO like_change(remote_id, liked, first_merge, changed_at)
+SELECT remote_id, 1, 1, liked_at FROM discover_like
+UNION
+SELECT s.origin_ref, 1, 1, s.updated_at FROM sticker s
+WHERE s.favorite = 1 AND s.deleted_at IS NULL AND s.vault = 0 AND s.origin = 'DISCOVER' AND s.origin_ref IS NOT NULL
+  AND s.origin_ref NOT IN (SELECT remote_id FROM discover_like);
+
+likeChanges:
+SELECT * FROM like_change ORDER BY changed_at, remote_id;
+
+likeChangeCount:
+SELECT COUNT(*) FROM like_change;
+
+-- Only the change that was sent: a newer one made meanwhile stays queued.
+deleteLikeChange:
+DELETE FROM like_change WHERE remote_id = :remoteId AND liked = :liked AND changed_at = :changedAt;
+
+clearLikeChanges:
+DELETE FROM like_change;
+
+undeleteSticker:
+UPDATE sticker SET deleted_at = NULL, updated_at = :now WHERE id = :id;
+
+liveStickerIdBySha:
+SELECT id FROM sticker WHERE sha256 = ? AND deleted_at IS NULL;
+
+removeStickerFromPacks:
+DELETE FROM pack_item WHERE sticker_id = ?;
+
+browseStickers:
+SELECT * FROM sticker
+WHERE deleted_at IS NULL
+  AND (:kind IS NULL OR kind = :kind)
+  AND (:favoriteOnly = 0 OR favorite = 1)
+  AND (:includeAdult = 1 OR rating = 'GENERAL')
+  AND vault = :vault
+ORDER BY
+    CASE WHEN :sort = 'USED' THEN use_count END DESC,
+    CASE WHEN :sort = 'USED' THEN last_used_at END DESC,
+    CASE WHEN :sort = 'NAME' THEN (label = '') END ASC,
+    CASE WHEN :sort = 'NAME' THEN lower(label) END ASC,
+    CASE WHEN :sort = 'OLDEST' THEN created_at END ASC,
+    created_at DESC, id
+LIMIT :limit OFFSET :offset;
+
+setStickerVault:
+UPDATE sticker SET vault = :vault, updated_at = :now WHERE id = :id;
+
+packAdultCount:
+SELECT COUNT(*) FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+WHERE pi.pack_id = ? AND s.deleted_at IS NULL AND s.rating = 'ADULT';
+
+-- ---------- duplicates ----------
+stickerFingerprints:
+SELECT s.id, s.kind, s.rating, s.dhash, s.frame_count, s.duration_ms, s.use_count, s.favorite, s.created_at,
+    (SELECT COUNT(*) FROM pack_item pi WHERE pi.sticker_id = s.id) AS pack_count
+FROM sticker s
+WHERE s.deleted_at IS NULL AND s.dhash IS NOT NULL AND s.vault = :vault AND (:includeAdult = 1 OR s.rating = 'GENERAL');
+
+stickersMissingHash:
+SELECT id FROM sticker WHERE dhash IS NULL AND deleted_at IS NULL LIMIT :limit;
+
+setStickerHash:
+UPDATE sticker SET dhash = :dhash WHERE id = :id;
+
+packPositionsOf:
+SELECT pack_id, position FROM pack_item WHERE sticker_id = ?;
+
+-- The keeper of a merged duplicate group takes over the others' use counts, favourite flag and words.
+absorbSticker:
+UPDATE sticker SET use_count = :useCount, favorite = :favorite, last_used_at = :lastUsed,
+    label = :label, tags = :tags, emojis = :emojis, updated_at = :now
+WHERE id = :id;
+
+searchStickers:
+SELECT * FROM sticker
+WHERE deleted_at IS NULL
+  AND vault = :vault
+  AND (:includeAdult = 1 OR rating = 'GENERAL')
+  AND (:kind IS NULL OR kind = :kind)
+  AND (:favoriteOnly = 0 OR favorite = 1)
+  AND (label LIKE :pattern ESCAPE '\' OR tags LIKE :pattern ESCAPE '\' OR emojis LIKE :pattern ESCAPE '\'
+       OR auto_tags LIKE :pattern ESCAPE '\' OR auto_caption LIKE :pattern ESCAPE '\' OR origin_ref LIKE :pattern ESCAPE '\'
+       OR id IN (SELECT pi.sticker_id FROM pack_item pi JOIN pack p ON p.id = pi.pack_id WHERE p.name LIKE :pattern ESCAPE '\'))
+ORDER BY CASE WHEN label LIKE :pattern ESCAPE '\' THEN 0 WHEN tags LIKE :pattern ESCAPE '\' THEN 1
+    WHEN auto_caption LIKE :pattern ESCAPE '\' THEN 2 WHEN auto_tags LIKE :pattern ESCAPE '\' THEN 3 ELSE 4 END,
+    use_count DESC, created_at DESC
+LIMIT :limit;
+
+-- ---------- auto tags (on-device text recognition + labels) ----------
+autoTagQueue:
+SELECT id, emojis, label FROM sticker WHERE deleted_at IS NULL AND auto_tag_version < :version
+ORDER BY auto_tagged_at IS NOT NULL, last_used_at DESC, created_at DESC LIMIT :limit;
+
+setAutoTags:
+UPDATE sticker SET auto_tags = :autoTags, auto_caption = :caption, auto_tagged_at = :now, auto_tag_version = :version
+WHERE id = :id;
+
+autoTagCounts:
+SELECT
+    (SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL) AS total,
+    (SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL AND auto_tag_version >= :version) AS done;
+
+recentStickers:
+SELECT * FROM sticker
+WHERE deleted_at IS NULL AND last_used_at IS NOT NULL AND vault = :vault AND (:includeAdult = 1 OR rating = 'GENERAL')
+ORDER BY last_used_at DESC
+LIMIT :limit;
+
+-- Home's weekly recap (TODO 13): the stickers used since :since, most used first. Library stickers only (no vault).
+usedSince:
+SELECT * FROM sticker
+WHERE deleted_at IS NULL AND last_used_at >= :since AND vault = 0 AND (:includeAdult = 1 OR rating = 'GENERAL')
+ORDER BY use_count DESC, last_used_at DESC
+LIMIT :limit;
+
+-- How many stickers were used and how many were saved since :since, for the same recap.
+weekCounts:
+SELECT
+    (SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL AND last_used_at >= :since AND vault = 0
+        AND (:includeAdult = 1 OR rating = 'GENERAL')) AS used,
+    (SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL AND created_at >= :since AND vault = 0
+        AND (:includeAdult = 1 OR rating = 'GENERAL')) AS added;
+
+-- Discover ids of every sticker saved from Discover, deleted ones too (Home's "For you" offers neither again).
+discoverRefs:
+SELECT DISTINCT coalesce(origin_ref, '') FROM sticker WHERE origin = 'DISCOVER' AND origin_ref IS NOT NULL;
+
+countStickers:
+SELECT kind, COUNT(*) AS n FROM sticker WHERE deleted_at IS NULL AND vault = 0 GROUP BY kind;
+
+updateStickerMeta:
+UPDATE sticker SET label = :label, tags = :tags, emojis = :emojis, updated_at = :now WHERE id = :id;
+
+setStickerRating:
+UPDATE sticker SET rating = :rating, updated_at = :now WHERE id = :id;
+
+setFavorite:
+UPDATE sticker SET favorite = :favorite, updated_at = :now WHERE id = :id;
+
+markUsed:
+UPDATE sticker SET use_count = use_count + 1, last_used_at = :now WHERE id = :id;
+
+softDeleteSticker:
+UPDATE sticker SET deleted_at = :now, updated_at = :now WHERE id = :id;
+
+purgeableStickers:
+SELECT id FROM sticker WHERE deleted_at IS NOT NULL AND deleted_at < :before;
+
+purgeSticker:
+DELETE FROM sticker WHERE id = ?;
+
+-- ---------- packs ----------
+insertPack:
+INSERT INTO pack(id, name, publisher, kind, rating, vault, tray_sticker_id, data_version, on_shelf, origin,
+    remote_id, remote_version, follow_updates, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, NULL, 1, 0, ?, ?, ?, ?, ?, ?);
+
+packById:
+SELECT * FROM pack WHERE id = ?;
+
+packByRemoteId:
+SELECT * FROM pack WHERE remote_id = ?;
+
+adoptPack:
+UPDATE pack SET remote_id = :remoteId, origin = :origin WHERE id = :id;
+
+packSummaries:
+SELECT p.*,
+    (SELECT COUNT(*) FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+        WHERE pi.pack_id = p.id AND s.deleted_at IS NULL) AS item_count
+FROM pack p
+WHERE p.vault = :vault AND (:includeAdult = 1 OR p.rating = 'GENERAL')
+ORDER BY p.on_shelf DESC, p.updated_at DESC;
+
+shelfPacks:
+SELECT p.*,
+    (SELECT COUNT(*) FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+        WHERE pi.pack_id = p.id AND s.deleted_at IS NULL) AS item_count
+FROM pack p
+WHERE p.on_shelf = 1 AND p.vault = 0
+ORDER BY p.created_at;
+
+packsContaining:
+SELECT p.* FROM pack p JOIN pack_item pi ON pi.pack_id = p.id WHERE pi.sticker_id = ?;
+
+renamePack:
+UPDATE pack SET name = :name, data_version = data_version + 1, updated_at = :now WHERE id = :id;
+
+setPackTray:
+UPDATE pack SET tray_sticker_id = :trayId, data_version = data_version + 1, updated_at = :now WHERE id = :id;
+
+setPackShelf:
+UPDATE pack SET on_shelf = :onShelf, updated_at = :now WHERE id = :id;
+
+setPackRating:
+UPDATE pack SET rating = :rating, updated_at = :now WHERE id = :id;
+
+setPackFollow:
+UPDATE pack SET follow_updates = :follow, updated_at = :now WHERE id = :id;
+
+setPackRemoteVersion:
+UPDATE pack SET remote_version = :version, updated_at = :now WHERE id = :id;
+
+bumpPack:
+UPDATE pack SET data_version = data_version + 1, updated_at = :now WHERE id = :id;
+
+deletePack:
+DELETE FROM pack WHERE id = ?;
+
+-- ---------- pack items ----------
+addItem:
+INSERT OR IGNORE INTO pack_item(pack_id, sticker_id, position) VALUES (?, ?, ?);
+
+removeItem:
+DELETE FROM pack_item WHERE pack_id = ? AND sticker_id = ?;
+
+setItemPosition:
+UPDATE pack_item SET position = :position WHERE pack_id = :packId AND sticker_id = :stickerId;
+
+maxPosition:
+SELECT MAX(position) AS maxPos FROM pack_item WHERE pack_id = ?;
+
+countItems:
+SELECT COUNT(*) FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id WHERE pi.pack_id = ? AND s.deleted_at IS NULL;
+
+packStickers:
+SELECT s.* FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+WHERE pi.pack_id = ? AND s.deleted_at IS NULL
+ORDER BY pi.position, s.created_at;
+
+-- A pack card shows five thumbnails (with LIMIT 4 the fifth box stayed blank).
+packPreview:
+SELECT s.* FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+WHERE pi.pack_id = ? AND s.deleted_at IS NULL
+ORDER BY pi.position
+LIMIT 5;
+
+-- A pack name per sticker (oldest pack first), so a sticker without any words can be described by its pack.
+stickerPackNames:
+SELECT pi.sticker_id, p.name FROM pack_item pi JOIN pack p ON p.id = pi.pack_id
+WHERE p.vault = :vault AND (:includeAdult = 1 OR p.rating = 'GENERAL')
+ORDER BY p.created_at, p.id;
+
+isInPack:
+SELECT COUNT(*) FROM pack_item WHERE pack_id = ? AND sticker_id = ?;
+
+isLiveInPack:
+SELECT COUNT(*) FROM pack_item pi JOIN sticker s ON s.id = pi.sticker_id
+WHERE pi.pack_id = ? AND pi.sticker_id = ? AND s.deleted_at IS NULL;
+
+-- ---------- followed Discover packs ----------
+remoteOffered:
+SELECT remote_sticker_id FROM remote_offer WHERE pack_id = ?;
+
+insertRemoteOffer:
+INSERT OR IGNORE INTO remote_offer(pack_id, remote_sticker_id) VALUES (?, ?);
+
+-- ---------- pack history ----------
+insertPackHistory:
+INSERT OR IGNORE INTO pack_history(id, pack_id, name, publisher, kind, rating, reason, cover_sha, sticker_shas, made_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastPackHistory:
+SELECT * FROM pack_history WHERE pack_id = ? ORDER BY made_at DESC, rowid DESC LIMIT 1;
+
+packHistory:
+SELECT * FROM pack_history WHERE (:includeAdult = 1 OR rating = 'GENERAL') ORDER BY made_at DESC, rowid DESC;
+
+packHistoryById:
+SELECT * FROM pack_history WHERE id = ?;
+
+deletePackHistory:
+DELETE FROM pack_history WHERE id = ?;
+
+prunePackHistory:
+DELETE FROM pack_history
+WHERE id IN (SELECT id FROM pack_history WHERE pack_id = :packId ORDER BY made_at DESC, rowid DESC LIMIT -1 OFFSET :perPack)
+   OR id IN (SELECT id FROM pack_history ORDER BY made_at DESC, rowid DESC LIMIT -1 OFFSET :total);
+
+-- ---------- imports ----------
+insertImportSession:
+INSERT INTO import_session(id, source, mode, state, created_at, updated_at, message) VALUES (?, ?, ?, 'RUNNING', ?, ?, NULL);
+
+importSessionById:
+SELECT * FROM import_session WHERE id = ?;
+
+activeImportSessions:
+SELECT * FROM import_session WHERE state IN ('RUNNING', 'PAUSED') ORDER BY created_at DESC;
+
+setImportState:
+UPDATE import_session SET state = :state, message = :message, updated_at = :now WHERE id = :id;
+
+insertImportItem:
+INSERT OR REPLACE INTO import_item(session_id, source_key, outcome, sticker_id, group_key, reason, bytes) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+importItemKeys:
+SELECT source_key FROM import_item WHERE session_id = ?;
+
+importItemExists:
+SELECT COUNT(*) FROM import_item WHERE session_id = ? AND source_key = ?;
+
+importTotals:
+SELECT outcome, COUNT(*) AS n FROM import_item WHERE session_id = ? GROUP BY outcome;
+
+importAddedGroups:
+SELECT group_key, sticker_id FROM import_item
+WHERE session_id = ? AND outcome = 'ADDED' AND sticker_id IS NOT NULL
+ORDER BY group_key, rowid;
+
+convertedSticker:
+SELECT s.id FROM import_item i JOIN sticker s ON s.id = i.sticker_id
+WHERE i.session_id = :session AND i.source_key = :sha AND s.deleted_at IS NULL;
+
+deleteImportSession:
+DELETE FROM import_session WHERE id = ?;
