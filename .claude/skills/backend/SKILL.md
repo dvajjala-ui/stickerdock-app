@@ -23,5 +23,5 @@ storage (`/storage/v1`). The app talks to it with plain HTTPS and the public key
 - An unknown field or value: ignore it. A missing optional field: show the sticker without it.
 
 ## If the app needs something new
-Write down the field or action, its type and why, as a change to the contract. The platform adds it first. Don't work around it by reading a table
+Write down the field or action, its type and why, as a change to the contract. It is added there first. Don't work around it by reading a table
 or by guessing how stickers are made.
