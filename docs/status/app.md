@@ -3,6 +3,7 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+- 26 Dec, the [split Android workflow](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/51974801726) passed the JVM and Android tests, schema migration check and debug APK build.
 **Seen on the owner's S24:**
 - 24 Dec: the new Home and Discover with the live catalogue. Big stickers play; of 880 frames drawn while scrolling, 9.6% came late. A hold opens the
   preview with Send, Save, Like, More like this and Report.
