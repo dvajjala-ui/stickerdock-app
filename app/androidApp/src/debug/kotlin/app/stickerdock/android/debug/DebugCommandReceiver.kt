@@ -12,17 +12,22 @@ import app.stickerdock.android.whatsapp.RemoteStickerSource
 import app.stickerdock.android.whatsapp.WhatsAppDirectory
 import app.stickerdock.android.media.Normalized
 import app.stickerdock.android.media.StickerNormalizer
+import app.stickerdock.android.export.Exporters
+import app.stickerdock.android.imports.ArchiveImporter
 import app.stickerdock.android.sound.SoundMade
 import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
 import java.io.File
+import kotlinx.coroutines.runBlocking
 
 /**
  * Debug builds only. Lets adb drive device checks without touching the system pickers:
  *   adb shell am broadcast -a app.stickerdock.debug.COMMAND -p app.stickerdock.dev --es cmd import --es dir <name>
  *     imports files from <app external media>/<name>/ (push them there with adb first)
  *   --es cmd shelf --es pack <id> --ez on true      put a pack on/off the WhatsApp shelf
+ *   --es cmd open --es file <name>                   open <files>/<name> as a pack or backup file, like "Import" does
+ *   --es cmd pack_file --es pack <id>                write the pack's file, as sharing does, to <files>/pack.zip
  *   --es cmd stats                                   log library counts
  * Results go to logcat tag StickerDock and the in-app Diagnostics log.
  */
@@ -63,6 +68,16 @@ class DebugCommandReceiver : BroadcastReceiver() {
                         val packs = graph.library.packImported(groups, "From WhatsApp").size
                         log.record("debug", "import ${files.size} files from ${dir.name} in ${System.currentTimeMillis() - started} ms: " +
                             "$added added, $dup dup, $rejected rejected, $packs packs; reasons=$reasons")
+                    }
+                    "open" -> {
+                        val file = File(context.filesDir, requireNotNull(intent.getStringExtra("file")))
+                        val done = runBlocking { ArchiveImporter(context).import(Uri.fromFile(file)) }
+                        log.record("debug", "opened ${file.name}: ${done.describe()}; packs ${graph.library.shelfPacks().map { "${it.id} ${it.name}" }}")
+                    }
+                    "pack_file" -> {
+                        val made = Exporters.packArchive(context, requireNotNull(intent.getStringExtra("pack")))
+                        made.copyTo(File(context.filesDir, "pack.zip"), overwrite = true)
+                        log.record("debug", "pack file: ${made.length()} bytes")
                     }
                     "shelf" -> {
                         val id = requireNotNull(intent.getStringExtra("pack"))

@@ -52,6 +52,7 @@ In this order. Each step is useful without the next one.
 |---|---|---|---|
 | 1 | App | Keep a video's sound, record, pick a file, play, remove; hand it to WhatsApp; keep it in backup files | Android built. iPhone hands sounds over but can't make them yet |
 | 2 | App | Look at it on a phone with a new WhatsApp, in a real chat, with the owner there | Next. The phone's WhatsApp is new enough since 27 Dec (2.26.49.97) |
+| 2a | App | **Small test pack, "Chai Bolta Hai"**: 6 stickers of a talking chai glass, drawn by us, its mouth moves with the sound | Made 27 Dec, see below |
 | 3 | Owner | **Pilot: 10 stickers with the owner's or a friend's own voice**, made in the app, shared as a pack file. See whether people play them | Next after 2 |
 | 4 | Database | `sound_path`, `sound_sha256`, `sound_ms` on a published sticker, `sound_count` on a pack; first in `contracts/catalogue.json`. A sound has its own yes or no, and a takedown removes it with the sticker | After the pilot |
 | 5 | Admin | Hear a sound and approve or refuse it. No sound goes public unheard at first | With 4 |
@@ -60,6 +61,17 @@ In this order. Each step is useful without the next one.
 | 8 | App | Make sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and in packs taken over from other sticker apps | Any time after 2 |
 
 **Go on after the pilot if** people tap the sounds and ask for more. WhatsApp tells no app how often a sound was played, so ask the testers.
+
+## The test pack
+"Arre yaar!", "Chai?", "Bas kar bhai", "Kal pakka", "Salary aa gayi!", "Haan haan, samajh gaya". One to four seconds each, 6 to 12 KB of sound, 220 to 380 KB
+of picture. Everything is ours except the voice: that is this PC's Windows voice (Ravi), made higher. **It is a stand-in and may not be published**:
+whether Microsoft allows that has not been checked. The effects (till, sparkle, puff) are made from plain tones.
+
+It sits on the owner's PC in `work/sound-pilot` of the old repository, not in Git: `make.py` draws and mixes everything. Put a real recording in place of
+`voice/<name>.wav` and run it again: the mouth and the length follow the new voice.
+
+Two questions for the owner. Is this better than a still sticker with a sound? And does a drawn, moving character fit our rule that moving stickers
+come from real clips? The rule was written about still pictures that were made to move.
 
 ## First ideas for the pilot
 Own words, own voice, two to three seconds: "Arre yaar!", "Chai?", "Bas kar bhai", "Good morning ji" (sung badly), "Kal pakka", "Haan haan, samajh gaya",

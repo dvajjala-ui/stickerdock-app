@@ -7,6 +7,8 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 the sound of the video it is made from, a recording, or a file. It goes to WhatsApp with its pack and into backup and pack files.
 - On the owner's S24, in a test app: sounds were made from a stereo video, an `.m4a` and an `.opus`; a silent file was refused; a pack with
   sounds passed the checks WhatsApp's sample app makes; a changed sound replaced the old file.
+- Same phone, same day: the first test pack (6 moving stickers with sound) was opened from its pack file and passed the same checks. A pack file
+  made from it held the same pictures and sounds.
 - Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
 - **Nobody has seen it in WhatsApp yet,** and neither recording nor the two screens have been used on a phone.
 - Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
