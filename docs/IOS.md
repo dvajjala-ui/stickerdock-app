@@ -185,7 +185,7 @@ memory, put `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g` in `~/.gradle/gr
 
 Every push to `main` that changes `app/` or `contracts/` builds an unsigned device `.ipa` in
 `.github/workflows/release.yml` and attaches it to the rolling
-[`latest` release](https://github.com/dvajjala-ui/stickerlyv2/releases/tag/latest) as
+[`latest` release](https://github.com/dvajjala-ui/stickerdock-app/releases/tag/latest) as
 `StickerDock-ios-unsigned.ipa`. iOS only runs signed apps, so the file needs signing on the way in:
 
 1. Install [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io) on a PC or Mac. Both sign with your own
