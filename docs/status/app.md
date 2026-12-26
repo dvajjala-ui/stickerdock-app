@@ -8,7 +8,7 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - On the owner's S24, in a test app: sounds were made from a stereo video, an `.m4a` and an `.opus`; a silent file was refused; a pack with
   sounds passed the checks WhatsApp's sample app makes; a changed sound replaced the old file.
 - Same phone, same day: the first test pack (6 moving stickers with sound) was opened from its pack file and passed the same checks. A pack file
-  made from it held the same pictures and sounds.
+  made from it held the same pictures and sounds. Two more packs with sounds, of 10 and 6, passed too.
 - Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
 - **It works in WhatsApp:** on 27 Dec the owner added the test pack on the S24 (WhatsApp 2.26.49.97), tapped a sticker in a chat, and its sound played.
 - Not tried on a phone: recording, the sound card, the video switch, and whether a changed sound reaches a pack that was already added.

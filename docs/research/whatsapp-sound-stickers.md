@@ -11,6 +11,7 @@ People call them voice stickers. WhatsApp's name is sound stickers: a normal sti
 | Sticker apps can add a sound to any sticker in a pack since 10 Dec 2026. People add the pack the same way as before | [WhatsApp's wiki](https://github.com/WhatsApp/stickers/wiki/Sticker-Sounds) |
 | Needs WhatsApp 2.26.48.10 (Android) or 2.26.48.23 (iPhone). Older ones add the pack without sounds | Same |
 | WhatsApp's own maker reached testers on 25 Nov. On 11 Dec it was still being switched on, account by account | [WABetaInfo](https://wabetainfo.com/whatsapp-is-rolling-out-new-sound-sticker-messages-on-android/), [Android Headlines](https://www.androidheadlines.com/2026/12/whatsapp-sound-stickers-are-here-and-your-group-chats-are-about-to-get-louder.html) |
+| WhatsApp's own maker: sticker keyboard, "Create sticker", pick a video, then the sound button at the top: the video's own sound, a ready-made one, a file or a recording. It is switched on account by account, so the same version may not show it on every phone | WABetaInfo; [Hangout Bridges](https://hangout-bridges.com/whatsapp-sound-stickers-how-to-make/), which also reports WhatsApp saying on 9 Dec that everybody can make them now |
 | In a chat the sticker is silent and shows a small sound icon. A tap plays it, three times at most | WABetaInfo |
 | Reported as missing from WhatsApp Web and desktop on 4 Dec | [iGeeksBlog](https://www.igeeksblog.com/whatsapp-sound-stickers-iphone-android/) |
 
@@ -72,6 +73,16 @@ It sits on the owner's PC in `work/sound-pilot` of the old repository, not in Gi
 
 Two questions for the owner. Is this better than a still sticker with a sound? And does a drawn, moving character fit our rule that moving stickers
 come from real clips? The rule was written about still pictures that were made to move.
+
+**Second test pack, "Chai Reactions"** (27 Dec): the same glass with six real recordings, "Joke tha yaar" (joke drums), "Koi hai?" (crickets), "Horn OK please"
+(truck horn), "Ha ha ha!", "Uth ja bhai" (rooster), "Pet full" (burp). It passed the app's check on the S24.
+
+## Where free sounds come from
+- **[BigSoundBank](https://bigsoundbank.com/licenses.html)**, recorded by Joseph Sardin. CC0: may be changed and published, no credit needed. Used here: numbers 0433,
+  1470, 2721, 0490, 0283, 0242. **Look at the page of each sound**: the Wilhelm scream (0477) lacks the CC0 note the others carry, and it is a film actor's
+  voice, so it was left out. So were all recordings of children.
+- Wikimedia Commons has some too, each file with a licence of its own. CC BY needs a credit, which WhatsApp has no place for.
+- Sound from meme videos belongs to whoever made it, also when everybody uses it. Not for us.
 
 ## First ideas for the pilot
 Own words, own voice, two to three seconds: "Arre yaar!", "Chai?", "Bas kar bhai", "Good morning ji" (sung badly), "Kal pakka", "Haan haan, samajh gaya",
