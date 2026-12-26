@@ -10,7 +10,8 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - Same phone, same day: the first test pack (6 moving stickers with sound) was opened from its pack file and passed the same checks. A pack file
   made from it held the same pictures and sounds.
 - Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
-- **Nobody has seen it in WhatsApp yet,** and neither recording nor the two screens have been used on a phone.
+- **It works in WhatsApp:** on 27 Dec the owner added the test pack on the S24 (WhatsApp 2.26.49.97), tapped a sticker in a chat, and its sound played.
+- Not tried on a phone: recording, the sound card, the video switch, and whether a changed sound reaches a pack that was already added.
 - Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
   Android 9 can't make sounds. A single sticker sent without a pack has no sound: WhatsApp takes none that way.
 

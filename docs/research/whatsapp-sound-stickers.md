@@ -51,9 +51,9 @@ In this order. Each step is useful without the next one.
 | | Service | What | State |
 |---|---|---|---|
 | 1 | App | Keep a video's sound, record, pick a file, play, remove; hand it to WhatsApp; keep it in backup files | Android built. iPhone hands sounds over but can't make them yet |
-| 2 | App | Look at it on a phone with a new WhatsApp, in a real chat, with the owner there | Next. The phone's WhatsApp is new enough since 27 Dec (2.26.49.97) |
-| 2a | App | **Small test pack, "Chai Bolta Hai"**: 6 stickers of a talking chai glass, drawn by us, its mouth moves with the sound | Made 27 Dec, see below |
-| 3 | Owner | **Pilot: 10 stickers with the owner's or a friend's own voice**, made in the app, shared as a pack file. See whether people play them | Next after 2 |
+| 2 | App | Look at it on a phone with a new WhatsApp, in a real chat, with the owner there | Done 27 Dec: the owner tapped one in a chat and the sound played |
+| 2a | App | **Small test pack, "Chai Bolta Hai"**: 10 stickers of a talking chai glass, drawn by us, its mouth moves with the sound | Made 27 Dec, see below |
+| 3 | Owner | **Pilot: 10 stickers with the owner's or a friend's own voice**, made in the app, shared as a pack file. See whether people play them | Next: record the ten lines of the test pack |
 | 4 | Database | `sound_path`, `sound_sha256`, `sound_ms` on a published sticker, `sound_count` on a pack; first in `contracts/catalogue.json`. A sound has its own yes or no, and a takedown removes it with the sticker | After the pilot |
 | 5 | Admin | Hear a sound and approve or refuse it. No sound goes public unheard at first | With 4 |
 | 6 | App, website | A small speaker on stickers with sound, tap to hear, a "With sound" row in Discover; saving a pack brings its sounds | After 4 |
@@ -63,8 +63,8 @@ In this order. Each step is useful without the next one.
 **Go on after the pilot if** people tap the sounds and ask for more. WhatsApp tells no app how often a sound was played, so ask the testers.
 
 ## The test pack
-"Arre yaar!", "Chai?", "Bas kar bhai", "Kal pakka", "Salary aa gayi!", "Haan haan, samajh gaya". One to four seconds each, 6 to 12 KB of sound, 220 to 380 KB
-of picture. Everything is ours except the voice: that is this PC's Windows voice (Ravi), made higher. **It is a stand-in and may not be published**:
+"Arre yaar!", "Chai?", "Bas kar bhai", "Kal pakka", "Salary aa gayi!", "Haan haan, samajh gaya", "Good morning ji", "Meeting mein hoon",
+"Kahan ho?", "Sorry na". One to four seconds each, 4 to 12 KB of sound, 170 to 380 KB of picture. The first six also exist as a pack of their own. Everything is ours except the voice: that is this PC's Windows voice (Ravi), made higher. **It is a stand-in and may not be published**:
 whether Microsoft allows that has not been checked. The effects (till, sparkle, puff) are made from plain tones.
 
 It sits on the owner's PC in `work/sound-pilot` of the old repository, not in Git: `make.py` draws and mixes everything. Put a real recording in place of
