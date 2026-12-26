@@ -25,9 +25,8 @@ In `app/`, with JDK 21 and the Android SDK (`tools/dev-env.ps1` or `tools/dev-en
 
 Say what was seen on a real phone and what was only tested on a computer.
 
-## Your border
-Everything outside this repository is reached only through `contracts/`. If a task needs a change out there, write down what the contract
-should say and stop: don't rebuild it here, and don't guess how it works inside. What lies behind the contract, in short, is in the skill
+## Working in this repository
+Use this service's guide, tests and local copies of `contracts/`. Keep changes in this repository. If the task needs another service to change, record the contract and the change its owner needs to make. Use the [all-services workspace](https://github.com/dvajjala-ui/stickerdock-main) for work that spans repositories. What lies behind the contract, in short, is in the skill
 `backend`. Load it only when a task needs it.
 
 A comment like `TODO 14` names a request of the owner by its number:
