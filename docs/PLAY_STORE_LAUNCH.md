@@ -60,6 +60,8 @@ can be installed from Google Play. This page lists what is ready, what is missin
   owner still has to read them and put a mail address into `site/contact.js`; until then both point to the Report button.
 - **Indian law** ([research](https://github.com/dvajjala-ui/stickerdock-database/blob/main/docs/research/anonymous-accounts.md)): an app with uploads must name a person for complaints (a
   grievance officer). The data protection law's duties (notice, security, children, deletion) start on 13 May 2027.
+- **Microphone:** asked for only when someone taps Record for a sticker's sound. The sound stays on the phone and goes to WhatsApp with its pack.
+  The privacy page, this form and the iPhone's file have to say so before the release that has it.
 - **Data safety form:** declare honestly, the same as the iPhone's `PrivacyInfo.xcprivacy` and the privacy page. Using
   the app needs no account and we don't collect contacts, location or camera. What a person can choose to send, never
   for tracking or ads: submitted stickers and their words, an account id, an email only if they sign in with one; liked

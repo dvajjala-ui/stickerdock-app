@@ -1,5 +1,6 @@
 package app.stickerdock.ios.whatsapp
 
+import app.stickerdock.core.SoundRules
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
@@ -15,7 +16,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Everything WhatsApp needs for one pack, read from the library at send time (iOS packs are snapshots). */
-class PackSnapshot(val pack: PackInfo, val stickers: List<Pair<StickerItem, ByteArray>>, val trayPng: ByteArray?) {
+class PackSnapshot(val pack: PackInfo, val stickers: List<Pair<StickerItem, ByteArray>>, val trayPng: ByteArray?,
+                   /** Sticker id to its sound, for the stickers that have one. */
+                   val sounds: Map<String, ByteArray> = emptyMap()) {
     companion object {
         /** Reads the pack's stickers; [tray] turns the cover sticker into a 96 × 96 PNG. */
         fun read(library: Library, packId: String, tray: (ByteArray) -> ByteArray?): PackSnapshot {
@@ -24,7 +27,8 @@ class PackSnapshot(val pack: PackInfo, val stickers: List<Pair<StickerItem, Byte
             val stickers = items.map { item -> item to (library.files.read(item.id) ?: error("${item.title}: sticker file is missing")) }
             val coverId = pack.trayStickerId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
             val cover = stickers.firstOrNull { it.first.id == coverId }?.second
-            return PackSnapshot(pack, stickers, cover?.let(tray))
+            return PackSnapshot(pack, stickers, cover?.let(tray),
+                library.packSounds(packId).keys.mapNotNull { id -> library.sound(id)?.let { id to it.bytes } }.toMap())
         }
 
         /** Just the tray icon (cover sticker, else the first one), without reading the whole pack. */
@@ -66,6 +70,7 @@ object WhatsAppPayload {
         snapshot.stickers.forEachIndexed { index, (item, bytes) ->
             StickerRules.problem(pack.kind, Webp.inspect(bytes), bytes.size)?.let { problems += "Sticker ${index + 1}: $it" }
             if (item.whatsAppEmojis.size !in 1..StickerRules.MAX_EMOJIS) problems += "Sticker ${index + 1}: needs 1 to 3 emojis"
+            snapshot.sounds[item.id]?.let(SoundRules::problem)?.let { problems += "Sticker ${index + 1}: $it" }
         }
         return problems.distinct()
     }
@@ -89,6 +94,8 @@ object WhatsAppPayload {
                     put("image_data", Base64.encode(bytes))
                     put("emojis", JsonArray(item.whatsAppEmojis.map { JsonPrimitive(it) }))
                     item.label.ifBlank { item.tags }.trim().take(textLimit).takeIf { it.isNotEmpty() }?.let { put("accessibility_text", it) }
+                    // Older versions of WhatsApp skip this field and add the sticker without its sound.
+                    snapshot.sounds[item.id]?.let { put("sound_data", Base64.encode(it)) }
                 })
             })
         }.toString()

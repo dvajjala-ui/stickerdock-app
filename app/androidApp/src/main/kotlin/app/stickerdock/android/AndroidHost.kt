@@ -27,6 +27,8 @@ import app.stickerdock.android.imports.FolderImporter
 import app.stickerdock.android.imports.ImportWorker
 import app.stickerdock.android.keyboard.StickerMime
 import app.stickerdock.android.share.ShareResults
+import app.stickerdock.android.sound.SoundDesk
+import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.android.tags.ScreenshotText
 import app.stickerdock.android.whatsapp.WhatsAppDirectory
 import app.stickerdock.android.whatsapp.WhatsAppValidator
@@ -41,6 +43,7 @@ import app.stickerdock.host.ImportProgress
 import app.stickerdock.host.Prefs
 import app.stickerdock.host.ReplyScreenshot
 import app.stickerdock.host.ReplyShare
+import app.stickerdock.host.SoundWork
 import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
@@ -217,6 +220,16 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
         runCatching { launcher.launch(PickVisualMediaRequest(type)) }
             .onFailure { showMessage("This phone has no app to choose a photo or video with") }
     }
+
+    private val soundDesk = SoundDesk(activity, graph, ::showMessage)
+    override val canMakeSounds: Boolean get() = SoundMaker.available
+    override val whatsAppPlaysSounds: Boolean? get() = soundDesk.whatsAppPlays()
+    override val soundWork: StateFlow<SoundWork> = soundDesk.work
+    override fun recordSound(stickerId: String) = soundDesk.record(stickerId)
+    override fun finishRecording() = soundDesk.finish()
+    override fun leaveSound() = soundDesk.leave()
+    override fun pickSound(stickerId: String) = soundDesk.pick(stickerId)
+    override fun playSound(stickerId: String) = soundDesk.play(stickerId)
 
     override val canReadReplyScreenshot: Boolean = true
     private var pendingScreenshot: CompletableDeferred<Uri?>? = null

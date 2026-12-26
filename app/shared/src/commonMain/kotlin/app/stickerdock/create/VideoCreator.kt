@@ -161,7 +161,7 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
 
     CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) },
         picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready) }) {
-        Text("Stickers play without sound.", style = MaterialTheme.typography.bodySmall,
+        Text("This sticker will have no sound.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         ready?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
         problem?.let { Problem(it) }

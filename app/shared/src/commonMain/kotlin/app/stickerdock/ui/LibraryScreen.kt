@@ -790,6 +790,8 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
                 }
                 StickerMoreMenu(app, listOf(item), scope, onAddToPack = onAddToPack, onSelect = onSelect, onDone = close)
             }
+            // The vault never goes to WhatsApp, and only WhatsApp plays a sticker's sound.
+            if (!item.vault) StickerSoundCard(app.host, library, item.id)
             // Naming is occasional work: keep the fields folded so the sticker and its actions fit on one screen.
             if (editing) {
                 OutlinedTextField(label, { label = it.take(Tags.MAX_LABEL) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)

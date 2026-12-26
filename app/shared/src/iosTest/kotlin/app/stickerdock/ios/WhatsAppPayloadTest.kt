@@ -1,5 +1,6 @@
 package app.stickerdock.ios
 
+import app.stickerdock.core.OggOpus
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Webp
 import app.stickerdock.ios.whatsapp.PackSnapshot
@@ -53,6 +54,20 @@ class WhatsAppPayloadTest {
         val json = Json.parseToJsonElement(WhatsAppPayload.json(PackSnapshot.read(library, pack) { tray })).jsonObject
         assertEquals("true", json.getValue("animated_sticker_pack").jsonPrimitive.content)
         assertTrue(Webp.isAnimated(Base64.decode(json.getValue("stickers").jsonArray[0].jsonObject.string("image_data"))))
+    }
+
+    @Test fun aSoundGoesAlongOnlyWithItsOwnSticker() {
+        val (library, _) = newTestLibrary()
+        val ids = (1..3).map { library.addTestSticker(TestWebp.vp8(salt = it)) }
+        val pack = library.createPack("Loud", StickerKind.STATIC)
+        library.addToPack(pack, ids)
+        val sound = OggOpus.write(List(50) { byteArrayOf(0x78, 1, 2) }, preSkip = 312)
+        assertEquals(null, library.setSound(ids[1], sound))
+        val snapshot = PackSnapshot.read(library, pack) { tray }
+        assertEquals(emptyList(), WhatsAppPayload.problems(snapshot))
+        val sent = Json.parseToJsonElement(WhatsAppPayload.json(snapshot)).jsonObject.getValue("stickers").jsonArray.map { it.jsonObject }
+        assertEquals(listOf(false, true, false), sent.map { "sound_data" in it })
+        assertContentEquals(sound, Base64.decode(sent[1].string("sound_data")))
     }
 
     @Test fun preflightCatchesWhatWhatsAppRejects() {

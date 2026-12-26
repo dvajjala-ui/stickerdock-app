@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import app.stickerdock.android.AppGraph
 import app.stickerdock.android.dual.Dual
 import app.stickerdock.android.media.TrayMaker
+import app.stickerdock.android.sound.SoundFiles
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import java.io.File
@@ -19,7 +20,9 @@ data class ShelfPack(
     val count: Int,
 )
 
-data class ShelfSticker(val id: String, val emojis: List<String>, val accessibility: String) {
+data class ShelfSticker(val id: String, val emojis: List<String>, val accessibility: String,
+                        /** Name of its sound file; WhatsApp versions from before sounds never ask for it. */
+                        val soundFile: String? = null) {
     val fileName: String get() = "$id.webp"
 }
 
@@ -29,6 +32,8 @@ interface StickerSource {
     fun stickers(packId: String): List<ShelfSticker>
     fun openSticker(packId: String, stickerId: String): ParcelFileDescriptor?
     fun openTray(packId: String): ParcelFileDescriptor?
+    /** The second WhatsApp gets its stickers without sounds for now. */
+    fun openSound(packId: String, fileName: String): ParcelFileDescriptor? = null
 
     companion object {
         fun forContext(context: Context): StickerSource =
@@ -47,9 +52,17 @@ class LocalStickerSource(private val context: Context) : StickerSource {
     override fun stickers(packId: String): List<ShelfSticker> {
         val pack = graph.library.shelfPacks().firstOrNull { it.id == packId } ?: return emptyList()
         val limit = if (pack.kind == StickerKind.ANIMATED) StickerRules.ANIMATED_ACCESSIBILITY_MAX else StickerRules.STATIC_ACCESSIBILITY_MAX
+        val sounds = graph.library.packSounds(packId)
         return graph.library.packStickers(packId).map {
-            ShelfSticker(it.id, it.whatsAppEmojis, it.description.take(limit))
+            ShelfSticker(it.id, it.whatsAppEmojis, it.description.take(limit), sounds[it.id])
         }
+    }
+
+    override fun openSound(packId: String, fileName: String): ParcelFileDescriptor? {
+        if (graph.library.pack(packId)?.vault != false) return null
+        val sound = graph.library.sound(fileName.substringBefore('.')) ?: return null
+        if (sound.fileName != fileName || !graph.library.isInPack(packId, sound.stickerId)) return null
+        return ParcelFileDescriptor.open(SoundFiles.file(context, sound), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun openSticker(packId: String, stickerId: String): ParcelFileDescriptor? {

@@ -32,6 +32,16 @@ CREATE TABLE sticker (
 CREATE INDEX sticker_browse ON sticker(deleted_at, kind, created_at);
 CREATE INDEX sticker_recent ON sticker(last_used_at);
 
+-- The sound of a sticker, at most one (core/SoundRules). A table of its own, so that lists of stickers never load it.
+CREATE TABLE sticker_sound (
+    sticker_id TEXT NOT NULL PRIMARY KEY REFERENCES sticker(id) ON DELETE CASCADE,
+    sha256 TEXT NOT NULL,
+    format TEXT NOT NULL,               -- OPUS | M4A
+    duration_ms INTEGER NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
 -- Personal Discover bookmarks contain identifiers only. Sticker files stay on Discover until explicitly saved.
 CREATE TABLE discover_like (
     remote_id TEXT NOT NULL PRIMARY KEY,
@@ -346,6 +356,19 @@ SELECT id FROM sticker WHERE deleted_at IS NOT NULL AND deleted_at < :before;
 
 purgeSticker:
 DELETE FROM sticker WHERE id = ?;
+
+-- ---------- sounds ----------
+soundOf:
+SELECT * FROM sticker_sound WHERE sticker_id = ?;
+
+setSound:
+INSERT OR REPLACE INTO sticker_sound(sticker_id, sha256, format, duration_ms, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+removeSound:
+DELETE FROM sticker_sound WHERE sticker_id = ?;
+
+packSounds:
+SELECT o.sticker_id, o.sha256, o.format FROM sticker_sound o JOIN pack_item i ON i.sticker_id = o.sticker_id WHERE i.pack_id = ?;
 
 -- ---------- packs ----------
 insertPack:

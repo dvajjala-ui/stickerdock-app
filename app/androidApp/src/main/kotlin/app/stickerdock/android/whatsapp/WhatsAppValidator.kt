@@ -3,6 +3,7 @@ package app.stickerdock.android.whatsapp
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import app.stickerdock.core.SoundRules
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Tags
@@ -17,7 +18,7 @@ class WhatsAppValidator(private val context: Context) {
     private val authority = "${context.packageName}.stickers"
     private val identifierPattern = Regex("[\\w\\-.,' ]+")
 
-    data class Report(val packId: String, val name: String, val stickers: Int, val problems: List<String>) {
+    data class Report(val packId: String, val name: String, val stickers: Int, val problems: List<String>, val sounds: Int = 0) {
         val ok get() = problems.isEmpty()
     }
 
@@ -55,6 +56,7 @@ class WhatsAppValidator(private val context: Context) {
         }
 
         var count = 0
+        var sounds = 0
         resolver.query(Uri.parse("content://$authority/stickers/$packId"), null, null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 count++
@@ -69,10 +71,16 @@ class WhatsAppValidator(private val context: Context) {
                 if (bytes == null) { problems += "$file: file missing"; continue }
                 val kind = if (animated) StickerKind.ANIMATED else StickerKind.STATIC
                 StickerRules.problem(kind, Webp.inspect(bytes), bytes.size)?.let { problems += "$file: $it" }
+                val sound = c.getString(c.getColumnIndexOrThrow("sticker_sound_file_name"))
+                if (!sound.isNullOrEmpty()) {
+                    sounds++
+                    val heard = open("stickers_asset/$packId/$sound")
+                    if (heard == null) problems += "$sound: sound missing" else SoundRules.problem(heard)?.let { problems += "$sound: $it" }
+                }
             }
         }
         if (count !in StickerRules.MIN_PACK..StickerRules.MAX_PACK) problems += "Pack has $count stickers (needs 3 to 30)"
-        return Report(packId, name, count, problems.distinct())
+        return Report(packId, name, count, problems.distinct(), sounds)
     }
 
     private fun packIds(): List<String> =

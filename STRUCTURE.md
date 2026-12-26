@@ -16,7 +16,7 @@ One Kotlin Multiplatform project for Android and iPhone. Almost everything is sh
 | … `core/` | WebP reading and writing, WhatsApp's rules, tags, links, WebM and Lottie files. No screens |
 | … `host/HostActions.kt` | What shared code asks of a phone. Each phone implements it |
 | `app/shared/src/androidMain`, `iosMain`, `skiaMain`, `jvmMain` | The few parts that differ. `skiaMain` is iPhone code the PC can test |
-| `app/androidApp/src/main/…/android/` | Android: `whatsapp/` (the sticker provider), `keyboard/`, `imports/`, `media/`, `create/`, `dual/` (second WhatsApp), `export/`, `tags/` |
+| `app/androidApp/src/main/…/android/` | Android: `whatsapp/` (the sticker provider), `keyboard/`, `imports/`, `media/`, `create/`, `sound/` (a sticker's sound), `dual/` (second WhatsApp), `export/`, `tags/` |
 | `app/iosApp/` | iPhone shell in Swift: app, sticker keyboard, share extension |
 | `app/shared/src/jvmTest`, `app/androidApp/src/test` | Tests that need no phone |
 | `contracts/` | What the app may read and do online, with sample rows |

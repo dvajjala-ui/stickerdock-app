@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -58,6 +62,8 @@ import app.stickerdock.android.media.StickerNormalizer
 import app.stickerdock.android.media.TrimMath
 import app.stickerdock.android.media.TrimMath.Grab
 import app.stickerdock.android.media.VideoStickerMath
+import app.stickerdock.android.sound.SoundMade
+import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.core.StickerKind
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.previewSquare
@@ -104,7 +110,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     /** What is known about the picked clip. */
     private sealed interface Clip {
         data object Opening : Clip
-        data class Ready(val durationMs: Long) : Clip
+        data class Ready(val durationMs: Long, val hasSound: Boolean) : Clip
         /** Can't be made into a sticker; [message] says why in plain words. */
         data class Broken(val message: String) : Clip
     }
@@ -135,18 +141,19 @@ class CreateVideoStickerActivity : ComponentActivity() {
                         OutlinedButton(::finish, Modifier.heightIn(min = 48.dp)) { Text("Go back") }
                     }
                 }
-                is Clip.Ready -> Editor(uri, c.durationMs)
+                is Clip.Ready -> Editor(uri, c.durationMs, c.hasSound && SoundMaker.available)
             }
         }
     }
 
     @Composable
-    private fun Editor(uri: Uri, durationMs: Long) {
+    private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean) {
         val scope = rememberCoroutineScope()
         // The trim and the caption survive process death; -1 means "not chosen yet".
         var startMs by rememberSaveable { mutableLongStateOf(-1L) }
         var endMs by rememberSaveable { mutableLongStateOf(-1L) }
         var caption by rememberSaveable { mutableStateOf("") }
+        var keepSound by rememberSaveable { mutableStateOf(true) }
         val fresh = remember(durationMs) { TrimMath.initial(durationMs) }
         val window = if (startMs < 0) fresh else TrimMath.clamp(TrimMath.Window(startMs, endMs), durationMs)
         var grabbed by remember { mutableStateOf(Grab.NONE) }
@@ -210,7 +217,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 val outcome = encode(uri, made) { done, of -> framesRead = done to of }
                 making = false
                 when (outcome) {
-                    is VideoResult.Success -> encoded = made to outcome
+                    is VideoResult.Success -> {
+                        encoded = made to outcome
+                        if (hasSound && keepSound) (sound(uri, made) as? SoundMade.Ready)?.let { hear(it.bytes) }
+                    }
                     VideoResult.Cancelled -> Unit
                     else -> toast(failureMessage(outcome))
                 }
@@ -234,7 +244,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 encoded = made to outcome
                 making = false; saving = true
                 // Sticker file and library rows are written as one step that leaving the screen can't interrupt.
-                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { store(outcome.bytes, made.caption) } }
+                val saved = withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { store(outcome.bytes, made.caption, if (hasSound && keepSound) sound(uri, made) else null) }
+                }
                 saving = false
                 val message = saved.getOrElse {
                     AppGraph.get(this@CreateVideoStickerActivity).events.record("create", "video save failed: ${it.javaClass.simpleName}")
@@ -261,7 +273,15 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 }
             }
         }) {
-            Text("Stickers play without sound.", style = MaterialTheme.typography.bodySmall,
+            if (hasSound) Row(Modifier.fillMaxWidth().toggleable(keepSound, enabled = !busy, role = Role.Switch) { keepSound = it },
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep the video's sound", style = MaterialTheme.typography.bodyLarge)
+                    Text("It plays in WhatsApp when someone taps the sticker. Use only sounds you made or may use.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(keepSound, null, enabled = !busy)
+            } else Text("This sticker will have no sound.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (result != null) fitNote(result)?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
             if (busy) {
@@ -301,7 +321,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 duration <= 0 -> Clip.Broken(CANT_OPEN)
                 duration < VideoStickerMath.MIN_CLIP_MS -> Clip.Broken("This clip is too short for a moving sticker. Try a longer one.")
                 r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 64, 64) == null -> Clip.Broken(CANT_OPEN)
-                else -> Clip.Ready(duration)
+                else -> Clip.Ready(duration, r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
             }
         }
     } catch (t: Throwable) {
@@ -363,20 +383,46 @@ class CreateVideoStickerActivity : ComponentActivity() {
         }
     }
 
+    private suspend fun sound(uri: Uri, inputs: Inputs): SoundMade =
+        withContext(Dispatchers.IO) { SoundMaker.fromMedia(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs) }
+
+    private var player: MediaPlayer? = null
+
+    /** Plays the sound of a preview once. */
+    private suspend fun hear(bytes: ByteArray) {
+        quiet()
+        val file = java.io.File(cacheDir, "preview.opus")
+        withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return // left meanwhile
+        player = MediaPlayer().also { p -> runCatching { p.setDataSource(file.path); p.prepare(); p.start() } }
+    }
+
+    private fun quiet() { player?.release(); player = null }
+
+    override fun onStop() { super.onStop(); quiet() }
+
     /** Adds the finished sticker to the library and to the user's pack of moving creations. */
-    private fun store(bytes: ByteArray, caption: String): String {
+    private fun store(bytes: ByteArray, caption: String, sound: SoundMade?): String {
         val library = AppGraph.get(this).library
         val tags = caption.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
         val id = when (val r = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = caption, tags = tags,
             dhash = StickerNormalizer.dhash(bytes))) {
             is AddResult.Added -> r.id
-            is AddResult.Duplicate -> return "You already have this sticker"
+            is AddResult.Duplicate -> return if (sound is SoundMade.Ready && library.sound(r.id) == null && library.setSound(r.id, sound.bytes) == null)
+                "Saved the sound to the sticker you already have" else "You already have this sticker"
             is AddResult.Rejected -> return r.reason
         }
         val pack = library.packs(includeAdult = app.stickerdock.android.keyboard.KeyboardData.adultEnabled(this)).firstOrNull { it.origin == "CREATED" && it.kind == StickerKind.ANIMATED && it.count < 30 }?.id
             ?: library.createPack("My moving creations", StickerKind.ANIMATED, origin = "CREATED")
+        // The sound first: the pack then goes to WhatsApp once, with it.
+        val heard = sound is SoundMade.Ready && library.setSound(id, sound.bytes) == null
         library.addToPack(pack, listOf(id))
-        return "Saved to ${library.pack(pack)?.name}"
+        return "Saved to ${library.pack(pack)?.name}" + when {
+            heard -> ", with its sound"
+            sound == SoundMade.Silent -> ". This part of the video is silent"
+            sound == SoundMade.Failed -> ". Its sound couldn't be used"
+            else -> ""
+        }
     }
 
     companion object {

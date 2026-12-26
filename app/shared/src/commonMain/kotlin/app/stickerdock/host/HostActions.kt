@@ -130,7 +130,30 @@ sealed interface ReplyShare {
     }
 }
 
+/** What is happening to a sticker's sound right now. */
+sealed interface SoundWork {
+    val stickerId: String?
+    data object None : SoundWork { override val stickerId: String? get() = null }
+    data class Recording(override val stickerId: String, val elapsedMs: Int) : SoundWork
+    data class Making(override val stickerId: String) : SoundWork
+}
+
+private val NO_SOUND_WORK = MutableStateFlow<SoundWork>(SoundWork.None)
+
 interface HostActions {
+    /** True where the phone can make a sticker's sound (Android 10 and newer). */
+    val canMakeSounds: Boolean get() = false
+    /** Whether a WhatsApp on this phone is new enough to play sticker sounds; null when that isn't known. */
+    val whatsAppPlaysSounds: Boolean? get() = null
+    val soundWork: StateFlow<SoundWork> get() = NO_SOUND_WORK
+    /** Records the microphone (asks first) until [finishRecording], [leaveSound] or the 10 seconds are over. */
+    fun recordSound(stickerId: String) {}
+    fun finishRecording() {}
+    /** Stops the microphone without keeping anything, and stops a sound that plays. */
+    fun leaveSound() {}
+    /** Lets the person pick a sound file; its first 10 seconds are used. */
+    fun pickSound(stickerId: String) {}
+    fun playSound(stickerId: String) {}
     val canReadReplyScreenshot: Boolean get() = false
     /** Returns null when the picker is cancelled. The image is never imported into the library. */
     suspend fun readReplyScreenshot(): ReplyScreenshot? = null

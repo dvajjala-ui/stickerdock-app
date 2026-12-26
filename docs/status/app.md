@@ -3,6 +3,15 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+**Sound stickers, 27 Dec, not released** ([research and plan](../research/whatsapp-sound-stickers.md)). A sticker can have one sound of up to 10 seconds:
+the sound of the video it is made from, a recording, or a file. It goes to WhatsApp with its pack and into backup and pack files.
+- On the owner's S24, in a test app: sounds were made from a stereo video, an `.m4a` and an `.opus`; a silent file was refused; a pack with
+  sounds passed the checks WhatsApp's sample app makes; a changed sound replaced the old file.
+- Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
+- **Nobody has seen it in WhatsApp yet,** and neither recording nor the two screens have been used on a phone.
+- Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
+  Android 9 can't make sounds. A single sticker sent without a pack has no sound: WhatsApp takes none that way.
+
 - 26 Dec, the [split Android workflow](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/51974801726) passed the JVM and Android tests, schema migration check and debug APK build.
 **Seen on the owner's S24:**
 - 24 Dec: the new Home and Discover with the live catalogue. Big stickers play; of 880 frames drawn while scrolling, 9.6% came late. A hold opens the

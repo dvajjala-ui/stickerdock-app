@@ -1,0 +1,10 @@
+-- v8: a sticker can have one sound, which WhatsApp plays when the sticker is tapped (its packs take sounds since 10 Dec 2026).
+-- Kept in a table of its own, so that lists of stickers never load it.
+CREATE TABLE sticker_sound (
+    sticker_id TEXT NOT NULL PRIMARY KEY REFERENCES sticker(id) ON DELETE CASCADE,
+    sha256 TEXT NOT NULL,
+    format TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+);

@@ -13,8 +13,9 @@ import java.util.zip.ZipOutputStream
 /**
  * Portable formats.
  *  - Pack share: `<name>.wastickers` = title.txt + author.txt + tray.png + stickers (Sticker Maker
- *    compatible) + manifest.json (StickerDock v2, keeps labels/tags/emojis).
- *  - Full backup: manifest.json {schema: "stickerdock.library.v2"} + stickers/<sha>.webp.
+ *    compatible) + sounds/<name> + manifest.json (StickerDock v2, keeps labels/tags/emojis).
+ *  - Full backup: manifest.json {schema: "stickerdock.library.v2"} + stickers/<sha>.webp + sounds/<sha>.opus,
+ *    each sound right behind its sticker.
  * ArchiveImporter reads both, plus v1 backups.
  */
 object Exporters {
@@ -36,7 +37,8 @@ object Exporters {
             stickers.forEachIndexed { index, s ->
                 val name = "%02d_%s.webp".format(index + 1, s.sha256.take(12))
                 graph.files.read(s.id)?.let { zip.put(name, it) }
-                items.put(JSONObject().put("file", name).put("label", s.label).put("tags", s.tags).put("emojis", s.emojis)
+                val sound = graph.library.sound(s.id)?.let { "sounds/${name.removeSuffix(".webp")}.${it.format.extension}".also { path -> zip.put(path, it.bytes) } }
+                items.put(JSONObject().put("file", name).put("sound", sound).put("label", s.label).put("tags", s.tags).put("emojis", s.emojis)
                     .put("rating", s.rating.name))
             }
             zip.put("manifest.json", JSONObject().put("schema", PACK_SCHEMA).put("name", pack.name)
@@ -60,7 +62,8 @@ object Exporters {
                 fun addSticker(s: app.stickerdock.library.StickerItem) {
                     if (seen.add(s.sha256)) {
                         graph.files.read(s.id)?.let { zip.put("stickers/${s.sha256}.webp", it); count++ }
-                        stickers.put(JSONObject().put("sha256", s.sha256).put("label", s.label).put("tags", s.tags)
+                        val sound = lib.sound(s.id)?.let { "sounds/${s.sha256}.${it.format.extension}".also { path -> zip.put(path, it.bytes) } }
+                        stickers.put(JSONObject().put("sha256", s.sha256).put("sound", sound).put("label", s.label).put("tags", s.tags)
                             .put("emojis", s.emojis).put("rating", s.rating.name).put("vault", s.vault)
                             .put("favorite", s.favorite).put("origin", s.origin))
                     }

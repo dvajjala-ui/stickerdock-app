@@ -10,6 +10,8 @@ Status: ☐ not run · ✅ pass · ❌ fail · ⚠ partial. What was seen and wh
 | A4 | ZIP/.wastickers/v1 backup import | share or pick files | ⚠ Telegram ZIP (24 Dec) and `.wastickers` (9 Dec); v1 backup not seen |
 | P1 | Add pack to WhatsApp (user 0): WhatsApp's dialog appears, Added ✓ shows after | pack screen → Add | ⚠ the dialog opens with every sticker (7 Dec), a pack in WhatsApp shows ✓ (9 Dec); not from the new screens |
 | P2 | Edit pack (add/remove sticker) → WhatsApp reloads (provider log shows re-query) | Diagnostics events | ☐ |
+| P5 | Sound: a pack with sounds is added, a tap in a chat plays the sound, a changed sound arrives | owner present; WhatsApp 2.26.48.10 or newer | ☐ |
+| P6 | Sound: record, cancel, refuse the microphone, pick a file, keep a video's sound, preview plays | our app only | ☐ |
 | P3 | More than 10 packs on the shelf accepted by WhatsApp | add 11+ | ☐ |
 | P4 | Second account inside WhatsApp: pack goes to active account; switching + Add again | owner present | ☐ |
 | D1 | `pm install-existing --user 95` works | adb | ✅ 5 Nov |

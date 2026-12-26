@@ -13,6 +13,7 @@ import app.stickerdock.android.media.addNormalized
 import app.stickerdock.core.AppLog
 import app.stickerdock.core.Rating
 import app.stickerdock.core.Sha256
+import app.stickerdock.core.SoundRules
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Webp
 import app.stickerdock.host.OutsideSticker
@@ -163,17 +164,23 @@ class ArchiveImporter(private val context: Context) {
         }
         // Pack shares are small: read their images into memory, within the caps.
         val items = mutableListOf<Item>()
+        val sounds = HashMap<String, ByteArray>()
         var total = 0L
         var count = 0
         eachEntry(uri, name) { path, zip ->
             require(++count <= MAX_ENTRIES) { "Archive has too many files" }
+            if (path.startsWith("sounds/")) {
+                readBounded(zip, SoundRules.MAX_BYTES)?.let { sounds[path] = it; total += it.size }
+                require(total <= MAX_TOTAL) { "Archive is larger than 300 MB" }
+                return@eachEntry
+            }
             if (extensionOf(path) !in StickerFileTypes.images) return@eachEntry
             val bytes = readBounded(zip, MAX_ENTRY) ?: error("$path is larger than 5 MB")
             total += bytes.size
             require(total <= MAX_TOTAL) { "Archive is larger than 300 MB" }
             items += Item(path, bytes)
         }
-        return if (schema == "stickerdock.pack.v2") importPackV2(items, requireNotNull(manifest), author)
+        return if (schema == "stickerdock.pack.v2") importPackV2(items, sounds, requireNotNull(manifest), author)
             else importV1(items, requireNotNull(packsMeta))
     }
 
@@ -209,6 +216,10 @@ class ArchiveImporter(private val context: Context) {
         val idBySha = HashMap<String, String>()
         var added = 0; var dup = 0
         eachEntry(uri, name) { path, zip ->
+            // A sound stands right behind its sticker in the file, so the sticker is known by now.
+            if (path.startsWith("sounds/")) idBySha[path.removePrefix("sounds/").substringBefore('.')]?.let { id ->
+                readBounded(zip, SoundRules.MAX_BYTES)?.let { giveSound(id, it) }
+            }
             if (!path.startsWith("stickers/") || !path.endsWith(".webp")) return@eachEntry
             val sha = path.removePrefix("stickers/").removeSuffix(".webp")
             val s = meta[sha] ?: return@eachEntry
@@ -244,7 +255,12 @@ class ArchiveImporter(private val context: Context) {
         return ImportSummary(created, added, dup, rejected)
     }
 
-    private fun importPackV2(items: List<Item>, manifest: JSONObject, author: String?): ImportSummary {
+    /** A sound that came with a sticker; the person's own sound on this phone is never replaced. */
+    private fun giveSound(stickerId: String, bytes: ByteArray) {
+        if (graph.library.sound(stickerId) == null) graph.library.setSound(stickerId, bytes)
+    }
+
+    private fun importPackV2(items: List<Item>, sounds: Map<String, ByteArray>, manifest: JSONObject, author: String?): ImportSummary {
         val library = graph.library
         val byName = items.associateBy { it.path.substringAfterLast('/') }
         val packName = manifest.optString("name", "Imported").take(60)
@@ -263,8 +279,9 @@ class ArchiveImporter(private val context: Context) {
                 tags = s.optString("tags"), emojis = s.optString("emojis"), rating = rating)) {
                 is AddResult.Added -> ids += r.id
                 is AddResult.Duplicate -> { ids += r.id; dup++ }
-                is AddResult.Rejected -> rejected++
+                is AddResult.Rejected -> { rejected++; continue }
             }
+            sounds[s.optString("sound")]?.let { giveSound(ids.last(), it) }
         }
         val packs = library.autoPack(ids, packName, publisher = author.orEmpty().ifBlank { "StickerDock" }).size
         return ImportSummary(packs, ids.size - dup, dup, rejected)

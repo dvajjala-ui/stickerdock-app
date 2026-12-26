@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import app.stickerdock.android.AppGraph
+import app.stickerdock.core.SoundFormat
 import java.io.FileNotFoundException
 
 /**
@@ -15,7 +16,7 @@ import java.io.FileNotFoundException
  *   content://<authority>/metadata                 all packs
  *   content://<authority>/metadata/<id>            one pack
  *   content://<authority>/stickers/<id>            stickers of a pack
- *   content://<authority>/stickers_asset/<id>/<f>  sticker or tray file
+ *   content://<authority>/stickers_asset/<id>/<f>  sticker, tray or sound file
  * Only packs on the WhatsApp shelf with 3–30 stickers are listed.
  */
 class WhatsAppStickerProvider : ContentProvider() {
@@ -42,7 +43,7 @@ class WhatsAppStickerProvider : ContentProvider() {
             ONE -> packCursor(source.shelf().filter { it.id == uri.lastPathSegment })
             STICKERS_OF_PACK -> MatrixCursor(STICKER_COLUMNS).apply {
                 source.stickers(requireNotNull(uri.lastPathSegment)).forEach { s ->
-                    addRow(arrayOf<Any>(s.fileName, s.emojis.joinToString(","), s.accessibility))
+                    addRow(arrayOf<Any?>(s.fileName, s.emojis.joinToString(","), s.accessibility, s.soundFile))
                 }
             }
             else -> throw IllegalArgumentException("Unknown URI: $uri")
@@ -70,6 +71,7 @@ class WhatsAppStickerProvider : ContentProvider() {
         val pfd = when {
             name.startsWith("tray") -> source.openTray(packId)
             name.endsWith(".webp") -> source.openSticker(packId, name.removeSuffix(".webp"))
+            isSound(name) -> source.openSound(packId, name)
             else -> null
         } ?: throw FileNotFoundException("Missing $name")
         return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
@@ -79,7 +81,9 @@ class WhatsAppStickerProvider : ContentProvider() {
         ALL -> "vnd.android.cursor.dir/vnd.$authority.$METADATA"
         ONE -> "vnd.android.cursor.item/vnd.$authority.$METADATA"
         STICKERS_OF_PACK -> "vnd.android.cursor.dir/vnd.$authority.$STICKERS"
-        ASSET -> if (uri.lastPathSegment.orEmpty().endsWith(".png")) "image/png" else "image/webp"
+        ASSET -> uri.lastPathSegment.orEmpty().let { name ->
+            SoundFormat.entries.firstOrNull { name.endsWith(".${it.extension}") }?.mime ?: if (name.endsWith(".png")) "image/png" else "image/webp"
+        }
         else -> throw IllegalArgumentException("Unknown URI: $uri")
     }
 
@@ -115,7 +119,9 @@ class WhatsAppStickerProvider : ContentProvider() {
             "sticker_pack_license_agreement_website", "image_data_version", "whatsapp_will_not_cache_stickers",
             "animated_sticker_pack",
         )
-        val STICKER_COLUMNS = arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text")
+        val STICKER_COLUMNS = arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name")
+
+        private fun isSound(name: String) = SoundFormat.entries.any { name.endsWith(".${it.extension}") }
 
         /** Versioned tray name so a cover change is never served from WhatsApp's cache. */
         fun trayName(pack: ShelfPack) = "tray_${pack.dataVersion}.png"

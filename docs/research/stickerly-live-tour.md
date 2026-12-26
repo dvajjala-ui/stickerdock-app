@@ -825,7 +825,8 @@ In order of value. S is about a day of work and M a few days. Every item follows
      *(estimate)*.
 4. **Back, a discard guard and a sound note in the video creator** (S).
    - *What:* an on-screen back; "Leave without saving?" once a trim or caption exists (reuse the P0-5 dialog); and
-     one line under the preview saying that stickers play without sound.
+     one line under the preview saying that stickers play without sound. (Out of date since WhatsApp opened sounds to
+     sticker apps on 10 Dec 2026: [whatsapp-sound-stickers.md](whatsapp-sound-stickers.md).)
    - *Why:* they guard the exit, and they had to publish a notice because people expected sound and look-alike
      "audio" packs misled them. Our video creator has neither.
 5. **No-results that keep going** (S, part of P0-6).

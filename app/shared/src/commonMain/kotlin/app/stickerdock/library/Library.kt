@@ -6,6 +6,8 @@ import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.stickerdock.core.AutoTags
 import app.stickerdock.core.Rating
 import app.stickerdock.core.Sha256
+import app.stickerdock.core.SoundFormat
+import app.stickerdock.core.SoundRules
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Tags
@@ -103,6 +105,16 @@ data class StickerItem(
     val whatsAppEmojis: List<String> get() = Tags.whatsAppEmojis(emojis, AutoTags.displayName(label).ifBlank { autoCaption }, "$tags $autoTags")
 }
 
+/** The sound WhatsApp plays when the sticker is tapped. */
+class StickerSound(val stickerId: String, val sha256: String, val format: SoundFormat, val durationMs: Int, val bytes: ByteArray) {
+    val fileName: String get() = fileName(stickerId, sha256, format)
+
+    companion object {
+        /** Holds part of the hash: a changed sound gets a new name, so WhatsApp never plays the old one from its cache. */
+        fun fileName(stickerId: String, sha256: String, format: SoundFormat) = "$stickerId.${sha256.take(12)}.${format.extension}"
+    }
+}
+
 data class PackInfo(
     val id: String,
     val name: String,
@@ -169,7 +181,9 @@ data class MergeResult(
     /** The keeper as it was, for undo. */
     val before: KeeperState,
 ) {
-    data class KeeperState(val useCount: Long, val favorite: Boolean, val lastUsed: Long?, val label: String, val tags: String, val emojis: String)
+    data class KeeperState(val useCount: Long, val favorite: Boolean, val lastUsed: Long?, val label: String, val tags: String, val emojis: String,
+                           /** The keeper took over a copy's sound, having none itself. */
+                           val tookSound: Boolean = false)
 }
 
 class Library(
@@ -344,6 +358,40 @@ class Library(
             packsOf(id).forEach { q.bumpPack(now(), it) }
         }
         notify(packsOf(id))
+    }
+
+    // ---------------- sounds ----------------
+
+    fun sound(stickerId: String): StickerSound? = q.soundOf(stickerId).executeAsOneOrNull()
+        ?.let { StickerSound(it.sticker_id, it.sha256, SoundFormat.valueOf(it.format), it.duration_ms.toInt(), it.bytes) }
+
+    fun soundFlow(stickerId: String): Flow<StickerSound?> = q.soundOf(stickerId).asFlow().mapToOneOrNull(Dispatchers.Default)
+        .map { row -> row?.let { StickerSound(it.sticker_id, it.sha256, SoundFormat.valueOf(it.format), it.duration_ms.toInt(), it.bytes) } }
+
+    /** Sticker id to the name of its sound file, for the stickers of a pack that have one. */
+    fun packSounds(packId: String): Map<String, String> = q.packSounds(packId).executeAsList()
+        .associate { it.sticker_id to StickerSound.fileName(it.sticker_id, it.sha256, SoundFormat.valueOf(it.format)) }
+
+    /**
+     * Gives a sticker its sound, in place of the one it had. Returns why not, or null when it worked. Checked first,
+     * because one sound WhatsApp can't read makes it refuse every sticker of the pack.
+     */
+    fun setSound(stickerId: String, bytes: ByteArray): String? {
+        SoundRules.problem(bytes)?.let { return it }
+        val info = SoundRules.inspect(bytes) ?: return "This isn't a sound WhatsApp can play"
+        if (q.stickerById(stickerId).executeAsOneOrNull() == null) return "This sticker is gone"
+        val sha = Sha256.hex(bytes)
+        changeSound(stickerId) { q.setSound(stickerId, sha, info.format.name, info.durationMs.toLong(), bytes, now()) }
+        return null
+    }
+
+    fun removeSound(stickerId: String) = changeSound(stickerId) { q.removeSound(stickerId) }
+
+    /** WhatsApp only looks at a pack again when its version goes up, also when just a sound changed. */
+    private fun changeSound(stickerId: String, change: () -> Unit) {
+        val packs = packsOf(stickerId)
+        q.transaction { change(); packs.forEach { q.bumpPack(now(), it) } }
+        notify(packs)
     }
 
     fun setFavorite(id: String, favorite: Boolean) = q.transaction {
@@ -524,7 +572,7 @@ class Library(
     /** Permanently removes stickers soft-deleted before [before] (epoch ms) and their files. */
     fun purgeDeleted(before: Long): Int {
         val ids = q.purgeableStickers(before).executeAsList()
-        q.transaction { ids.forEach { q.purgeSticker(it) } }
+        q.transaction { ids.forEach { q.removeSound(it); q.purgeSticker(it) } }
         ids.forEach(files::delete)
         return ids.size
     }
@@ -1154,10 +1202,13 @@ class Library(
                     .take(StickerRules.MAX_EMOJIS).joinToString(","),
                 now = t, id = keeperId,
             )
+            val sound = if (sound(keeperId) != null) null else copies.firstNotNullOfOrNull { sound(it.id) }
+            sound?.let { q.setSound(keeperId, it.sha256, it.format.name, it.durationMs.toLong(), it.bytes, t) }
             affected.forEach { q.bumpPack(t, it) }
             val thin = affected.filter { (countBefore[it] ?: 0) >= StickerRules.MIN_PACK && countOf(it) < StickerRules.MIN_PACK }
             MergeResult(keeperId, copies.map { it.id }, addedTo, thin, trayMoves,
-                MergeResult.KeeperState(keeper.use_count, keeper.favorite, keeper.last_used_at, keeper.label, keeper.tags, keeper.emojis))
+                MergeResult.KeeperState(keeper.use_count, keeper.favorite, keeper.last_used_at, keeper.label, keeper.tags, keeper.emojis,
+                    tookSound = sound != null))
         }
         notify(affected)
         return result
@@ -1171,6 +1222,7 @@ class Library(
             result.removed.forEach { id -> q.undeleteSticker(t, id); affected += packsOf(id) }
             result.trayMoves.forEach { (packId, stickerId) -> q.setPackTray(stickerId, t, packId) }
             with(result.before) { q.absorbSticker(useCount, favorite, lastUsed, label, tags, emojis, t, result.keeperId) }
+            if (result.before.tookSound) q.removeSound(result.keeperId)
             affected += packsOf(result.keeperId)
             affected.forEach { q.bumpPack(t, it) }
         }

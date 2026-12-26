@@ -12,6 +12,8 @@ import app.stickerdock.android.whatsapp.RemoteStickerSource
 import app.stickerdock.android.whatsapp.WhatsAppDirectory
 import app.stickerdock.android.media.Normalized
 import app.stickerdock.android.media.StickerNormalizer
+import app.stickerdock.android.sound.SoundMade
+import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
 import java.io.File
@@ -117,7 +119,7 @@ class DebugCommandReceiver : BroadcastReceiver() {
                         val reports = app.stickerdock.android.whatsapp.WhatsAppValidator(context).validateAll()
                         if (reports.isEmpty()) log.record("selftest", "user ${Dual.myUserId()}: provider lists no packs")
                         reports.forEach { r ->
-                            log.record("selftest", "user ${Dual.myUserId()}: ${r.name} (${r.stickers}) ${if (r.ok) "OK" else "PROBLEMS ${r.problems.take(4)}"}")
+                            log.record("selftest", "user ${Dual.myUserId()}: ${r.name} (${r.stickers}, ${r.sounds} with sound) ${if (r.ok) "OK" else "PROBLEMS ${r.problems.take(4)}"}")
                         }
                     }
                     "wipe" -> {
@@ -152,6 +154,18 @@ class DebugCommandReceiver : BroadcastReceiver() {
                         graph.driver.execute(null, "UPDATE sticker SET label = '' WHERE origin = 'IMPORT' AND auto_tagged_at IS NOT NULL " +
                             "AND auto_tag_version < 2", 0)
                         log.record("debug", "cleared names written by the first auto-tag pass; ${graph.library.autoTagProgress()}")
+                    }
+                    "sound" -> {
+                        // Makes a sound from <files>/<file> for the first --ei n stickers of the pack that reads --es pack, as the makers do.
+                        val from = Uri.fromFile(File(context.filesDir, requireNotNull(intent.getStringExtra("file"))))
+                        val made = SoundMaker.fromMedia(context, from, intent.getIntExtra("start", 0).toLong(), intent.getIntExtra("length", 9_900).toLong())
+                        val pack = graph.library.shelfPacks().first { p -> intent.getStringExtra("pack")?.let { it == p.id } ?: true }
+                        if (made is SoundMade.Ready) {
+                            File(context.filesDir, "made.opus").writeBytes(made.bytes)
+                            graph.library.packStickers(pack.id).take(intent.getIntExtra("n", 1)).forEach { s ->
+                                log.record("debug", "sound for ${s.id.take(8)}: ${graph.library.setSound(s.id, made.bytes) ?: "${made.bytes.size} bytes, ${graph.library.sound(s.id)?.durationMs} ms"}")
+                            }
+                        } else log.record("debug", "sound: ${made.javaClass.simpleName}")
                     }
                     "stats" -> {
                         val packs = graph.library.packs(includeAdult = true)
