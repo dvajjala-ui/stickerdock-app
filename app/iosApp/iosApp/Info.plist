@@ -44,6 +44,9 @@
 	     no permission. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>StickerDock adds the stickers you save to your Photos. It can't see your other photos.</string>
+	<!-- Only when you tap Record to add a sound to a sticker. Nothing is recorded in the background. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>StickerDock uses the microphone only when you tap Record to add a sound to a sticker. The sound stays on your phone and goes to WhatsApp with its pack.</string>
 	<!-- canOpenURL("whatsapp://") needs the scheme listed here. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
