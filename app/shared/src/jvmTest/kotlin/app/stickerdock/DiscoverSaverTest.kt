@@ -2,6 +2,7 @@ package app.stickerdock
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.stickerdock.db.StickerDatabase
+import app.stickerdock.core.OggOpus
 import app.stickerdock.core.Sha256
 import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerKind
@@ -54,6 +55,9 @@ class DiscoverSaverTest {
     private var gate: CompletableDeferred<Unit>? = null   // when set, s3 waits for it
     private val published = mutableListOf("s1", "s2", "s3")
     private val bytes = (1..9).associate { "s$it" to TestWebp.vp8(salt = it) }
+    private val soundOn = mutableSetOf<String>()  // remote ids whose pack-sticker row carries a sound
+    private var soundBroken = false               // the sounds bucket answers with an error
+    private val opus = OggOpus.write(List(46) { byteArrayOf(0x78, 1, 2) }, preSkip = 312)  // a valid short Ogg Opus
 
     @BeforeTest fun setUp() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
@@ -70,8 +74,12 @@ class DiscoverSaverTest {
                     respond("""[{"id":"P","title":"Office","version":$version,"sticker_count":${published.size}}]""", HttpStatusCode.OK, json)
                 path.endsWith("/rest/v1/rpc/discover_pack_stickers") ->
                     respond(published.joinToString(",", "[", "]") {
-                        """{"id":"$it","file_path":"$it.webp","sha256":"${Sha256.hex(bytes.getValue(it))}"}"""
+                        val sound = if (it in soundOn)
+                            ",\"sound_path\":\"$it.opus\",\"sound_sha256\":\"${Sha256.hex(opus)}\",\"sound_ms\":920,\"sound_format\":\"opus\""
+                        else ""
+                        """{"id":"$it","file_path":"$it.webp","sha256":"${Sha256.hex(bytes.getValue(it))}"$sound}"""
                     }, HttpStatusCode.OK, json)
+                "/storage/v1/object/public/sounds/" in path -> if (soundBroken) respondError(HttpStatusCode.NotFound) else respond(opus, HttpStatusCode.OK)
                 "/storage/v1/object/public/stickers/" in path && broken != null && path.endsWith(broken!!) ->
                     respondError(HttpStatusCode.NotFound)
                 "/storage/v1/object/public/stickers/" in path -> {
@@ -139,6 +147,25 @@ class DiscoverSaverTest {
         assertEquals(true, saved.first())
         lib.setVault(listOf(id), true)
         assertEquals(false, saved.first())
+    }
+
+    @Test fun savingAPackBringsEachStickersSound() = runBlocking {
+        val saver = saver()
+        soundOn += published
+        val saved = saver.savePack(RemotePack("P", "Office", version = 1, stickerCount = 3, soundCount = 3))
+        val stickers = lib.packStickers(saved.id)
+        assertEquals(3, stickers.size)
+        assertTrue(stickers.all { lib.sound(it.id) != null }, "every saved sticker got its sound")
+        assertEquals(Sha256.hex(opus), lib.sound(stickers.first().id)!!.sha256)
+    }
+
+    @Test fun aSoundThatWillNotDownloadIsSkippedButTheStickerStays() = runBlocking {
+        val saver = saver()
+        soundOn += "s1"          // s1 claims a sound...
+        soundBroken = true       // ...but the sounds bucket answers with an error
+        val saved = saver.savePack(RemotePack("P", "Office", version = 1, stickerCount = 3, soundCount = 1))
+        assertEquals(3, lib.packStickers(saved.id).size, "the sticker still saves without its sound")
+        assertTrue(lib.packStickers(saved.id).none { lib.sound(it.id) != null }, "no sound was attached")
     }
 
     @Test fun updatesBringOnlyNewStickersAndKeepTheUsersEdits() = runBlocking {

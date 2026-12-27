@@ -54,9 +54,15 @@ data class RemoteSticker(
     /** What it says without words, and when it is sent ("facepalm", "exam result"); as optional as [film]. */
     val reaction: String? = null,
     val occasion: String? = null,
+    /** The sound WhatsApp plays on tap, a file in the public `sounds` bucket; null when the sticker is silent. */
+    @SerialName("sound_path") val soundPath: String? = null,
+    @SerialName("sound_sha256") val soundSha256: String? = null,
+    @SerialName("sound_ms") val soundMs: Int? = null,
+    @SerialName("sound_format") val soundFormat: String? = null,
 ) {
     val animated get() = kind.equals("animated", true)
     val adult get() = rating.equals("adult", true)
+    val hasSound get() = !soundPath.isNullOrEmpty()
 }
 
 /** A published pack (backend view `discover_packs`). */
@@ -74,9 +80,12 @@ data class RemotePack(
     @SerialName("updated_at") val updatedAt: String? = null,
     /** The film or show the pack is made from, when it is about one. Optional, as on [RemoteSticker]. */
     val film: String? = null,
+    /** How many of the pack's published stickers have a sound; 0 for a silent pack. */
+    @SerialName("sound_count") val soundCount: Int = 0,
 ) {
     val animated get() = kind.equals("animated", true)
     val adult get() = rating.equals("adult", true)
+    val hasSound get() = soundCount > 0
 }
 
 @Serializable
@@ -116,6 +125,8 @@ class DiscoverClient private constructor(internal val base: String, private val 
     val configured: Boolean get() = http != null
 
     fun imageUrl(path: String) = "$base/storage/v1/object/public/stickers/$path"
+
+    fun soundUrl(path: String) = "$base/storage/v1/object/public/sounds/$path"
 
     suspend fun feed(includeAdult: Boolean, category: String? = null, offset: Int = 0, limit: Int = 60): List<RemoteSticker> =
         client().get("$base/rest/v1/discover_stickers") {
@@ -188,12 +199,27 @@ class DiscoverClient private constructor(internal val base: String, private val 
         return bytes
     }
 
+    /** The sticker's sound (Ogg Opus or MP4/AAC) from the public `sounds` bucket, checked against its size and checksum. */
+    suspend fun downloadSound(sticker: RemoteSticker): ByteArray {
+        val path = requireNotNull(sticker.soundPath) { "Sticker has no sound" }
+        val expected = requireNotNull(sticker.soundSha256) { "Sound checksum missing" }
+        val response = client().get(soundUrl(path))
+        check(response.status.isSuccess()) { "Sound download failed (${response.status.value})" }
+        val bytes = response.readRawBytes()
+        require(bytes.size <= MAX_SOUND_BYTES) { "Sound too large" }
+        check(withContext(Dispatchers.Default) { Sha256.hex(bytes) == expected }) { "Sound checksum mismatch" }
+        return bytes
+    }
+
     /** Internal so the search and related calls in DiscoverSearch.kt share this client. */
     internal fun client() = http ?: error("Discover isn't configured in this build")
 
     companion object {
         /** Above WhatsApp's 500 KB so an animation just over the limit can still be repaired (see DiscoverSaver.repairAnimated). */
         const val MAX_DOWNLOAD_BYTES = 1_000_000
+
+        /** WhatsApp refuses a sound over 256 KB; the worker keeps ours far smaller. */
+        const val MAX_SOUND_BYTES = 262_144
 
         /** Tests hand in a client on a mock engine. */
         internal fun withHttp(base: String, http: HttpClient) = DiscoverClient(base.trimEnd('/'), "test", http)
@@ -254,8 +280,25 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
             library.addToPack(library.savedPack(if (sticker.animated) StickerKind.ANIMATED else StickerKind.STATIC,
                 if (sticker.adult) Rating.ADULT else Rating.GENERAL), listOf(id))
             library.connectDiscoverLike(sticker.id, id, if (sticker.adult) Rating.ADULT else Rating.GENERAL)
+            attachSound(id, sticker)
             result
         }
+    }
+
+    /**
+     * Gives a just-saved sticker its published sound, so its pack carries sound to WhatsApp. Best effort: a sound that
+     * fails to download, or that WhatsApp would refuse, is simply left off and the sticker stays (the picture works alone).
+     */
+    private suspend fun attachSound(localId: String, remote: RemoteSticker) {
+        if (!remote.hasSound) return
+        val bytes = try {
+            client.downloadSound(remote)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        }
+        library.setSound(localId, bytes)
     }
 
     /**
@@ -274,7 +317,7 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
             val newOnes = client.packStickers(remote.id)
                 .filter { it.id !in offered && it.adult == remote.adult && it.animated == remote.animated }
             val fetched = mutableListOf<String>()
-            val ids = newOnes.mapNotNull { s ->
+            val saved = newOnes.mapNotNull { s ->
                 val bytes = downloadForPack(s) ?: return@mapNotNull null
                 fetched += s.id
                 val id = when (val r = library.addSticker(bytes, Origin.DISCOVER, originRef = s.id, label = s.caption.orEmpty(),
@@ -284,10 +327,12 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
                     is AddResult.Duplicate -> r.id
                     is AddResult.Rejected -> null
                 }
-                id?.also { library.connectDiscoverLike(s.id, it, if (s.adult) Rating.ADULT else Rating.GENERAL) }
+                id?.also { library.connectDiscoverLike(s.id, it, if (s.adult) Rating.ADULT else Rating.GENERAL) }?.let { s to it }
             }
+            val ids = saved.map { it.second }
             val fresh = ids.filterNot { library.isInPack(local.id, it) }
             if (fresh.isNotEmpty()) library.addToPack(local.id, fresh)
+            for ((remote, localId) in saved) if (localId in fresh) attachSound(localId, remote)
             library.recordRemoteOffered(local.id, fetched)
             // A failed download is tried again next time instead of being skipped for good.
             if (fetched.size == newOnes.size) library.setRemoteVersion(local.id, remote.version)
@@ -309,7 +354,7 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
         val remoteStickers = client.packStickers(pack.id).filter { it.adult == pack.adult && it.animated == pack.animated }
         val downloads = remoteStickers.mapNotNull { s -> downloadForPack(s)?.let { s to it } }
         val fetched = downloads.map { it.first.id }
-        val ids = downloads.mapNotNull { (s, bytes) ->
+        val savedPairs = downloads.mapNotNull { (s, bytes) ->
             val id = when (val r = library.addSticker(bytes, Origin.DISCOVER, originRef = s.id, label = s.caption.orEmpty(),
                 tags = s.tags.joinToString(" "), emojis = s.emojis.joinToString(","), rating = rating)) {
                 is AddResult.Added -> r.id
@@ -319,11 +364,15 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
             val local = library.sticker(id)
             id.takeIf { local != null && !local.vault && local.kind == kind && local.rating == rating }
                 ?.also { library.connectDiscoverLike(s.id, it, rating) }
+                ?.let { s to it }
         }
+        val ids = savedPairs.map { it.second }
         check(ids.isNotEmpty()) { "No stickers could be saved from this pack" }
         val packId = library.packByRemote(pack.id)?.id ?: library.createPack(pack.title, kind, rating,
             origin = "DISCOVER", remoteId = pack.id, followUpdates = true)
         library.addToPack(packId, ids)
+        // Now the stickers are in the pack, add each one's sound; this bumps the pack so WhatsApp reloads it with sound.
+        for ((remote, localId) in savedPairs) attachSound(localId, remote)
         library.recordRemoteOffered(packId, fetched)
         val saved = library.packStickers(packId).map { it.id }.toSet()
         check(saved.isNotEmpty()) { "No stickers could be saved from this pack" }

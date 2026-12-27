@@ -220,7 +220,10 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                         Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                     Text(listOfNotNull(if (current.animated) "Moving" else "Still", current.category?.let(::categoryLabel),
+                        "With sound".takeIf { current.hasSound },
                         "AI-generated".takeIf { current.aiGenerated }, "18+".takeIf { current.adult }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (current.hasSound) Text("Sound plays in WhatsApp once you add the pack.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilmLine(current.film, onSearch)
                     SourceCreditLine(credit)
