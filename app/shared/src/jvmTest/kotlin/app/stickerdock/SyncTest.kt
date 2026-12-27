@@ -249,7 +249,7 @@ class PackHistoryTest {
     @Test fun packsAlreadyInWhatsAppStartTheirHistoryWithTheUpdate() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         StickerDatabase.Schema.create(driver)
-        listOf("DROP TABLE like_change", "DROP TABLE pack_history", "DROP TABLE sticker_sound",
+        listOf("DROP TABLE like_change", "DROP TABLE pack_history", "DROP TABLE sticker_sound", "DROP TABLE excluded_sticker",
             "INSERT INTO sticker(id,sha256,kind,byte_size,origin,created_at,updated_at) VALUES ('a','ha','STATIC',1,'IMPORT',1,1),('b','hb','STATIC',1,'IMPORT',1,1)",
             "INSERT INTO sticker(id,sha256,kind,byte_size,origin,created_at,updated_at,vault) VALUES ('v','hv','STATIC',1,'IMPORT',1,1,1)",
             "INSERT INTO pack(id,name,kind,on_shelf,vault,origin,tray_sticker_id,created_at,updated_at) VALUES ('p','Sent','STATIC',1,0,'USER','a',1,7),('q','Not sent','STATIC',0,0,'USER',NULL,1,7),('w','Vault','STATIC',1,1,'USER',NULL,1,7)",
@@ -348,7 +348,7 @@ private class FakeServer {
             }
             path.startsWith("/storage/v1/object/authenticated/backups/") ->
                 files[path.removePrefix("/storage/v1/object/authenticated/backups/")]?.let { respond(it) } ?: no("gone")
-            path == "/rest/v1/discover_stickers" -> ok("""[{"id":"${uuid(4)}","file_path":"four.webp"}]""")
+            path == "/rest/v1/discover_stickers" -> ok("""[{"id":"${uuid(4)}","file_path":"four.webp","sha256":"${sha(4)}"}]""")
             path == "/storage/v1/object/public/stickers/four.webp" -> respond(TestWebp.vp8(salt = 4))
             path == "/rest/v1/rpc/sticker_like_counts" -> ok("""[{"sticker_id":"${uuid(1)}","likes":3}]""")
             else -> respond("", HttpStatusCode.NoContent)

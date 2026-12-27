@@ -3,8 +3,10 @@ package app.stickerdock.android.create
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.AtomicFile
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -68,6 +70,7 @@ import app.stickerdock.android.media.StickerNormalizer
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CreatorLayout
+import app.stickerdock.create.MoreMakerStyles
 import app.stickerdock.create.previewSquare
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
@@ -78,14 +81,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 
 /**
  * Photo → sticker: optional background removal, white outline, outlined caption, pinch/drag to place, and a strip of
  * ready-made looks drawn with the user's own photo. Started without a photo ([startText]) it makes a text sticker.
  */
 class CreateStickerActivity : ComponentActivity() {
+    private lateinit var checkpointId: String
+    private fun checkpoint(stage: String) = AtomicFile(File(cacheDir, "cutout-$checkpointId-$stage.png"))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        checkpointId = savedInstanceState?.getString("cutoutCheckpoint") ?: UUID.randomUUID().toString()
         enableEdgeToEdge()
         // After process death the system brings this activity back with the same intent, so the photo is still known.
         val textOnly = intent.getBooleanExtra(EXTRA_TEXT, false)
@@ -94,9 +103,41 @@ class CreateStickerActivity : ComponentActivity() {
         setContent { StickerDockTheme { ThemedSystemBars(); CreateScreen(uri, textOnly) } }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("cutoutCheckpoint", checkpointId)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) intent.data?.let { PickedMedia.release(this, it) }
+        if (isFinishing) {
+            intent.data?.let { PickedMedia.release(this, it) }
+            checkpoint("brush").delete()
+            checkpoint("applied").delete()
+        }
+    }
+
+    private fun readCheckpoint(stage: String, photo: Bitmap): Bitmap? = runCatching {
+        checkpoint(stage).openRead().use { BitmapFactory.decodeStream(it) }
+            ?.takeIf { it.width == photo.width && it.height == photo.height }
+    }.getOrNull()
+
+    private fun writeCheckpoint(stage: String, bitmap: Bitmap): Boolean {
+        val file = checkpoint(stage)
+        try {
+            val stream = file.startWrite()
+            try {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                file.finishWrite(stream)
+            } catch (failure: Exception) {
+                file.failWrite(stream)
+                throw failure
+            }
+            return true
+        } catch (_: Exception) {
+            Toast.makeText(this, "Couldn't keep your touch-ups. Save the sticker before leaving.", Toast.LENGTH_LONG).show()
+            return false
+        }
     }
 
     @Composable
@@ -108,8 +149,9 @@ class CreateStickerActivity : ComponentActivity() {
         // The subject at the photo's own size (untrimmed), kept so the touch-up brush can line it up with the
         // original photo; [cutout] is this trimmed for framing.
         var rawForeground by remember { mutableStateOf<Bitmap?>(null) }
-        var touchUp by remember { mutableStateOf(false) }
-        // The caption, placement and "remove background" choice survive process death (the cutout is made again).
+        var touchUp by rememberSaveable { mutableStateOf(false) }
+        var brushCheckpoint by remember { mutableStateOf<Bitmap?>(null) }
+        // The caption, placement and background choice survive when Android restores this screen.
         var useCutout by rememberSaveable { mutableStateOf(false) }
         var cutoutBusy by remember { mutableStateOf(false) }
         val blank = remember { CreateRecipe(textOnly = textOnly) }
@@ -120,7 +162,8 @@ class CreateStickerActivity : ComponentActivity() {
         var packMenu by remember { mutableStateOf(false) }
         // 18+ packs only show when the 18+ setting is on (review A16).
         val packs = remember { graph.library.packs(includeAdult = KeyboardData.adultEnabled(this)).filter { it.kind == StickerKind.STATIC && it.count < StickerRules.MAX_PACK } }
-        var targetPack by remember { mutableStateOf(packs.firstOrNull { it.origin == "CREATED" }) }
+        var targetPackId by rememberSaveable { mutableStateOf(packs.firstOrNull { it.origin == "CREATED" }?.id) }
+        val targetPack = packs.firstOrNull { it.id == targetPackId }
 
         LaunchedEffect(uri) {
             // A text sticker has no photo: a clear 1 px subject stands in, and the composer draws only the words.
@@ -140,8 +183,12 @@ class CreateStickerActivity : ComponentActivity() {
             val photo = source ?: return@LaunchedEffect
             if (!useCutout || cutout != null) return@LaunchedEffect
             cutoutBusy = true
-            val outcome = withContext(Dispatchers.Default) { Cutout.subject(photo) }
-            val found = (outcome as? Cutout.Result.Found)?.bitmap
+            val applied = withContext(Dispatchers.IO) { readCheckpoint("applied", photo) }
+            val outcome = if (applied == null) withContext(Dispatchers.Default) { Cutout.subject(photo) } else null
+            val found = applied ?: (outcome as? Cutout.Result.Found)?.bitmap
+            brushCheckpoint = if (touchUp && found != null) withContext(Dispatchers.IO) {
+                readCheckpoint("brush", photo)
+            } else null
             rawForeground = found
             cutout = found?.let { withContext(Dispatchers.Default) { Cutout.trim(it) } }
             cutoutBusy = false
@@ -151,7 +198,8 @@ class CreateStickerActivity : ComponentActivity() {
                     Cutout.Result.ModelDownloading -> "Still setting up background removal. Try again in a moment."
                     else -> "Couldn't find a subject in this photo. Try another one."
                 }
-                graph.events.record("create", "cutout: ${outcome::class.simpleName}")
+                touchUp = false
+                graph.events.record("create", "cutout: ${outcome?.let { it::class.simpleName }}")
                 Toast.makeText(this@CreateStickerActivity, message, Toast.LENGTH_LONG).show()
             }
         }
@@ -188,24 +236,52 @@ class CreateStickerActivity : ComponentActivity() {
         val foregroundForEdit = rawForeground
         val sourceForEdit = source
         if (touchUp && foregroundForEdit != null && sourceForEdit != null) {
+            val closeBrush = {
+                checkpoint("brush").delete()
+                brushCheckpoint = null
+                touchUp = false
+            }
             // Back from the touch-up returns to the sticker (same as its Cancel), not out of the creator.
-            BackHandler { touchUp = false }
-            TouchUpEditor(sourceForEdit, foregroundForEdit,
+            BackHandler(onBack = closeBrush)
+            TouchUpEditor(sourceForEdit, foregroundForEdit, resumed = brushCheckpoint, lifecycle = lifecycle,
+                checkpoint = { bitmap ->
+                    // Keep the cutout the brush started from, so recovery can still offer Cancel or Reset.
+                    writeCheckpoint("applied", foregroundForEdit) && writeCheckpoint("brush", bitmap)
+                },
                 onDone = { edited ->
                     // Trim first, then apply the new cutout and leave the editor together, so the main screen
                     // never briefly shows — or a quick Save never uses — the pre-touch-up cutout.
                     scope.launch {
                         val trimmed = withContext(Dispatchers.Default) { Cutout.trim(edited) }
+                        writeCheckpoint("applied", edited)
                         rawForeground = edited
                         cutout = trimmed
                         useCutout = true
-                        touchUp = false
+                        closeBrush()
                     }
                 },
-                onCancel = { touchUp = false })
+                onCancel = closeBrush)
             return
         }
 
+        val saveSticker: () -> Unit = save@{
+            val picture = subject
+            if (saving || picture == null) return@save
+            saving = true
+            val chosen = recipe
+            val pack = targetPack?.id
+            // Leaving the screen must not cut the write short.
+            lifecycleScope.launch {
+                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack) } }
+                saving = false
+                val message = saved.getOrElse {
+                    graph.events.record("create", "save failed: ${it.javaClass.simpleName}")
+                    "Couldn't save the sticker. Try again."
+                }
+                Toast.makeText(this@CreateStickerActivity, message, Toast.LENGTH_LONG).show()
+                if (saved.isSuccess && message.startsWith("Saved")) finish()
+            }
+        }
         Surface(Modifier.fillMaxSize()) {
             CreatorLayout(topBar = { CreatorTopBar(if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
                 Box(Modifier.previewSquare()
@@ -219,6 +295,11 @@ class CreateStickerActivity : ComponentActivity() {
                     }, contentAlignment = Alignment.Center) {
                     preview?.let { Image(it.asImageBitmap(), "Sticker preview", Modifier.fillMaxSize()) }
                         ?: Text("Loading…")
+                }
+            }, actions = {
+                Button(onClick = saveSticker, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = preview != null && !saving && !cutoutBusy && (!textOnly || recipe.caption.isNotBlank())) {
+                    Text(if (saving) "Saving…" else "Save sticker")
                 }
             }) {
                 if (!textOnly) Text("Pinch to zoom, drag to move", style = MaterialTheme.typography.bodySmall,
@@ -252,38 +333,22 @@ class CreateStickerActivity : ComponentActivity() {
                         recipe = recipe.copy(captionStyle = it)
                     }
                 }
-                ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop) { recipe = recipe.copy(backdrop = it) }
-                ChoiceRow("Stamp", STAMPS.map { it.ifEmpty { "None" } }, STAMPS.indexOf(recipe.stamp).coerceAtLeast(0)) {
-                    recipe = recipe.copy(stamp = STAMPS[it])
+                MoreMakerStyles(enabled = !saving) {
+                    ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop) { recipe = recipe.copy(backdrop = it) }
+                    ChoiceRow("Stamp", STAMPS.map { it.ifEmpty { "None" } }, STAMPS.indexOf(recipe.stamp).coerceAtLeast(0)) {
+                        recipe = recipe.copy(stamp = STAMPS[it])
+                    }
                 }
                 Box {
                     OutlinedButton({ packMenu = true }, Modifier.fillMaxWidth()) {
                         Text("Save to: " + (targetPack?.name ?: "New pack “My creations”"))
                     }
                     DropdownMenu(packMenu, { packMenu = false }) {
-                        DropdownMenuItem({ Text("New pack “My creations”") }, { targetPack = null; packMenu = false })
-                        packs.forEach { p -> DropdownMenuItem({ Text("${p.name} (${p.count}/30)") }, { targetPack = p; packMenu = false }) }
+                        DropdownMenuItem({ Text("New pack “My creations”") }, { targetPackId = null; packMenu = false })
+                        packs.forEach { p -> DropdownMenuItem({ Text("${p.name} (${p.count}/30)") }, { targetPackId = p.id; packMenu = false }) }
                     }
                 }
                 if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Button(enabled = preview != null && !saving && !cutoutBusy && (!textOnly || recipe.caption.isNotBlank()), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = save@{
-                    val picture = subject
-                    if (saving || picture == null) return@save // a second tap before the button greys out must not save twice
-                    saving = true
-                    val chosen = recipe
-                    val pack = targetPack?.id
-                    // The activity's scope and a step that can't be cancelled: leaving the screen never cuts the write short.
-                    lifecycleScope.launch {
-                        val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack) } }
-                        saving = false
-                        val message = saved.getOrElse {
-                            graph.events.record("create", "save failed: ${it.javaClass.simpleName}")
-                            "Couldn't save the sticker. Try again."
-                        }
-                        Toast.makeText(this@CreateStickerActivity, message, Toast.LENGTH_LONG).show()
-                        if (saved.isSuccess && message.startsWith("Saved")) finish()
-                    }
-                }) { Text(if (saving) "Saving…" else "Save sticker") }
             }
         }
     }

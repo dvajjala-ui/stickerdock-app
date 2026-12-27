@@ -104,7 +104,7 @@ import kotlinx.coroutines.withContext
 private enum class LibraryMode { STICKERS, PACKS }
 private const val PAGE = 300
 private const val KEY_SORT = "library_sort"
-private const val KEY_IMPORT_DISMISSED = "import_banner_dismissed"
+internal const val KEY_IMPORT_DISMISSED = "import_banner_dismissed"
 private const val KEY_TIDY_DISMISSED = "pack_tidy_dismissed"
 private enum class KindFilter(val label: String) { ALL("All"), FAVORITES("Liked"), SENT("Sent"), STATIC("Still"), ANIMATED("Moving") }
 
@@ -246,7 +246,8 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         scope.notify(snackbar, "Deleted ${ids.size} ${stickerWord(ids.size)}") { library.undoDelete(ids) }
                     }) { Icon(Icons.Filled.Delete, "Delete") }
                     val selected = remember(selection) { selection.mapNotNull(library::sticker) }
-                    StickerMoreMenu(app, selected, scope, withFavorite = true, menuLabel = "More actions", onDone = endSelection)
+                    StickerMoreMenu(app, selected, scope, withFavorite = true, canDeleteForever = true,
+                        menuLabel = "More actions", onDone = endSelection)
                 }
             } else if (pickingPacks) BottomAppBar {
                 IconButton(endPackPick) { Icon(Icons.Filled.Clear, "Stop selecting") }
@@ -273,6 +274,8 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     { mode = it; endPackPick() }, Modifier.weight(1f))
                 if (mode == LibraryMode.PACKS && !pickingPacks && visiblePacks.isNotEmpty()) TextButton({ packSelectMode = true },
                     contentPadding = PaddingValues(horizontal = Spacing.sm)) { Text("Select") }
+                if (mode == LibraryMode.STICKERS && !selecting && stickers.isNotEmpty()) TextButton({ selectMode = true },
+                    contentPadding = PaddingValues(horizontal = Spacing.sm)) { Text("Select") }
                 if (app.vaultOpen) TextButton({ app.vaultOpen = false }) { Text("Close vault") }
                 else TextButton({ showImport = true }, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
                     Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
@@ -282,7 +285,6 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
             if (mode == LibraryMode.STICKERS) Row(verticalAlignment = Alignment.CenterVertically) {
                 ChipRow(KindFilter.entries, selected = { kindFilter == it }, label = { it.label }, onClick = { kindFilter = it },
                     modifier = Modifier.weight(1f), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.sm))
-                // No "Select" button: a long press on a sticker starts multi-select (owner, 12 Dec).
                 // Search results keep relevance order and Sent keeps send order, so sorting only shows while browsing.
                 if (query.isBlank() && kindFilter != KindFilter.SENT) Box {
                     TextButton({ sortMenu = true }, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
@@ -780,7 +782,7 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SheetAction(if (fav) "Liked" else "Like", if (fav) DockIcons.HeartFilled else DockIcons.Heart, onClick = toggleFav)
                 if (!item.vault) SheetAction("Share", DockIcons.Share) { app.host.shareStickersAsImages(listOf(item.id)) }
-                if (!item.vault) SheetAction("Gallery", DockIcons.BringIn) { app.host.saveStickersToPhone(listOf(item.id)) }
+                if (!item.vault) SheetAction("Gallery", DockIcons.ToGallery) { app.host.saveStickersToPhone(listOf(item.id)) }
                 SheetAction("Pack", DockIcons.Plus, onAddToPack)
                 // Opened from a pack page, the destructive action is about that pack: the sticker stays in My stickers.
                 if (onRemoveFromPack != null) SheetAction("Remove", DockIcons.Minus, onRemoveFromPack)
@@ -788,7 +790,8 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
                     library.deleteStickers(listOf(item.id)); onDismiss()
                     scope.notify(snackbar, "Sticker deleted") { library.undoDelete(listOf(item.id)) }
                 }
-                StickerMoreMenu(app, listOf(item), scope, onAddToPack = onAddToPack, onSelect = onSelect, onDone = close)
+                StickerMoreMenu(app, listOf(item), scope, onAddToPack = onAddToPack, onSelect = onSelect,
+                    canDeleteForever = onRemoveFromPack == null, onDone = close)
             }
             // The vault never goes to WhatsApp, and only WhatsApp plays a sticker's sound.
             if (!item.vault) StickerSoundCard(app.host, library, item.id)
@@ -827,6 +830,7 @@ internal fun StickerMoreMenu(
     withFavorite: Boolean = false,
     onAddToPack: (() -> Unit)? = null,
     onSelect: (() -> Unit)? = null,
+    canDeleteForever: Boolean = false,
     menuLabel: String = "More",
     onDone: () -> Unit,
 ) {
@@ -834,6 +838,7 @@ internal fun StickerMoreMenu(
     val snackbar = LocalSnackbar.current
     var open by remember { mutableStateOf(false) }
     var vaultMove by remember { mutableStateOf<Boolean?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val ids = items.map { it.id }
     val allAdult = items.all { it.rating == Rating.ADULT }
     val allVault = items.all { it.vault }
@@ -870,8 +875,30 @@ internal fun StickerMoreMenu(
             DropdownMenuItem({ Text(if (allVault) "Move out of the vault" else "Move to private vault") }, {
                 open = false; vaultMove = !allVault
             })
+            if (canDeleteForever && ids.isNotEmpty()) DropdownMenuItem({ Text("Delete for good") }, {
+                open = false; confirmDelete = true
+            })
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete for good?") },
+        text = {
+            Text("Remove ${ids.size} ${stickerWord(ids.size)} from this phone's library and packs. " +
+                "This can't be undone. Future imports on this phone skip exact copies.")
+        },
+        confirmButton = {
+            TextButton({
+                confirmDelete = false
+                scope.launch {
+                    val count = withContext(Dispatchers.Default) { library.deleteStickersForever(ids) }
+                    onDone()
+                    scope.notify(snackbar, "Deleted $count ${stickerWord(count)} for good")
+                }
+            }) { Text("Delete for good") }
+        },
+        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
+    )
     vaultMove?.let { toVault ->
         val leaving = remember(ids, toVault) { library.packsLeftByVaultMove(ids, toVault) }
         AlertDialog({ vaultMove = null },

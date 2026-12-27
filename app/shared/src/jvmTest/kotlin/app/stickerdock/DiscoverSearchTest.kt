@@ -177,7 +177,13 @@ class DiscoverSearchTest {
     // ----------------------------------------------------------------------------------------------------- search
 
     @Test fun searchSendsEveryArgumentByNameToTheNewFunction() = runBlocking {
-        val s = search { rows(sticker("a", kind = "animated", category = "office")) }
+        val s = search {
+            rows(
+                sticker("a", kind = "animated", category = "office"),
+                sticker("b", kind = "animated", category = "memes"),
+                sticker("c", category = "office"),
+            )
+        }
         val found = s.searchStickers("  office   drama ", includeAdult = false, category = "office", motion = MotionFilter.MOVING, offset = 60, limit = 30)
         assertEquals(listOf("a"), found.map { it.id })
         val call = calls.single()
@@ -296,7 +302,7 @@ class DiscoverSearchTest {
     }
 
     @Test fun packSearchFallsBackToTheTitleMatchAndSymbolsFindNothing() = runBlocking {
-        val s = search { call -> if (call.path == "discover_packs") rows(pack(OTHER, kind = "animated")) else notFound }
+        val s = search { call -> if (call.path == "discover_packs") rows(pack(OTHER, kind = "animated", category = "office")) else notFound }
         assertEquals(listOf(OTHER), s.searchPacks("Office, 100%", includeAdult = false, category = "office", motion = MotionFilter.MOVING).map { it.id })
         val list = callsTo("discover_packs").single().params
         assertEquals("ilike.*Office 100*", list["title"], "the user's wildcard and list characters never reach the filter")
@@ -338,6 +344,17 @@ class DiscoverSearchTest {
         assertTrue(runCatching { s.packs(includeAdult = false) }.isFailure)
         // Search with both the new and the old function down fails too, instead of showing "nothing found".
         assertTrue(runCatching { s.searchStickers("a", includeAdult = false) }.isFailure)
+    }
+
+    @Test fun theAdultLaneUsesTheRatingAcrossCatalogueCategories() = runBlocking {
+        val s = search { call ->
+            if (call.path == "discover_packs") rows(pack(PACK, category = "office"), pack(OTHER, rating = "adult", category = "dark"))
+            else rows(sticker("general", category = "dark"), sticker("adult", rating = "adult", category = "office"))
+        }
+        assertEquals(listOf("adult"), s.feed(true, category = "adult").map { it.id })
+        assertEquals(listOf(OTHER), s.packs(true, category = "adult").map { it.id })
+        assertEquals(listOf("adult"), s.searchStickers("office", true, category = "adult").map { it.id })
+        assertTrue(calls.take(2).all { it.params["rating"] == "eq.adult" && "category" !in it.params })
     }
 
     // ----------------------------------------------------------------------------------------------- more like this

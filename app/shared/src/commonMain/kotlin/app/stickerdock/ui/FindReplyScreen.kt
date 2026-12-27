@@ -140,6 +140,7 @@ internal fun FindReplyScreen(
                         OutlinedTextField(excerpt, {
                             excerpt = it.take(ReplyShare.MESSAGE_LIMIT)
                             confirmed = false
+                            notice = null
                         }, Modifier.fillMaxWidth(), enabled = !reading, shape = MaterialTheme.shapes.medium,
                             label = { Text("Paste a message") }, minLines = 2, maxLines = 4)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -170,14 +171,20 @@ internal fun FindReplyScreen(
                         if (lines.isNotEmpty()) {
                             Text("Choose a line to review and edit", style = MaterialTheme.typography.labelLarge)
                             lines.forEach { line ->
-                                TextButton(onClick = { excerpt = line; lines = emptyList(); confirmed = false }) {
+                                TextButton(onClick = {
+                                    focus.clearFocus()
+                                    excerpt = line.take(ReplyShare.MESSAGE_LIMIT)
+                                    lines = emptyList()
+                                    confirmed = false
+                                    notice = "Review the line, then tap Find stickers."
+                                }, modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp)) {
                                     Text(line, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                         if (excerpt.isNotBlank() && !confirmed) {
                             Button(
-                                onClick = { focus.clearFocus(); lines = emptyList(); confirmed = true },
+                                onClick = { focus.clearFocus(); lines = emptyList(); notice = null; confirmed = true },
                                 modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp), enabled = !reading,
                             ) { Text("Find stickers") }
                         }

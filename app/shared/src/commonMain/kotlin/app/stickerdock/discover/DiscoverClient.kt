@@ -2,6 +2,7 @@ package app.stickerdock.discover
 
 import app.stickerdock.core.AnimatedWebpFixer
 import app.stickerdock.core.Rating
+import app.stickerdock.core.Sha256
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Webp
 import app.stickerdock.core.StickerRules
@@ -177,10 +178,14 @@ class DiscoverClient private constructor(internal val base: String, private val 
         }
     }
 
-    suspend fun download(path: String): ByteArray {
-        val response = client().get(imageUrl(path))
+    suspend fun download(sticker: RemoteSticker): ByteArray {
+        val expected = requireNotNull(sticker.sha256) { "Sticker checksum missing" }
+        val response = client().get(imageUrl(sticker.filePath))
         check(response.status.isSuccess()) { "Download failed (${response.status.value})" }
-        return response.readRawBytes().also { require(it.size <= MAX_DOWNLOAD_BYTES) { "Sticker too large" } }
+        val bytes = response.readRawBytes()
+        require(bytes.size <= MAX_DOWNLOAD_BYTES) { "Sticker too large" }
+        check(withContext(Dispatchers.Default) { Sha256.hex(bytes) == expected }) { "Sticker checksum mismatch" }
+        return bytes
     }
 
     /** Internal so the search and related calls in DiscoverSearch.kt share this client. */
@@ -239,7 +244,7 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
     }
 
     suspend fun saveSticker(sticker: RemoteSticker): AddResult {
-        val bytes = client.download(sticker.filePath).let(::repairAnimated)
+        val bytes = client.download(sticker).let(::repairAnimated)
         // Database work stays off the main thread the UI calls this from (review A30).
         return withContext(Dispatchers.Default) {
             val result = library.addSticker(bytes, Origin.DISCOVER, originRef = sticker.id, label = sticker.caption.orEmpty(),
@@ -270,7 +275,7 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
                 .filter { it.id !in offered && it.adult == remote.adult && it.animated == remote.animated }
             val fetched = mutableListOf<String>()
             val ids = newOnes.mapNotNull { s ->
-                val bytes = runCatching { client.download(s.filePath) }.getOrNull()?.let(::repairAnimated) ?: return@mapNotNull null
+                val bytes = downloadForPack(s) ?: return@mapNotNull null
                 fetched += s.id
                 val id = when (val r = library.addSticker(bytes, Origin.DISCOVER, originRef = s.id, label = s.caption.orEmpty(),
                     tags = s.tags.joinToString(" "), emojis = s.emojis.joinToString(","),
@@ -302,15 +307,7 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
         val kind = if (pack.animated) StickerKind.ANIMATED else StickerKind.STATIC
         val rating = if (pack.adult) Rating.ADULT else Rating.GENERAL
         val remoteStickers = client.packStickers(pack.id).filter { it.adult == pack.adult && it.animated == pack.animated }
-        val downloads = remoteStickers.mapNotNull { s ->
-            try {
-                s to repairAnimated(client.download(s.filePath))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-        }
+        val downloads = remoteStickers.mapNotNull { s -> downloadForPack(s)?.let { s to it } }
         val fetched = downloads.map { it.first.id }
         val ids = downloads.mapNotNull { (s, bytes) ->
             val id = when (val r = library.addSticker(bytes, Origin.DISCOVER, originRef = s.id, label = s.caption.orEmpty(),
@@ -334,6 +331,14 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
             library.setRemoteVersion(packId, pack.version)
         }
         return SavedPack(packId, remoteStickers.size - fetched.size)
+    }
+
+    private suspend fun downloadForPack(sticker: RemoteSticker): ByteArray? = try {
+        repairAnimated(client.download(sticker))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 }
 

@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -195,10 +196,19 @@ fun StickerDockRoot(
     val app = remember(host, library, discover, sync) { AppModel(host, library, discover, sync) }
     LaunchedEffect(sync) { sync?.watch() }
     LaunchedEffect(app) { ThemeModeState.mode = app.themeMode }
+    LaunchedEffect(host) {
+        host.importProgress.collect { progress ->
+            // A new import can finish before the person returns to Mine.
+            if (progress?.running == true && host.prefs.getString(KEY_IMPORT_DISMISSED) != null) {
+                host.prefs.putString(KEY_IMPORT_DISMISSED, null)
+            }
+        }
+    }
     val isDark = dark ?: app.themeMode.isDark(isSystemInDarkTheme())
     LaunchedEffect(isDark) { host.applySystemBars(isDark) }
     StickerDockTheme(isDark) {
         val nav = rememberNavController()
+        val tabs = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val startDestination = remember(host) {
@@ -211,6 +221,7 @@ fun StickerDockRoot(
         var askVault by remember { mutableStateOf(false) }
         var firstSavedPack by rememberSaveable { mutableStateOf<String?>(null) }
         var replyShare by remember(host) { mutableStateOf<ReplyShare?>(null) }
+        LaunchedEffect(app.vaultOpen) { if (!app.vaultOpen) tabs.removeState("vault") }
         val openPack: (String) -> Unit = { nav.navigate(PackRoute(it)) }
         val openSettings = { nav.navigate(SettingsRoute) }
         val goBack: () -> Unit = { nav.popBackStack() }
@@ -331,7 +342,7 @@ fun StickerDockRoot(
                 composable<OnboardingRoute> { OnboardingScreen(app, onDone = { enter(HomeTab.HOME) }) }
                 composable<HomeRoute> {
                     HomeScreen(
-                        app, tab, onSelectTab = {
+                        app, tab, tabs, onSelectTab = {
                             if (it != HomeTab.MINE) app.vaultOpen = false
                             // Discover tapped while it is open: back to the top of the wall.
                             if (it == HomeTab.DISCOVER && tab == it) app.discoverUi.toTop++
@@ -443,6 +454,7 @@ internal enum class HomeTab(val label: String, val title: String) {
 private fun HomeScreen(
     app: AppModel,
     tab: HomeTab,
+    tabs: SaveableStateHolder,
     onSelectTab: (HomeTab) -> Unit,
     packsRequest: Int,
     mineRequestView: MineView,
@@ -459,10 +471,10 @@ private fun HomeScreen(
 ) {
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
-    val tabs = rememberSaveableStateHolder()
     var createOpen by rememberSaveable { mutableStateOf(false) }
     var askAge by remember { mutableStateOf(false) }
     val avatar by app.host.avatar.collectAsState()
+    val importProgress by app.host.importProgress.collectAsState()
     val dockItems = remember(avatar) {
         HomeTab.entries.map { DockItem(it.name, it.label, it.icon, avatarPath = if (it == HomeTab.PROFILE) avatar else null) }
     }
@@ -497,8 +509,25 @@ private fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (!side) DockBar(dockItems, selected = tab.name, onSelect = { key -> onSelectTab(HomeTab.valueOf(key)) },
-                onCreate = { createOpen = true })
+            Column {
+                val activeImport = importProgress?.takeIf { it.running || it.paused }
+                if (tab != HomeTab.MINE && activeImport != null) {
+                    TextButton(
+                        onClick = { onSelectTab(HomeTab.MINE) },
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (side) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier,
+                        ),
+                    ) {
+                        Icon(DockIcons.BringIn, null, Modifier.size(20.dp))
+                        Text(
+                            if (activeImport.paused) "View paused import" else "View import progress",
+                            Modifier.padding(start = Spacing.sm),
+                        )
+                    }
+                }
+                if (!side) DockBar(dockItems, selected = tab.name, onSelect = { key -> onSelectTab(HomeTab.valueOf(key)) },
+                    onCreate = { createOpen = true })
+            }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
@@ -539,6 +568,7 @@ private fun HomeScreen(
         onText = { createOpen = false; app.host.createTextSticker() },
         onFindReply = { createOpen = false; onFindReply() },
         onImport = { createOpen = false; app.host.importImages() },
+        onImportArchive = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importArchives() },
         onWhatsAppFolder = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importPhoneFolder() },
     )
     if (askAge) AgeGateDialog(onConfirm = { app.setAdult(true); askAge = false }, onDismiss = { askAge = false })
@@ -581,6 +611,7 @@ private fun CreateSheet(
     onText: () -> Unit,
     onFindReply: () -> Unit,
     onImport: () -> Unit,
+    onImportArchive: () -> Unit,
     onWhatsAppFolder: () -> Unit,
 ) {
     val sd = MaterialTheme.sd
@@ -598,6 +629,7 @@ private fun CreateSheet(
             CreateRow("Text sticker", "Type a line and pick a look. No photo needed", DockIcons.Lettering, onText)
             CreateRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Chat, onFindReply)
             CreateRow("Use pictures as they are", "Photos and memes from this phone", DockIcons.Picture, onImport)
+            CreateRow("Open a sticker file", "A sticker pack or ZIP from this phone", DockIcons.Archive, onImportArchive)
             if (whatsAppFolder) CreateRow("Bring in WhatsApp stickers", "Pack names come along", DockIcons.BringIn, onWhatsAppFolder)
             else CreateRow(HomeText.FOLDER, HomeText.FOLDER_LINE, DockIcons.BringIn, onWhatsAppFolder)
         }

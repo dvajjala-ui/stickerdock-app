@@ -96,6 +96,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     val ui = app.discoverUi
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
+    val saveScope = LocalAppScope.current ?: scope
     val adult = app.adultEnabled
     var sticker by remember(stickerId) { mutableStateOf(ui.sticker(stickerId)) }
     var failed by remember(stickerId) { mutableStateOf(false) }
@@ -131,6 +132,8 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         AgeGateDialog(onConfirm = { app.setAdult(true) }, onDismiss = onBack)
         return
     }
+    val saved = remoteStickerSaved(app, current)
+    var saving by remember(stickerId) { mutableStateOf(false) }
 
     val relatedState = viewModel(key = stickerId) { StickerRelatedState() }
     val related = relatedState.matches?.takeIf { it.first == adult }?.second
@@ -182,8 +185,10 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Button({ SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
                         Modifier.weight(1.4f).height(48.dp), enabled = !sending) { Text(if (sending) "Getting it…" else "Send", maxLines = 1) }
-                    OutlinedButton({ SendFirst.saveRemote(app, current, scope, snackbar) },
-                        Modifier.weight(1f).height(48.dp)) { Text("Save", maxLines = 1) }
+                    OutlinedButton({ SendFirst.saveRemote(app, current, saveScope, snackbar) { saving = it } },
+                        Modifier.weight(1f).height(48.dp), enabled = saved == false && !saving) {
+                        Text(if (saved == true) "Saved" else if (saving) "Saving…" else "Save", maxLines = 1)
+                    }
                     RemoteLikeButton(app, current)
                     LikeText.count(ui.likes[stickerId])?.let { count ->
                         Text(count, Modifier.clearAndSetSemantics { contentDescription = LikeText.spoken(count) },
@@ -219,6 +224,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilmLine(current.film, onSearch)
                     SourceCreditLine(credit)
+                    TextButton({ report = true }, Modifier.heightIn(min = 48.dp)) { Text("Report this sticker") }
                     // Each tag is a search: Discover opens on the stickers that carry it.
                     if (tags.isNotEmpty()) ChipRow(tags, selected = { false }, label = { "#$it" }, onClick = onSearch,
                         modifier = Modifier.bleed(Spacing.lg))
@@ -236,11 +242,6 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                     onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                     onClick = { ui.keep(s, more.orEmpty()); onOpenSticker(s) },
                     onLongClick = { if (!sharingRelated) SendFirst.sendRemote(app, s, scope, snackbar) { sharingRelated = it } })
-            }
-            item(span = { GridItemSpan(maxLineSpan) }, key = "report") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton({ report = true }, Modifier.heightIn(min = 48.dp)) { Text("Report this sticker") }
-                }
             }
         }
     }

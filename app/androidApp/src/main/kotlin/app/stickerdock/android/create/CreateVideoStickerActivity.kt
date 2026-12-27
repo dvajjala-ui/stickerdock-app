@@ -272,6 +272,11 @@ class CreateVideoStickerActivity : ComponentActivity() {
                     else -> CircularProgressIndicator()
                 }
             }
+        }, actions = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onPreview, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text("Preview") }
+                Button(onSave, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (saving) "Saving…" else "Save sticker") }
+            }
         }) {
             if (hasSound) Row(Modifier.fillMaxWidth().toggleable(keepSound, enabled = !busy, role = Role.Switch) { keepSound = it },
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -302,10 +307,6 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(caption, { caption = it.take(60) }, Modifier.fillMaxWidth(), enabled = !busy,
                 label = { Text("Caption (optional)") })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onPreview, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text("Preview") }
-                Button(onSave, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (saving) "Saving…" else "Save sticker") }
-            }
         }
     }
 

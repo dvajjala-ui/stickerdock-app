@@ -160,7 +160,14 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
     }
 
     CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) },
-        picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready) }) {
+        picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready) },
+        actions = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ make { _, _ -> } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy && ready == null) { Text("Preview") }
+                Button({ make { from, sticker -> finished = true; onDone(sticker.bytes, from.recipe.caption.trim()) } },
+                    Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (finished) "Saving…" else "Save sticker") }
+            }
+        }) {
         Text("This sticker will have no sound.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         ready?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
@@ -181,11 +188,6 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
         OutlinedTextField(recipe.caption, { recipe = recipe.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
             label = { Text("Caption (optional)") }, maxLines = 3)
         if (recipe.caption.isNotBlank()) CaptionControls(recipe, enabled = !busy) { recipe = it }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ make { _, _ -> } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy && ready == null) { Text("Preview") }
-            Button({ make { from, sticker -> finished = true; onDone(sticker.bytes, from.recipe.caption.trim()) } },
-                Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (finished) "Saving…" else "Save sticker") }
-        }
     }
 }
 

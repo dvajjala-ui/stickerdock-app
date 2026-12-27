@@ -60,6 +60,8 @@ fun SettingsScreen(
     var askVault by remember { mutableStateOf(false) }
     var askVaultBackup by remember { mutableStateOf(false) }
     var diagnostics by remember { mutableStateOf<String?>(null) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+    var storageBytes by remember { mutableStateOf<Long?>(null) }
     var digest by remember { mutableStateOf(host.prefs.getBoolean(SettingsLayout.KEY_NOTIFY_DIGEST, SettingsLayout.NOTIFY_DEFAULT)) }
     var showWhatsAppCard by remember { mutableStateOf(!host.prefs.getBoolean(HomeCards.KEY_WHATSAPP_CLOSED)) }
     val unread = WhatsNew.unreadCount(host.prefs.getString(WhatsNew.KEY_SEEN))
@@ -98,6 +100,10 @@ fun SettingsScreen(
                                     host.prefs.putBoolean(HomeCards.KEY_WHATSAPP_CLOSED, !on)
                                 }
                                 SettingId.DUPLICATES -> ActionRow(id, onClick = onOpenDuplicates)
+                                SettingId.LIBRARY_STORAGE -> ActionRow(id) {
+                                    storageBytes = app.library.libraryStickerBytes()
+                                }
+                                SettingId.HOW_IT_WORKS -> ActionRow(id) { showGuide = true }
                                 SettingId.AUTO_TAG -> AutoTagRow(app)
                                 SettingId.DIAGNOSTICS -> ActionRow(id) { diagnostics = host.diagnostics() }
                             }
@@ -107,6 +113,33 @@ fun SettingsScreen(
                 Text("StickerDock ${host.appVersion}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    if (showGuide) AlertDialog(
+        onDismissRequest = { showGuide = false },
+        title = { Text("How it works") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Open a sticker and tap Send to share it.")
+                Text("Use Discover to find stickers. Tap Save to keep one in Mine.")
+                Text("Tap Create to make a sticker from a photo, a video or text.")
+                Text("Open a pack in Mine and tap Add to WhatsApp to use it there.")
+            }
+        },
+        confirmButton = { TextButton({ showGuide = false }) { Text("Close") } },
+    )
+    storageBytes?.let { bytes ->
+        val size = when {
+            bytes >= 1_000_000_000 -> "${bytes / 100_000_000 / 10}.${bytes / 100_000_000 % 10} GB"
+            bytes >= 1_000_000 -> "${bytes / 100_000 / 10}.${bytes / 100_000 % 10} MB"
+            bytes >= 1_000 -> "${bytes / 100 / 10}.${bytes / 100 % 10} KB"
+            else -> "$bytes bytes"
+        }
+        AlertDialog(
+            onDismissRequest = { storageBytes = null },
+            title = { Text("Sticker storage") },
+            text = { Text("Stickers in Mine use $size on this phone.") },
+            confirmButton = { TextButton({ storageBytes = null }) { Text("Close") } },
+        )
     }
     if (askAge) AgeGateDialog(onConfirm = { app.setAdult(true); askAge = false }, onDismiss = { askAge = false })
     if (askVault) AlertDialog({ askVault = false }, title = { Text("Open private vault?") },

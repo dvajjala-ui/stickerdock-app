@@ -83,7 +83,7 @@ class SettingsLayoutTest {
         SettingsLayout.sections(vaultOpen, canExportVault, canAutoTag)
 
     @Test fun groupsMatchTheBriefInOrder() {
-        assertEquals(listOf("Account", "Appearance", "Privacy", "Notifications", "WhatsApp setup", "Advanced"), rows().map { it.group.title })
+        assertEquals(listOf("Account", "Appearance", "Privacy", "Notifications", "WhatsApp setup", "Library", "Help"), rows().map { it.group.title })
         assertTrue(rows().all { it.rows.isNotEmpty() })
     }
 

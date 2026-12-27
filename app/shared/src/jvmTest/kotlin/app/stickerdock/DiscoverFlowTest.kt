@@ -114,6 +114,7 @@ class DiscoverFlowTest {
 
         private val stickers = (1..3).joinToString(",", "[", "]") { i ->
             """{"id":"${STICKER.replace('0', '0' + i)}","file_path":"$i.webp","caption":"Sticker $i","category":"office",
+                "sha256":"${app.stickerdock.core.Sha256.hex(TestWebp.vp8(salt = i))}",
                 "tags":["office","monday"],"credit":{"site":"Imgflip","url":"https://imgflip.com/i/$i"}}"""
         }
         private val movingStickers get() = stickers.replace("\"caption\":\"Sticker 2\"", "\"kind\":\"animated\",\"caption\":\"Sticker 2\"")
@@ -756,7 +757,7 @@ class DiscoverFlowTest {
         waitFor("Fresh pack", substring = false)
         assertFalse(shows("Top this") || shows("No. "), "no ranking is made up")
         feed.ranked = true
-        // Another 18+ setting is another ranking, so it is asked for again; back on Discover it is there.
+        // Changing 18+ refreshes Discover, but rankings still use general stickers and packs.
         tap("Profile", substring = false)
         tapDescribed("18+ humour")
         tap("I'm 18 or older")
@@ -768,7 +769,7 @@ class DiscoverFlowTest {
         listOf("Number 1", "Number 2").forEach { place ->
             assertEquals(1, onAllNodes(hasContentDescription(place)).fetchSemanticsNodes().size, place)
         }
-        assertTrue(feed.posted.last { it.first.endsWith("/top_packs") }.second.contains("\"include_adult\":true"))
+        assertTrue(feed.posted.last { it.first.endsWith("/top_packs") }.second.contains("\"include_adult\":false"))
     }
 
     @Test fun aFilmPackNamesItsFilmAndATapSearchesForIt() = flow(modern = true) { feed, _, _ ->

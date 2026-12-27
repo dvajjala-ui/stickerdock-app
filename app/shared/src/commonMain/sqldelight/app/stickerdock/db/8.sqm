@@ -1,0 +1,4 @@
+-- v9: exact copies of stickers the user chose to delete for good, so they are never re-imported.
+CREATE TABLE excluded_sticker (
+    sha256 TEXT NOT NULL PRIMARY KEY
+);

@@ -415,7 +415,7 @@ private fun WhatsAppAddCard(app: AppModel, packId: String, count: Int, ready: Bo
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (ready && overLimit != null) Text(
             "WhatsApp already has $overLimit packs from StickerDock, about as many as it will show. This one may not " +
-                "appear. Remove one you rarely use from the WhatsApp tab first.",
+                "appear. Open WhatsApp from Profile to remove a pack you rarely use.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (!host.whatsAppFollowsEdits) Text(
             "WhatsApp keeps its own copy of the pack. After you change the pack here, add it again.",

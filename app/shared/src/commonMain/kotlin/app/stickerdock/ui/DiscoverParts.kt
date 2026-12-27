@@ -249,17 +249,17 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
 
     private var topLoadedAt = 0L
 
-    /** Keeps the ranking there is while it is recent ([maxAge] at [now]), unless 18+ changed or [fresh] is asked for. */
+    /** Keeps the general ranking while it is recent ([maxAge] at [now]), unless 18+ changed or [fresh] is asked for. */
     internal suspend fun loadTop(includeAdult: Boolean, now: Long, maxAge: Long, fresh: Boolean) {
         if (!fresh && top?.adult == includeAdult && now - topLoadedAt < maxAge) return
         val next = coroutineScope {
-            val stickers = async { ranked { days -> search.topStickers(days, includeAdult) } }
-            val packs = async { ranked { days -> search.topPacks(days, includeAdult) } }
+            val stickers = async { ranked { days -> search.topStickers(days, includeAdult = false) } }
+            val packs = async { ranked { days -> search.topPacks(days, includeAdult = false) } }
             TopPicks(includeAdult, stickers.await(), packs.await())
         }
         top = next
         topLoadedAt = now
-        loadPreviews(next.packs.rows, includeAdult)
+        loadPreviews(next.packs.rows, includeAdult = false)
     }
 
     private suspend fun <T> ranked(ask: suspend (days: Int) -> List<T>): Ranked<T> {

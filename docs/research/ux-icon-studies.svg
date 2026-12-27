@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 184" role="img" aria-labelledby="title description">
+  <title id="title">StickerDock icon studies</title>
+  <desc id="description">Four original outline icons for saving a sticker, finding similar stickers, trimming a clip, and an editable draft.</desc>
+  <defs>
+    <symbol id="save-sticker" viewBox="0 0 24 24">
+      <path d="M6 4h9l4 4v12l-7-4-7 4V5a1 1 0 0 1 1-1Z"/>
+      <path d="M15 4v4h4"/>
+    </symbol>
+    <symbol id="similar-stickers" viewBox="0 0 24 24">
+      <path d="M3 5h6l2 2v5H3V5Zm10 7h6l2 2v5h-8v-7Z"/>
+      <path d="M5 15v2h4m10-8V7h-4"/>
+    </symbol>
+    <symbol id="trim-clip" viewBox="0 0 24 24">
+      <path d="M7 5H4v14h3m10-14h3v14h-3"/>
+      <rect x="7" y="9" width="10" height="6" rx="1.5"/>
+      <path d="M10.5 9v6m3-6v6"/>
+    </symbol>
+    <symbol id="editable-draft" viewBox="0 0 24 24">
+      <path d="M11 20H5V4h9l4 4v2m-4-6v4h4"/>
+      <path d="m12 18 6.8-6.8 2 2-6.8 6.8H12v-2Z"/>
+    </symbol>
+  </defs>
+  <rect width="640" height="184" fill="#faf7ef" rx="16"/>
+  <g fill="#f0eadc">
+    <rect x="16" y="16" width="144" height="152" rx="12"/>
+    <rect x="170" y="16" width="144" height="152" rx="12"/>
+    <rect x="324" y="16" width="144" height="152" rx="12"/>
+    <rect x="478" y="16" width="144" height="152" rx="12"/>
+  </g>
+  <g fill="none" stroke="#262520" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#save-sticker" x="56" y="41" width="64" height="64"/>
+    <use href="#similar-stickers" x="210" y="41" width="64" height="64"/>
+    <use href="#trim-clip" x="364" y="41" width="64" height="64"/>
+    <use href="#editable-draft" x="518" y="41" width="64" height="64"/>
+  </g>
+  <g fill="#262520" font-family="system-ui, sans-serif" font-size="15" text-anchor="middle">
+    <text x="88" y="139">Save sticker</text>
+    <text x="242" y="139">More like this</text>
+    <text x="396" y="139">Trim clip</text>
+    <text x="550" y="139">Editable draft</text>
+  </g>
+</svg>

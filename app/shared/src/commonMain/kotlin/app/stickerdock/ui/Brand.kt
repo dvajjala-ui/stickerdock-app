@@ -603,6 +603,27 @@ object DockIcons {
         }
     }
 
+    /** A page with a turned-up corner and two lines: open a sticker file or pack ZIP from this phone. The folded
+     * corner is the app's own motif, so a "file" still reads as a StickerDock thing, not BringIn's WhatsApp tray. */
+    val Archive: ImageVector by lazy {
+        stroked("Archive") {
+            moveTo(6f, 4f); lineTo(14f, 4f); lineTo(18f, 8f); lineTo(18f, 20f); lineTo(6f, 20f); close()
+            moveTo(14f, 4f); lineTo(14f, 8f); lineTo(18f, 8f)
+            moveTo(9f, 12.5f); lineTo(15f, 12.5f)
+            moveTo(9f, 15.5f); lineTo(15f, 15.5f)
+        }
+    }
+
+    /** A down arrow onto a line: save a sticker out to the phone's gallery. The opposite sense to BringIn, which
+     * brings stickers into the app. */
+    val ToGallery: ImageVector by lazy {
+        stroked("ToGallery") {
+            moveTo(12f, 4f); verticalLineTo(14.5f)
+            moveTo(7.5f, 10f); lineTo(12f, 14.5f); lineTo(16.5f, 10f)
+            moveTo(5f, 19f); lineTo(19f, 19f)
+        }
+    }
+
     /** A clock face — the stickers you sent, newest first (Profile's Sent tile, TODO 11). */
     val Clock: ImageVector by lazy {
         stroked("Clock") {
@@ -625,6 +646,23 @@ object DockIcons {
     // The sticker sheet's action row (9 Dec: custom icons instead of text glyphs).
 
     val Heart: ImageVector by lazy { stroked("Heart") { addHeart() } }
+
+    val Save: ImageVector by lazy {
+        stroked("Save") {
+            moveTo(5f, 5f); lineTo(15f, 5f); lineTo(19f, 9f); lineTo(19f, 20f)
+            lineTo(12f, 16f); lineTo(5f, 20f); close()
+            moveTo(15f, 5f); lineTo(15f, 9f); lineTo(19f, 9f)
+        }
+    }
+
+    val Similar: ImageVector by lazy {
+        stroked("Similar") {
+            moveTo(3f, 5f); lineTo(9f, 5f); lineTo(11f, 7f); lineTo(11f, 12f); lineTo(3f, 12f); close()
+            moveTo(13f, 12f); lineTo(19f, 12f); lineTo(21f, 14f); lineTo(21f, 19f); lineTo(13f, 19f); close()
+            moveTo(5f, 15f); lineTo(5f, 17f); lineTo(9f, 17f)
+            moveTo(19f, 9f); lineTo(19f, 7f); lineTo(15f, 7f)
+        }
+    }
 
     val HeartFilled: ImageVector by lazy {
         ImageVector.Builder("HeartFilled", 24.dp, 24.dp, 24f, 24f).apply {

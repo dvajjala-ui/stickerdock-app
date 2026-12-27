@@ -199,6 +199,7 @@ class Library(
     companion object {
         /** [addSticker] reason when `undelete = false` meets a sticker the user deleted. */
         const val DELETED_BY_USER = "You deleted this sticker"
+        const val DELETED_FOREVER = "You deleted this sticker for good"
 
         /** How many of the newest stickers a search looks through for near-misses (typos). */
         const val TYPO_POOL = 2000
@@ -244,10 +245,13 @@ class Library(
         val kind = if (info.animated) StickerKind.ANIMATED else StickerKind.STATIC
         StickerRules.problem(kind, info, bytes.size)?.let { return AddResult.Rejected(it) }
         val sha = Sha256.hex(bytes)
-        q.stickerBySha(sha).executeAsOneOrNull()?.let { existing ->
-            if (existing.deleted_at != null) {
-                if (!undelete) return AddResult.Rejected(DELETED_BY_USER)
-                q.transaction {
+        var newFile: String? = null
+        try {
+            return q.transactionWithResult {
+                if (q.excludedSticker(sha).executeAsOne()) return@transactionWithResult AddResult.Rejected(DELETED_FOREVER)
+                q.stickerBySha(sha).executeAsOneOrNull()?.let { existing ->
+                    if (existing.deleted_at == null) return@transactionWithResult AddResult.Duplicate(existing.id)
+                    if (!undelete) return@transactionWithResult AddResult.Rejected(DELETED_BY_USER)
                     // Its old pack places were only kept for Undo; reviving them would refill (or overfill) packs.
                     q.removeStickerFromPacks(existing.id)
                     q.undeleteSticker(now(), existing.id)
@@ -255,28 +259,24 @@ class Library(
                     if (!existing.vault && discoverLikeMatches(existing.origin, existing.origin_ref, sha, existing.rating)) {
                         q.setFavorite(true, now(), existing.id)
                     }
+                    return@transactionWithResult AddResult.Added(existing.id, restored = true)
                 }
-                return AddResult.Added(existing.id, restored = true)
-            }
-            return AddResult.Duplicate(existing.id)
-        }
-        val id = newId()
-        files.write(id, bytes)
-        try {
-            val t = now()
-            q.transaction {
+                val id = newId()
+                newFile = id
+                files.write(id, bytes)
+                val t = now()
                 val favorite = !vault && discoverLikeMatches(origin.name, originRef, sha, rating.name)
                 q.insertSticker(
                     id, sha, kind.name, rating.name, vault, bytes.size.toLong(), info.frames.toLong(), info.durationMs.toLong(),
                     Tags.cleanLabel(label), Tags.normalize(tags), Tags.emojis(emojis).joinToString(","),
                     origin.name, originRef?.take(200), favorite, t, t, dhash,
                 )
+                AddResult.Added(id)
             }
         } catch (e: Throwable) {
-            files.delete(id)
+            newFile?.let(files::delete)
             throw e
         }
-        return AddResult.Added(id)
     }
 
     /** First-frame hash plus, for animations, frame count and duration (different animations often share a first frame). */
@@ -418,6 +418,10 @@ class Library(
     fun discoverLikedFlow(remoteId: String, sha256: String?, rating: Rating): Flow<Boolean> =
         q.isDiscoverLiked(remoteId, rating.name, sha256.orEmpty()).asFlow().mapToOneOrNull(Dispatchers.Default).map { it != null }
 
+    fun discoverSavedFlow(remoteId: String, sha256: String?, rating: Rating): Flow<Boolean> =
+        q.savedDiscoverSticker(rating.name, sha256.orEmpty(), remoteId)
+            .asFlow().mapToOneOrNull(Dispatchers.Default).map { it != null }
+
     fun toggleDiscoverLike(remoteId: String, sha256: String?, rating: Rating) = q.transaction {
         val linkedSha = q.discoverLike(remoteId).executeAsOneOrNull()
         val sha = linkedSha ?: sha256.orEmpty()
@@ -544,19 +548,36 @@ class Library(
 
     /** Soft delete; returns affected pack ids. A pack whose cover was deleted gets a new one (review A9). Call [undoDelete] to restore. */
     fun deleteStickers(ids: Collection<String>): Set<String> {
-        val affected = mutableSetOf<String>()
-        q.transaction {
-            ids.forEach { id ->
-                q.softDeleteSticker(now(), id)
-                affected += packsOf(id)
-            }
-            affected.forEach { packId ->
-                val tray = q.packById(packId).executeAsOneOrNull()?.tray_sticker_id
-                if (tray != null && tray in ids) q.setPackTray(q.packPreview(packId).executeAsList().firstOrNull()?.id, now(), packId)
-                q.bumpPack(now(), packId)
-            }
+        val affected = q.transactionWithResult { markDeleted(ids) }
+        notify(affected)
+        return affected
+    }
+
+    /** Deletes local copies and prevents future imports of the same normalized WebP on this device. */
+    fun deleteStickersForever(ids: Collection<String>): Int {
+        val (deleted, affected) = q.transactionWithResult {
+            val rows = ids.distinct().mapNotNull { q.stickerById(it).executeAsOneOrNull() }
+            rows.forEach { q.excludeSticker(it.sha256) }
+            val removed = rows.map { it.id }
+            removed to markDeleted(removed)
         }
         notify(affected)
+        deleted.forEach(files::delete)
+        q.transaction { deleted.forEach(q::purgeSticker) }
+        return deleted.size
+    }
+
+    private fun markDeleted(ids: Collection<String>): Set<String> {
+        val affected = mutableSetOf<String>()
+        ids.forEach { id ->
+            q.softDeleteSticker(now(), id)
+            affected += packsOf(id)
+        }
+        affected.forEach { packId ->
+            val tray = q.packById(packId).executeAsOneOrNull()?.tray_sticker_id
+            if (tray != null && tray in ids) q.setPackTray(q.packPreview(packId).executeAsList().firstOrNull()?.id, now(), packId)
+            q.bumpPack(now(), packId)
+        }
         return affected
     }
 
@@ -1124,6 +1145,8 @@ class Library(
     }
 
     fun autoTagProgress(): AutoTagProgress = q.autoTagCounts(AutoTags.VERSION.toLong()).executeAsOne().let { AutoTagProgress(it.done.toInt(), it.total.toInt()) }
+
+    fun libraryStickerBytes(): Long = q.libraryStickerBytes().executeAsOne()
 
     // ---------------- duplicates ----------------
 

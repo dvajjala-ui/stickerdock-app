@@ -259,7 +259,7 @@ class SyncManager internal constructor(
             if (s.discover != null && s.discover !in published) return@forEachIndexed   // no longer on Discover
             val bytes = try {
                 val remote = s.discover?.let(published::get)
-                val file = if (remote != null) DiscoverSaver.repairAnimated(discover.download(remote.filePath))
+                val file = if (remote != null) DiscoverSaver.repairAnimated(discover.download(remote))
                     else authed { client.download(it, account, s.sha256) }.takeIf { Sha256.hex(it) == s.sha256 }
                 failedInARow = 0
                 file

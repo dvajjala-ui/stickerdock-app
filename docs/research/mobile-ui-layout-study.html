@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StickerDock mobile layout study</title>
+<style>
+  @font-face { font-family: "DM Sans"; src: url("../../app/shared/src/commonMain/composeResources/font/dm_sans_regular.ttf"); }
+  @font-face { font-family: "DM Sans"; src: url("../../app/shared/src/commonMain/composeResources/font/dm_sans_semibold.ttf"); font-weight: 650; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #deddd3; color: #12130f; font: 15px "DM Sans", sans-serif; }
+  .intro, .board { max-width: 1460px; margin: auto; padding: 24px clamp(16px, 3vw, 44px); }
+  .intro { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 32px; justify-content: space-between; }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1 { font-size: clamp(25px, 4vw, 43px); line-height: 1.05; letter-spacing: -.055em; }
+  .intro p { margin-top: 8px; max-width: 64ch; }
+  .theme { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+  #dark { inline-size: 20px; block-size: 20px; accent-color: #12130f; }
+  .board {
+    --paper: #f7f6f1; --face: #fff; --surface: #efeee7; --ink: #12130f; --muted: #63655a;
+    --line: #c9cabf; --primary: #12130f; --on-primary: #fff; --volt: #d9ff6a; --on-volt: #12130f;
+    --success-bg: #d5f5e3; --success-ink: #0a3d25; --attention-bg: #ffebc7; --attention-ink: #462a00;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr)); gap: 30px 20px;
+    color: var(--ink);
+  }
+  body:has(#dark:checked) { background: #20211b; color: #f2f2ea; }
+  body:has(#dark:checked) .board {
+    --paper: #0e0f0b; --face: #151612; --surface: #1c1d18; --ink: #f2f2ea; --muted: #a3a598;
+    --line: #3a3c33; --primary: #d9ff6a; --on-primary: #12130f;
+    --success-bg: #173b2a; --success-ink: #c8f2da; --attention-bg: #4a3410; --attention-ink: #ffe3b3;
+  }
+  figure { min-width: 0; display: flex; flex-direction: column; }
+  figcaption { display: grid; gap: 2px; min-height: 62px; padding: 0 3px 8px; }
+  figcaption strong { font-size: 17px; }
+  figcaption small { font-size: 13px; }
+  .screen { display: flex; flex: 1; flex-direction: column; min-height: 526px; padding: 14px; gap: 10px;
+    border: 1px solid var(--line); border-radius: 26px; background: var(--paper); overflow: hidden; }
+  .screen h2 { font-size: 20px; letter-spacing: -.035em; }
+  .screen h3 { font-size: 14px; }
+  .screen p, .screen small { color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  .search, .paper, .item { background: var(--face); border: 1px solid var(--line); border-radius: 13px; }
+  .search { padding: 9px 10px; color: var(--muted); font-size: 13px; }
+  .paper { padding: 11px; }
+  .item { display: grid; gap: 4px; padding: 9px 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; font-size: 11px; font-weight: 650; }
+  .chips span, .badge { border-radius: 99px; padding: 5px 8px; background: var(--surface); }
+  .chips .selected, .create { background: var(--volt); color: var(--on-volt); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sticker { display: grid; place-items: center; min-height: 74px; padding: 6px 3px; color: #12130f;
+    background: #f2e8d6; border-radius: 10px; text-align: center; font-weight: 650; font-size: 11px; }
+  .sticker:nth-child(3n + 2) { background: #e3edd8; }
+  .sticker:nth-child(3n) { background: #f0dfd8; }
+  .sticker img { width: 38px; height: 38px; }
+  .hero { min-height: 105px; }
+  .hero img { width: 54px; height: 54px; }
+  .featured { grid-column: span 2; grid-row: span 2; font-size: 15px; }
+  .featured img { width: 73px; height: 73px; }
+  .preview { min-height: 158px; font-size: 24px; }
+  .preview img { width: 91px; height: 91px; }
+  .pack { grid-column: 1 / -1; padding: 8px; }
+  .thumbs { display: flex; gap: 5px; }
+  .thumbs img { width: 24px; height: 24px; }
+  .action { flex: 1; text-align: center; padding: 8px 6px; background: var(--primary); color: var(--on-primary);
+    border: 1px solid var(--primary); border-radius: 10px; font-weight: 650; font-size: 12px; }
+  .action.outline { background: transparent; color: var(--ink); border-color: var(--line); }
+  .note { padding: 8px 10px; border-radius: 10px; background: var(--attention-bg); color: var(--attention-ink); font-size: 12px; }
+  .bottom { margin-top: auto; display: grid; gap: 8px; }
+  .bottom.row { display: flex; }
+  .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; align-items: center;
+    padding-top: 8px; border-top: 1px solid var(--line); text-align: center; font-size: 10px; color: var(--muted); }
+  .tabs strong { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .create { justify-self: center; padding: 5px 10px; border-radius: 8px; font-weight: 650; font-size: 13px; }
+  .toolbar { font-size: 11px; justify-content: space-between; }
+  .toolbar span { background: var(--surface); padding: 5px 7px; border-radius: 8px; }
+  .clip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 4px; border: 2px solid var(--ink); border-radius: 9px; }
+  .clip span { height: 20px; border-radius: 4px; background: var(--surface); }
+  @media (max-width: 380px) { .screen { padding: 11px; } }
+  @media print { figure { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header class="intro">
+  <div>
+    <h1>StickerDock mobile layout study</h1>
+    <p>Proposed screen layouts with sample stickers and task states.</p>
+  </div>
+  <label class="theme"><input id="dark" type="checkbox"> Dark preview</label>
+</header>
+<main class="board">
+  <figure>
+    <figcaption><strong>Home</strong><small>Local stickers and Send in the first view.</small></figcaption>
+    <div class="screen">
+      <div class="row between"><h2>StickerDock</h2><small>Settings</small></div>
+      <div class="search">Search your stickers</div>
+      <div class="chips"><span class="selected">All</span><span>Funny</span><span>Warm</span><span>Surprised</span></div>
+      <div class="grid two">
+        <div class="sticker hero"><img src="reply-art/reply_playful.svg" alt="">Arre yaar</div>
+        <div class="sticker hero"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+        <div class="action">Send</div><div class="action outline">Send</div>
+      </div>
+      <div class="item"><strong>Reply to a chat</strong><small>Find a sticker for a message</small></div>
+      <h3>Recently added</h3>
+      <div class="grid">
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Shukriya</div>
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Kya?</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Phir se?</div>
+      </div>
+      <div class="bottom tabs"><strong>Home</strong><span>Discover</span><span class="create" aria-label="Create">+</span><span>Mine</span><span>Profile</span></div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Discover</strong><small>One filter row, then stickers and compact pack strips.</small></figcaption>
+    <div class="screen">
+      <h2>Discover</h2>
+      <div class="search">Search stickers and packs</div>
+      <div class="chips"><span>Type ▾</span><span class="selected">All</span><span>Office</span><span>Family</span></div>
+      <div class="grid">
+        <div class="sticker featured"><img src="reply-art/reply_warm.svg" alt="">Good news</div>
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Oh ho!</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Arre yaar</div>
+        <div class="paper pack">
+          <div class="row between"><h3>Office replies</h3><span class="badge">Add</span></div>
+          <div class="thumbs"><img src="reply-art/reply_playful.svg" alt=""><img src="reply-art/reply_warm.svg" alt=""><img src="reply-art/reply_surprised.svg" alt=""></div>
+        </div>
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Phir se?</div>
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Call kab?</div>
+      </div>
+      <div class="bottom tabs"><span>Home</span><strong>Discover</strong><span class="create" aria-label="Create">+</span><span>Mine</span><span>Profile</span></div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Sticker detail</strong><small>Credit near the sticker, with Send and Save in reach.</small></figcaption>
+    <div class="screen">
+      <div class="row between"><h2>‹ Sticker</h2><small>Report</small></div>
+      <div class="sticker preview"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+      <div><h3>Theek hai</h3><small>Source: StickerDock</small></div>
+      <h3>More like this</h3>
+      <div class="grid">
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Haan</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Chalo</div>
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Done</div>
+      </div>
+      <div class="bottom row"><span class="action">Send</span><span class="action outline">Save</span></div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Mine</strong><small>Sort, select, and return to an active import.</small></figcaption>
+    <div class="screen">
+      <h2>Mine</h2>
+      <div class="search">Search your library</div>
+      <div class="row between"><div class="chips"><span class="selected">Stickers</span><span>Packs</span></div><small>Select · Add</small></div>
+      <div class="chips"><span class="selected">All</span><span>Liked</span><span>Still</span><span>Moving</span><span>Newest ▾</span></div>
+      <div class="grid">
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Arre yaar</div>
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Phir se?</div>
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Oh ho!</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Call kab?</div>
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Shukriya</div>
+      </div>
+      <div class="bottom">
+        <div class="paper row between"><strong>Importing stickers</strong><small>View progress ›</small></div>
+        <div class="tabs"><span>Home</span><span>Discover</span><span class="create" aria-label="Create">+</span><strong>Mine</strong><span>Profile</span></div>
+      </div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Video maker</strong><small>Clip, trim window, and Save share one view.</small></figcaption>
+    <div class="screen">
+      <div class="row between"><h2>‹ Moving sticker</h2><small>Undo</small></div>
+      <div class="sticker preview"><img src="reply-art/reply_surprised.svg" alt="">Phir se?</div>
+      <div class="row between"><h3>Trim</h3><small>0.8–2.8 s · 2.0 s</small></div>
+      <div class="clip" aria-label="Illustrative six-frame timeline"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="row toolbar"><span>Text</span><span>Crop</span><span>Preview</span></div>
+      <div class="bottom row"><span class="action">Save</span></div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Pack detail</strong><small>Pack eligibility beside the WhatsApp action.</small></figcaption>
+    <div class="screen">
+      <h2>‹ Office replies</h2>
+      <div class="paper"><h3>2 stickers</h3><small>Still stickers</small></div>
+      <div class="grid two">
+        <div class="sticker hero"><img src="reply-art/reply_playful.svg" alt="">Arre yaar</div>
+        <div class="sticker hero"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+      </div>
+      <div class="bottom">
+        <div class="note">Add one more still sticker to use this pack in WhatsApp.</div>
+        <div class="row"><span class="action">Add stickers</span></div>
+      </div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Find a reply</strong><small>Review the source line before looking for a sticker.</small></figcaption>
+    <div class="screen">
+      <h2>‹ Find a reply</h2>
+      <div class="paper"><h3>Paste a message</h3><p>Group chat says: call 10 min mein.</p></div>
+      <div class="row"><span class="action outline">Choose screenshot</span><span class="action outline">Try an example</span></div>
+      <div class="row"><span class="action">Find stickers</span></div>
+      <div class="chips"><span>Playful</span><span>Warm</span><span class="selected">Surprised</span></div>
+      <div class="grid">
+        <div class="sticker"><img src="reply-art/reply_surprised.svg" alt="">Phir se?</div>
+        <div class="sticker"><img src="reply-art/reply_playful.svg" alt="">Arre yaar</div>
+        <div class="sticker"><img src="reply-art/reply_warm.svg" alt="">Theek hai</div>
+      </div>
+      <div class="bottom"><small>The message stays on this screen.</small></div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption><strong>Settings</strong><small>Task groups and readable current states.</small></figcaption>
+    <div class="screen">
+      <h2>‹ Settings</h2>
+      <h3>Appearance</h3>
+      <div class="item"><div class="row between"><strong>Theme</strong><small>System ›</small></div></div>
+      <div class="item"><div class="row between"><strong>Reduce motion</strong><small>Off</small></div><small>Keep moving previews still.</small></div>
+      <h3>Privacy</h3>
+      <div class="item"><div class="row between"><strong>Private vault</strong><small>Open ›</small></div><small>Private stickers stay on this phone.</small></div>
+      <h3>Library</h3>
+      <div class="item"><strong>Sticker storage</strong><small>See how much space your stickers use.</small></div>
+      <div class="item"><strong>How it works</strong></div>
+    </div>
+  </figure>
+</main>
+</body>
+</html>

@@ -158,7 +158,13 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     }
 
     CreatorLayout(topBar = { CreatorTopBar(if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
-        picture = { StickerPreview(subject, recipe, movable = !textOnly && !saving) { recipe = it(recipe) } }) {
+        picture = { StickerPreview(subject, recipe, movable = !textOnly && !saving) { recipe = it(recipe) } },
+        actions = {
+            Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank())) {
+                Text(if (saving) "Saving…" else "Save sticker")
+            }
+        }) {
         if (!textOnly) Text("Pinch to zoom, drag to move", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         problem?.let { Problem(it) }
@@ -177,13 +183,13 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             label = { Text(if (textOnly) "Your text (Hinglish welcome)" else "Caption (Hinglish welcome)") },
             singleLine = false, maxLines = if (textOnly) 5 else 3)
         if (recipe.caption.isNotBlank()) CaptionControls(recipe, textOnly) { recipe = it }
-        ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop) { recipe = recipe.copy(backdrop = it) }
-        ChoiceRow("Stamp", STAMPS.map { it.ifEmpty { "None" } }, STAMPS.indexOf(recipe.stamp).coerceAtLeast(0)) {
-            recipe = recipe.copy(stamp = STAMPS[it])
+        MoreMakerStyles(enabled = !saving) {
+            ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop, enabled = !saving) { recipe = recipe.copy(backdrop = it) }
+            ChoiceRow("Stamp", STAMPS.map { it.ifEmpty { "None" } }, STAMPS.indexOf(recipe.stamp).coerceAtLeast(0), enabled = !saving) {
+                recipe = recipe.copy(stamp = STAMPS[it])
+            }
         }
         if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank())) { Text(if (saving) "Saving…" else "Save sticker") }
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -161,11 +162,14 @@ internal fun HeroRow(app: AppModel, stickers: List<StickerItem>, fresh: Boolean,
     val row = rememberLazyListState()
     val moving = remember(stickers) { playingIds(stickers, stickers.size) }
     val playing by rememberPlaying(row, moving, HomeMotion.HERO)
-    LazyRow(state = row, contentPadding = PaddingValues(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        itemsIndexed(stickers, key = { _, it -> it.id }) { index, sticker ->
-            Box(Modifier.animateItem().popIn(index, fresh).size(HERO_SIZE)) {
-                HomeSticker(app, sticker, Modifier.fillMaxSize(), sticker.id in playing, softFill(index), inset = 10.dp) { onOpen(sticker.id) }
-                SendButton(spokenName(app, sticker), Modifier.align(Alignment.BottomEnd)) { SendFirst.sendLocal(app, sticker.id) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tileSize = minOf(HERO_SIZE, ((maxWidth - Spacing.lg * 2 - Spacing.md) / 2).coerceAtLeast(96.dp))
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            itemsIndexed(stickers, key = { _, it -> it.id }) { index, sticker ->
+                Box(Modifier.animateItem().popIn(index, fresh).size(tileSize)) {
+                    HomeSticker(app, sticker, Modifier.size(tileSize), sticker.id in playing, softFill(index), inset = 10.dp) { onOpen(sticker.id) }
+                    SendButton(spokenName(app, sticker), Modifier.align(Alignment.BottomEnd)) { SendFirst.sendLocal(app, sticker.id) }
+                }
             }
         }
     }
@@ -173,14 +177,20 @@ internal fun HeroRow(app: AppModel, stickers: List<StickerItem>, fresh: Boolean,
 
 internal val HERO_SIZE = 152.dp
 
-/** Drawn 34 dp, 48 dp to touch. */
 @Composable
 private fun SendButton(sticker: String, modifier: Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.size(48.dp).clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+    Box(modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+        .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = HomeText.send(sticker) }, contentAlignment = Alignment.Center) {
-        Box(Modifier.pressScale(interaction).size(34.dp).clip(CircleShape).background(MaterialTheme.sd.ink), contentAlignment = Alignment.Center) {
-            Icon(HomeIcons.Send, null, Modifier.size(18.dp), tint = if (isDarkSd()) MaterialTheme.sd.onInk else MaterialTheme.sd.volt)
+        Row(
+            Modifier.pressScale(interaction).clip(RoundedCornerShape(Radius.pill))
+                .background(MaterialTheme.colorScheme.primary).padding(horizontal = Spacing.md, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val onPrimary = MaterialTheme.colorScheme.onPrimary
+            Icon(HomeIcons.Send, null, Modifier.size(16.dp), tint = onPrimary)
+            Text("Send", Modifier.clearAndSetSemantics {}, color = onPrimary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

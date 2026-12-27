@@ -222,17 +222,21 @@ private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineS
     var sending by remember { mutableStateOf(false) }
     val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
     val liked by remember(app.library, sticker.id, rating) { app.library.discoverLikedFlow(sticker.id, sticker.sha256, rating) }.collectAsState(null)
+    val saved = remoteStickerSaved(app, sticker)
     Column(Modifier.width(232.dp).clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.colorScheme.surface)
         .verticalScroll(rememberScrollState()).padding(vertical = Spacing.sm)) {
         // It stays while the sticker downloads, so "Getting it…" is seen, and goes when the share sheet comes.
         PeekAction(DockIcons.Share, if (sending) "Getting it…" else "Send", enabled = !sending) {
             SendFirst.sendRemote(app, sticker, scope, snackbar) { busy -> sending = busy; if (!busy) onDismiss() }
         }
-        PeekAction(DockIcons.BringIn, "Save") { onSave(); onDismiss() }
+        PeekAction(DockIcons.Save, if (saved == true) "Saved" else "Save", enabled = saved == false) {
+            onSave()
+            onDismiss()
+        }
         PeekAction(if (liked == true) DockIcons.HeartFilled else DockIcons.Heart, if (liked == true) "Unlike" else "Like", enabled = liked != null) {
             toggleRemoteLike(app, sticker)
         }
-        PeekAction(DockIcons.Discover, WallText.MORE, onClick = onOpen)   // the sticker's page, which goes on with its like
+        PeekAction(DockIcons.Similar, WallText.MORE, onClick = onOpen)
         PeekAction(FlagIcon, WallText.REPORT, onClick = onReport)
     }
 }

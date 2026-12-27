@@ -15,6 +15,14 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
   Android 9 can't make sounds. A single sticker sent without a pack has no sound: WhatsApp takes none that way.
 
+- The mobile UX pass separates browse and search positions in Discover, keeps tab state across detail pages, and
+  shows whether a Discover sticker is in Saved. Home has named Send actions, and Mine has a visible Select action.
+- Active imports can be reopened from other tabs. Create also opens sticker files and ZIPs. The maker keeps Save
+  in view and groups extra styles. Settings groups Library and Help separately. These changes still need a device pass.
+- Settings opens “How it works” and shows the space used by stickers in Mine. “Delete for good” removes a sticker
+  from the library and its packs after confirmation. Future imports on this device skip exact copies of its stored WebP.
+- Discover checks the catalogue checksum before saving, sharing or restoring a download. Search keeps the selected
+  category and motion filters. The 18+ lane uses the sticker rating, and general Discover lists stay general after opt-in.
 - 26 Dec, the [split Android workflow](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/51974801726) passed the JVM and Android tests, schema migration check and debug APK build.
 **Seen on the owner's S24:**
 - 24 Dec: the new Home and Discover with the live catalogue. Big stickers play; of 880 frames drawn while scrolling, 9.6% came late. A hold opens the
@@ -37,6 +45,8 @@ rankings, "For you", pack history, film packs, smoother long animations, moving 
 been seen on a real iPhone.
 
 ## See it on a phone
+- **New UX pass:** return from a Discover result with the same search and filters, open import progress from another
+  tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
@@ -49,13 +59,12 @@ been seen on a real iPhone.
 - The checklist for a whole pass is [TEST_MATRIX.md](../TEST_MATRIX.md).
 
 ## Known faults
-- Touch-up strokes are lost when Android closes the app in the background (`create/TouchUp.kt`), and the maker saves no draft.
+- Android restores touch-up edits if the system restores the open maker screen. The brush's Undo and Redo history starts
+  over after restoration. A draft that can be reopened after leaving the maker is still missing.
 - iPhone: WebM video stickers are left out (and counted), and links shared from other apps don't arrive.
 - `DiscoverFlowTest.aRelatedPackOpens...` can pass its 60 s limit on a busy computer. Run it alone before believing it.
-- Seen on 8 Dec and not looked at again: an empty fifth thumbnail, search that ignores the chosen chip, a faint outline, a 4 px gap above photo
+- Seen on 8 Dec and not looked at again: an empty fifth thumbnail, a faint outline, a 4 px gap above photo
   stickers, stickers without words read out as "Sticker".
-- A sticker downloaded from Discover is checked only by size, not by its hash (cloud-backup files are hash-checked). A text on the pack screen still
-  says "from the WhatsApp tab", which is now a page reached from Profile.
 
 ## Needed before a public store release
 - Google and Apple ask this of an app where people upload: rules to accept before the first upload, deleting your account and data in the
@@ -68,9 +77,7 @@ been seen on a real iPhone.
   with the preview carry their library over with a backup file.
 
 ## Wanted, not built
-- **Delete for good**, and an import that never brings such a sticker back (owner, 7 Nov). Today everything can be undone for 7 days.
-- How much room the library takes.
-- New-pack notifications: the switch exists, nothing is sent. "How it works" again from Settings. Hindi as the app's language.
+- New-pack notifications: the switch exists, nothing is sent. Hindi as the app's language.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, "Not for me" on a pack, sorting in search, a page per source, round category pictures, a tab that keeps its place,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).

@@ -2,10 +2,15 @@ package app.stickerdock
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.stickerdock.db.StickerDatabase
+import app.stickerdock.core.Sha256
+import app.stickerdock.core.Rating
+import app.stickerdock.core.StickerKind
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.DiscoverSaver
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.library.Library
+import app.stickerdock.library.AddResult
+import app.stickerdock.library.Origin
 import app.stickerdock.library.StickerFiles
 import app.stickerdock.library.StickerFilter
 import io.ktor.client.HttpClient
@@ -21,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.util.Properties
@@ -44,6 +50,7 @@ class DiscoverSaverTest {
     private var seq = 0
     private var version = 1L
     private var broken: String? = null           // this file answers with an error
+    private var wrongBytes: String? = null
     private var gate: CompletableDeferred<Unit>? = null   // when set, s3 waits for it
     private val published = mutableListOf("s1", "s2", "s3")
     private val bytes = (1..9).associate { "s$it" to TestWebp.vp8(salt = it) }
@@ -62,12 +69,15 @@ class DiscoverSaverTest {
                 path.endsWith("/rest/v1/discover_packs") ->
                     respond("""[{"id":"P","title":"Office","version":$version,"sticker_count":${published.size}}]""", HttpStatusCode.OK, json)
                 path.endsWith("/rest/v1/rpc/discover_pack_stickers") ->
-                    respond(published.joinToString(",", "[", "]") { """{"id":"$it","file_path":"$it.webp"}""" }, HttpStatusCode.OK, json)
+                    respond(published.joinToString(",", "[", "]") {
+                        """{"id":"$it","file_path":"$it.webp","sha256":"${Sha256.hex(bytes.getValue(it))}"}"""
+                    }, HttpStatusCode.OK, json)
                 "/storage/v1/object/public/stickers/" in path && broken != null && path.endsWith(broken!!) ->
                     respondError(HttpStatusCode.NotFound)
                 "/storage/v1/object/public/stickers/" in path -> {
                     if (path.endsWith("s3.webp")) gate?.await()
-                    respond(bytes.getValue(path.substringAfterLast('/').removeSuffix(".webp")), HttpStatusCode.OK)
+                    val id = path.substringAfterLast('/').removeSuffix(".webp")
+                    respond(bytes.getValue(if (id == wrongBytes) "s9" else id), HttpStatusCode.OK)
                 }
                 else -> respondError(HttpStatusCode.NotFound)
             }
@@ -94,6 +104,41 @@ class DiscoverSaverTest {
         job.cancelAndJoin()
         assertTrue(lib.stickers(StickerFilter()).isEmpty())
         assertEquals(null, lib.packByRemote("P"))
+    }
+
+    @Test fun aValidWebpWithTheWrongChecksumIsRetried() = runBlocking {
+        val saver = saver()
+        wrongBytes = "s2"
+        val saved = saver.savePack(RemotePack("P", "Office", version = 1, stickerCount = 3))
+        assertEquals(1, saved.missing)
+        assertEquals(setOf("s1", "s3"), lib.remoteOffered(saved.id))
+        wrongBytes = null
+        saver.refreshFollowed()
+        assertEquals(setOf("s1", "s2", "s3"), lib.remoteOffered(saved.id))
+    }
+
+    @Test fun savedStateTracksTheSavedPackAndExcludesVaultAndDeletedStickers() = runBlocking {
+        val webp = bytes.getValue("s1")
+        val sha = Sha256.hex(webp)
+        val saved = lib.discoverSavedFlow("s1", sha, Rating.GENERAL)
+        assertEquals(false, saved.first())
+
+        val id = (lib.addSticker(webp, Origin.IMPORT) as AddResult.Added).id
+        assertEquals(false, saved.first())
+        val pack = lib.savedPack(StickerKind.STATIC, Rating.GENERAL)
+        lib.addToPack(pack, listOf(id))
+        assertEquals(true, saved.first())
+        assertEquals(false, lib.discoverSavedFlow("s1", sha, Rating.ADULT).first())
+
+        lib.removeFromPack(pack, listOf(id))
+        assertEquals(false, saved.first())
+        lib.addToPack(pack, listOf(id))
+        lib.deleteStickers(listOf(id))
+        assertEquals(false, saved.first())
+        lib.undoDelete(listOf(id))
+        assertEquals(true, saved.first())
+        lib.setVault(listOf(id), true)
+        assertEquals(false, saved.first())
     }
 
     @Test fun updatesBringOnlyNewStickersAndKeepTheUsersEdits() = runBlocking {

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.stickerdock.core.DeepLinkInbox
 import app.stickerdock.core.Rating
+import app.stickerdock.core.Sha256
 import app.stickerdock.core.StickerKind
 import app.stickerdock.create.CreateRecipe
 import app.stickerdock.create.SkiaTools
@@ -351,8 +352,9 @@ class UiSnapshotTest {
             tab("Mine")
             waitUntil(timeoutMillis = 5_000) { onAllNodes(tile("Arre yaar")).fetchSemanticsNodes().isNotEmpty() }
             val arre = onAllNodes(tile("Arre yaar")).onFirst()
-            // Mine: a tap opens the sticker's sheet, a long press starts multi-select (owner, 12 Dec — the chip-row
-            // Select button is gone). Neither shares.
+            // The visible Select action and a hold both reach multi-select. A tile tap still opens the sheet.
+            tap("Select")
+            onAllNodes(hasContentDescription("Stop selecting") and hasClickAction()).onFirst().performClick()
             assertEquals(StickerGestures.OPEN, arre.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
             assertEquals(StickerGestures.select(false), arre.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
             arre.hold()
@@ -530,14 +532,66 @@ class UiSnapshotTest {
         }
     }
 
-    /** A Discover that answers every feed request with [rows] and notes what it was asked; other calls are "not found". */
+    @Test fun importProgressCanBeOpenedFromAnotherTab() {
+        val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
+        val library = libraryWith(emptyList())
+        val discover = DiscoverClient.create("", "")
+        runDesktopComposeUiTest(640, 1280) {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                    StickerDockRoot(host, library, discover, dark = false)
+                }
+            }
+            host.importProgress.value = ImportProgress("Importing", 3, 1, 1, 1, running = true)
+            tab("Profile")
+            tap("View import progress")
+            awaitText("Importing stickers…")
+            awaitText("1 added · 1 already saved · 1 couldn't be brought in")
+            host.importProgress.value = ImportProgress("Import finished", 3, 1, 1, 1, running = false)
+            awaitText("Import finished")
+            tab("Home")
+            onAllNodes(hasText("View import progress")).assertCountEquals(0)
+        }
+    }
+
+    @Test fun discoverSearchSurvivesOpeningADetailAndSwitchingTabs() {
+        val library = libraryWith(emptyList())
+        val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
+        val rows = """[{"id":"r1","caption":"Boss aa gaya","tags":["office"],"file_path":"r1.webp"}]"""
+        withFeed(rows) { discover, _ ->
+            clearLinkInbox()
+            runDesktopComposeUiTest(640, 1280, testTimeout = 3.minutes) {
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                        StickerDockRoot(host, library, discover, dark = false)
+                    }
+                }
+                tab("Discover")
+                val search = onAllNodes(hasSetTextAction()).onFirst()
+                search.performTextInput("boss")
+                awaitFragment("Stickers · 1")
+                val sticker = hasContentDescription("Boss aa gaya") and hasClickAction()
+                waitUntil(timeoutMillis = 10_000) { onAllNodes(sticker).fetchSemanticsNodes().isNotEmpty() }
+                onAllNodes(sticker).onFirst().tapTile()
+                awaitText("Back to Discover")
+                back()
+                awaitText("boss")
+                tab("Home")
+                tab("Discover")
+                awaitText("boss")
+            }
+        }
+    }
+
+    /** A Discover that answers feed and sticker search requests with [rows] and notes what it was asked. */
     private fun withFeed(rows: String, test: (discover: DiscoverClient, asked: List<String>) -> Unit) {
         val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/rest/v1/") { request ->
             asked += "${request.requestURI} ${request.requestBody.readBytes().decodeToString()}"
             when {
-                request.requestURI.path.endsWith("/discover_stickers") -> request.respond("application/json", rows.encodeToByteArray())
+                request.requestURI.path.endsWith("/discover_stickers") ||
+                    request.requestURI.path.endsWith("/search_stickers_v2") -> request.respond("application/json", rows.encodeToByteArray())
                 request.requestURI.path.endsWith("/discover_packs") -> request.respond("application/json", "[]".encodeToByteArray())
                 else -> { request.sendResponseHeaders(404, -1); request.close() }
             }
@@ -806,7 +860,7 @@ class UiSnapshotTest {
         }
         server.createContext("/rest/v1/rpc/discover_pack_stickers") { request ->
             val json = fixtures.indices.joinToString(",", "[", "]") { i ->
-                """{"id":"sticker-$i","file_path":"$i.webp","caption":"Sticker ${i + 1}"}"""
+                """{"id":"sticker-$i","file_path":"$i.webp","caption":"Sticker ${i + 1}","sha256":"${Sha256.hex(fixtures[i])}"}"""
             }
             request.respond("application/json", json.encodeToByteArray())
         }

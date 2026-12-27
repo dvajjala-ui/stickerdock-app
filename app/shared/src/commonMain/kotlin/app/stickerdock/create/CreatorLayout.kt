@@ -46,24 +46,33 @@ fun Modifier.previewSquare(): Modifier {
     return sizeIn(maxWidth = side, maxHeight = side).aspectRatio(1f).clip(RoundedCornerShape(20.dp))
 }
 
-/** A create screen under its [topBar]. Everything scrolls together; sideways only the controls do. */
+/** A create screen under its [topBar]. The action row stays visible while the editing controls scroll. */
 @Composable
-fun CreatorLayout(topBar: @Composable () -> Unit, picture: @Composable () -> Unit, controls: @Composable ColumnScope.() -> Unit) {
+fun CreatorLayout(
+    topBar: @Composable () -> Unit,
+    picture: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
+) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (isSideBySide()) Column(Modifier.widthIn(max = SideBySideWidth)) {
             topBar()
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Box(Modifier.weight(1f).padding(bottom = 16.dp), contentAlignment = Alignment.TopCenter) { picture() }
-                Column(Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp), content = controls)
+                Column(Modifier.weight(1.1f).fillMaxHeight()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp), content = controls)
+                    Box(Modifier.fillMaxWidth().padding(bottom = 8.dp)) { actions() }
+                }
             }
         } else Column(Modifier.widthIn(max = ScreenWidth)) {
             topBar()
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { picture() }
                 controls()
             }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) { actions() }
         }
     }
 }

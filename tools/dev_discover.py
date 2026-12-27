@@ -18,6 +18,7 @@ Usage:  python tools/dev_discover.py FEED_DIR [--port 8787]   then   adb reverse
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
 import sys
@@ -111,6 +112,12 @@ def main() -> None:
     a = parser.parse_args()
     ROOT = pathlib.Path(a.feed_dir)
     FEED = json.loads((ROOT / "feed.json").read_text(encoding="utf-8"))
+    sticker_dir = (ROOT / "stickers").resolve()
+    for sticker in FEED.get("stickers", []):
+        if not sticker.get("sha256"):
+            path = (sticker_dir / sticker["file_path"]).resolve()
+            if sticker_dir in path.parents and path.is_file():
+                sticker["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     print(f"serving {len(FEED.get('stickers', []))} stickers / {len(FEED.get('packs', []))} packs on :{a.port}")
     ThreadingHTTPServer(("127.0.0.1", a.port), Handler).serve_forever()
 

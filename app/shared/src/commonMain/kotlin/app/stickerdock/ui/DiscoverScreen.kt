@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -141,12 +142,13 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     // One pager per list and filter set, kept in DiscoverUi so a pack page or another tab doesn't lose your place.
     // A pager outlives this screen, so it holds the filter values it was made for, not this screen's state.
     val filters = listOf(category, motion, search, adult)
+    val includeAdultInFeed = adult && category == "adult"
     val pager = remember(filters) {
         val (inCategory, inMotion, words) = Triple(category, motion, search)
         ui.stickerPager(filters) {
             FeedPager<RemoteSticker>(DISCOVER_PAGE, { it.id }) { offset, limit ->
-                if (words.isNotEmpty()) ui.search.searchStickers(words, adult, inCategory, inMotion, offset, limit)
-                else ui.search.feed(adult, inCategory, inMotion, offset, limit)
+                if (words.isNotEmpty()) ui.search.searchStickers(words, includeAdultInFeed, inCategory, inMotion, offset, limit)
+                else ui.search.feed(includeAdultInFeed, inCategory, inMotion, offset, limit)
             }
         }
     }
@@ -156,9 +158,9 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         ui.packPager(filters) {
             FeedPager<RemotePack>(PACK_PAGE, { it.id }) { offset, limit ->
                 when {
-                    words.isEmpty() -> ui.search.packs(adult, inCategory, inMotion, offset, limit)
+                    words.isEmpty() -> ui.search.packs(includeAdultInFeed, inCategory, inMotion, offset, limit)
                     offset > 0 -> emptyList()
-                    else -> ui.search.searchPacks(words, adult, inCategory, inMotion, PACK_SEARCH_ROWS)
+                    else -> ui.search.searchPacks(words, includeAdultInFeed, inCategory, inMotion, PACK_SEARCH_ROWS)
                 }
             }
         }
@@ -171,18 +173,25 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         if (query.isNotBlank()) { query = ""; search = "" }
         tabChoice = null
     }
-    // Each list keeps its own place: "All packs" opens at the top, and Browse is where it was on the way back.
-    val browseList = rememberLazyListState()
-    val packList = rememberLazyListState()
-    val list = if (tab == DiscoverTab.PACKS) packList else browseList
+    // Searching must not reuse the browse offset. Keep the browse and pack positions when clearing the query,
+    // and start at the top when the user asks for a different set of results.
+    val browseList = key(category, motion, adult) { rememberLazyListState() }
+    val packList = key(category, motion, adult) { rememberLazyListState() }
+    val searchStickers = key(category, motion, adult, search) { rememberLazyListState() }
+    val searchPacks = key(category, motion, adult, search) { rememberLazyListState() }
+    val list = when {
+        tab == DiscoverTab.PACKS -> if (searching) searchPacks else packList
+        searching -> searchStickers
+        else -> browseList
+    }
 
     // "For you" (TODO 13): stickers like the ones this person sends, likes and saves, and the moods picked on the
     // first-run page, chosen on the phone. "Top this week" is the same for everyone. Both only on the unfiltered page.
     LaunchedEffect(adult, refreshKey) {
         val fresh = pulling
         launch { ui.loadTop(adult, app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
-        val taste = withContext(Dispatchers.Default) { TasteSource.read(app, adult) }
-        ui.loadForYou(taste.chosen, adult, ForYou.day(app.library.nowMillis()), fresh, taste::signals, taste::owns)
+        val taste = withContext(Dispatchers.Default) { TasteSource.read(app, adult = false) }
+        ui.loadForYou(taste.chosen, false, ForYou.day(app.library.nowMillis()), fresh, taste::signals, taste::owns)
     }
 
     LaunchedEffect(pager, packPager, refreshKey) {
@@ -271,10 +280,10 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     }
     val forYou = ui.forYou
     // Filtered again when drawn: turning 18+ off must clear the row before the new one arrives.
-    val mine = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(forYou?.stickers.orEmpty(), adult) else emptyList()
+    val mine = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(forYou?.stickers.orEmpty(), false) else emptyList()
     val top = ui.top?.takeIf { category == null && motion == MotionFilter.ALL }
-    val topStickers = DiscoverRules.stickers(top?.stickers?.rows.orEmpty(), adult).takeIf { it.size >= TOP_MIN }.orEmpty()
-    val topPacks = remember(top, adult) { DiscoverRules.packs(top?.packs?.rows.orEmpty(), adult).takeIf { it.size >= TOP_MIN }.orEmpty() }
+    val topStickers = DiscoverRules.stickers(top?.stickers?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty()
+    val topPacks = remember(top) { DiscoverRules.packs(top?.packs?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty() }
     val columns = wallColumns(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth).value)
     // Shown until the first quick look; it stays for this visit, so nothing moves under the finger that is holding.
     val hint = remember { !ui.peeked }
@@ -304,11 +313,15 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                         val link = DeepLinks.fromSearch(typed)
                         if (link != null) { query = ""; DeepLinkInbox.open(link) } else query = typed.take(SearchText.MAX)
                     }, "Search, or paste a pack code", onSearch = { runSearch(query) }, modifier = side)
-                    // In the field with nothing typed: what you searched before, or moods to try. Never a blank start.
+                    // In the field with nothing typed: what you searched before, then moods to try. Never a blank start,
+                    // and — like Sticker.ly's Recent + Suggested — the moods stay reachable even once there is a history.
                     if (focused && query.isBlank()) {
-                        if (ui.history.isNotEmpty()) RecentSearches(ui.history, onPick = ::runSearch, onRemove = ui::forgetSearch,
-                            onClear = ui::clearHistory)
-                        else MoodChips(::runSearch)
+                        if (ui.history.isNotEmpty()) {
+                            RecentSearches(ui.history, onPick = ::runSearch, onRemove = ui::forgetSearch,
+                                onClear = ui::clearHistory)
+                            SectionTitle("Suggested")
+                        }
+                        MoodChips(::runSearch)
                     }
                 }
                 // One row of filters: still or moving, then the topics. Both apply to packs, stickers and search alike.

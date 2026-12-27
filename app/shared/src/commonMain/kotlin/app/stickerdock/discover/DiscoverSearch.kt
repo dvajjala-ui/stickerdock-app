@@ -82,15 +82,21 @@ object SearchHistory {
  * unless the viewer has opted in; category and motion narrow results the backend could not filter itself.
  */
 object DiscoverRules {
+    private fun inCategory(value: String?, rating: String, category: String?): Boolean = when (category) {
+        null -> true
+        "adult" -> rating.equals("adult", ignoreCase = true)
+        else -> value == category
+    }
+
     fun stickers(rows: List<RemoteSticker>, includeAdult: Boolean, category: String? = null,
                  motion: MotionFilter = MotionFilter.ALL): List<RemoteSticker> = rows.filter {
-        (includeAdult || it.rating.equals("general", ignoreCase = true)) && (category == null || it.category == category) &&
+        (includeAdult || it.rating.equals("general", ignoreCase = true)) && inCategory(it.category, it.rating, category) &&
             motion.allows(it.animated)
     }
 
     fun packs(rows: List<RemotePack>, includeAdult: Boolean, category: String? = null,
               motion: MotionFilter = MotionFilter.ALL): List<RemotePack> = rows.filter {
-        (includeAdult || it.rating.equals("general", ignoreCase = true)) && (category == null || it.category == category) &&
+        (includeAdult || it.rating.equals("general", ignoreCase = true)) && inCategory(it.category, it.rating, category) &&
             motion.allows(it.animated)
     }
 
@@ -181,11 +187,12 @@ class DiscoverSearch(private val client: DiscoverClient) {
             parameter("select", "*"); parameter("order", STICKER_FEED_ORDER)
             parameter("limit", limit); parameter("offset", offset)
             if (!includeAdult) parameter("rating", "eq.general")
-            if (category != null) parameter("category", "eq.$category")
+            else if (category == "adult") parameter("rating", "eq.adult")
+            if (category != null && category != "adult") parameter("category", "eq.$category")
             motion.kind?.let { parameter("kind", "eq.$it") }
         }
         check(response.status.isSuccess()) { "Discover didn't load (${response.status.value})" }
-        return DiscoverRules.stickers(response.body(), includeAdult)
+        return DiscoverRules.stickers(response.body(), includeAdult, category, motion)
     }
 
     /** Published packs, newest first; [title] is a case-insensitive title match (already cleaned by [titleFilter]). */
@@ -195,12 +202,13 @@ class DiscoverSearch(private val client: DiscoverClient) {
             parameter("select", "*"); parameter("order", "updated_at.desc")
             parameter("limit", limit); if (offset > 0) parameter("offset", offset)
             if (!includeAdult) parameter("rating", "eq.general")
-            if (category != null) parameter("category", "eq.$category")
+            else if (category == "adult") parameter("rating", "eq.adult")
+            if (category != null && category != "adult") parameter("category", "eq.$category")
             motion.kind?.let { parameter("kind", "eq.$it") }
             if (!title.isNullOrEmpty()) parameter("title", "ilike.*$title*")
         }
         check(response.status.isSuccess()) { "Packs didn't load (${response.status.value})" }
-        return DiscoverRules.packs(response.body(), includeAdult)
+        return DiscoverRules.packs(response.body(), includeAdult, category, motion)
     }
 
     /** One published sticker by id (a sticker page reopened after the app was put away), or null when it is gone. */
@@ -250,10 +258,11 @@ class DiscoverSearch(private val client: DiscoverClient) {
                                motion: MotionFilter = MotionFilter.ALL, offset: Int = 0, limit: Int = 60): List<RemoteSticker> {
         val q = SearchText.clean(query)
         if (q.isEmpty()) return emptyList()
-        rpc<RemoteSticker>(RPC_SEARCH, buildJsonObject {
+        // The search RPC filters by catalogue category. 18+ is a rating and can span several categories.
+        if (category != "adult") rpc<RemoteSticker>(RPC_SEARCH, buildJsonObject {
             put("q", q); put("include_adult", includeAdult); put("p_category", category); put("p_kind", motion.kind)
             put("max_rows", limit); put("p_offset", offset)
-        })?.let { return DiscoverRules.stickers(it, includeAdult) }
+        })?.let { return DiscoverRules.stickers(it, includeAdult, category, motion) }
         val filtered = category != null || motion != MotionFilter.ALL
         val rows = client.search(q, includeAdult, limit = if (filtered) FALLBACK_ROWS else minOf(FALLBACK_ROWS, offset + limit))
         return DiscoverRules.stickers(rows, includeAdult, category, motion).drop(offset).take(limit)
@@ -264,10 +273,10 @@ class DiscoverSearch(private val client: DiscoverClient) {
                             motion: MotionFilter = MotionFilter.ALL, limit: Int = 40): List<RemotePack> {
         val q = SearchText.clean(query)
         if (q.isEmpty()) return emptyList()
-        rpc<RemotePack>(RPC_SEARCH_PACKS, buildJsonObject {
+        if (category != "adult") rpc<RemotePack>(RPC_SEARCH_PACKS, buildJsonObject {
             put("q", q); put("include_adult", includeAdult); put("p_category", category); put("p_kind", motion.kind)
             put("max_rows", limit)
-        })?.let { return DiscoverRules.packs(it, includeAdult) }
+        })?.let { return DiscoverRules.packs(it, includeAdult, category, motion) }
         val title = titleFilter(q)
         if (title.isEmpty()) return emptyList()   // only symbols or emoji: an empty title filter would match every pack
         return packs(includeAdult, category, motion, limit = limit, title = title)

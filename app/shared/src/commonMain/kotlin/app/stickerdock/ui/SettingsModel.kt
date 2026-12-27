@@ -7,7 +7,8 @@ enum class SettingsGroup(val title: String, val intro: String) {
     PRIVACY("Privacy", "Choose what you see and what stays on this phone."),
     NOTIFICATIONS("Notifications", "None are sent yet. Updates are always listed in the app."),
     WHATSAPP("WhatsApp setup", "Choose where your packs go and set up the keyboard."),
-    ADVANCED("Advanced", "Library tools and app details."),
+    LIBRARY("Library", "Manage the stickers on this phone."),
+    HELP("Help", "Learn how StickerDock works or report a problem."),
 }
 
 /**
@@ -32,11 +33,13 @@ enum class SettingId(val group: SettingsGroup, val title: String, val summary: S
     KEYBOARD(SettingsGroup.WHATSAPP, "Keyboard settings", "Turn on the StickerDock keyboard to use stickers in a chat."),
     KEYBOARD_TEST(SettingsGroup.WHATSAPP, "Try the keyboard", "Open your keyboard and give the stickers a go."),
     THEME(SettingsGroup.APPEARANCE, "Theme", "Choose light, dark, or follow your phone."),
-    REDUCE_MOTION(SettingsGroup.APPEARANCE, "Reduce motion", "Show a still image when a pack is saved."),
+    REDUCE_MOTION(SettingsGroup.APPEARANCE, "Reduce motion", "Use still previews and simpler transitions."),
     HOME_CARDS(SettingsGroup.APPEARANCE, "WhatsApp status on Home", "Show the WhatsApp setup and keyboard card on Home."),
-    DUPLICATES(SettingsGroup.ADVANCED, "Find duplicates", "Merge copies of the same sticker and keep their pack places."),
-    AUTO_TAG(SettingsGroup.ADVANCED, "Words on stickers", "Read printed words on this phone so search can find them."),
-    DIAGNOSTICS(SettingsGroup.ADVANCED, "Report a problem", "See app details you can copy and send us if something isn't working."),
+    LIBRARY_STORAGE(SettingsGroup.LIBRARY, "Sticker storage", "Space used by the stickers in Mine."),
+    DUPLICATES(SettingsGroup.LIBRARY, "Find duplicates", "Merge copies of the same sticker and keep their pack places."),
+    AUTO_TAG(SettingsGroup.LIBRARY, "Words on stickers", "Read printed words on this phone so search can find them."),
+    HOW_IT_WORKS(SettingsGroup.HELP, "How it works", "Find, make and send stickers."),
+    DIAGNOSTICS(SettingsGroup.HELP, "Report a problem", "See app details you can copy and send us if something isn't working."),
 }
 
 data class SettingsSection(val group: SettingsGroup, val rows: List<SettingId>)

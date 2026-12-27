@@ -1,7 +1,11 @@
 import kotlin.Boolean;
 
+-- Exact copies of stickers the user chose to delete for good.
+CREATE TABLE excluded_sticker (
+    sha256 TEXT NOT NULL PRIMARY KEY
+);
+
 -- Sticker-first library: one row + one file per unique sticker (sha256 of stored WebP bytes).
--- Packs are ordered collections that reference stickers; a sticker may live in many packs.
 CREATE TABLE sticker (
     id TEXT NOT NULL PRIMARY KEY,
     sha256 TEXT NOT NULL UNIQUE,
@@ -156,6 +160,15 @@ vaultHolds:
 SELECT id FROM sticker WHERE vault = 1 AND deleted_at IS NULL
   AND (sha256 = :sha256 OR (origin = 'DISCOVER' AND origin_ref = :remoteId)) LIMIT 1;
 
+savedDiscoverSticker:
+SELECT s.id FROM sticker s
+JOIN pack_item pi ON pi.sticker_id = s.id
+JOIN pack p ON p.id = pi.pack_id
+WHERE s.vault = 0 AND s.deleted_at IS NULL AND s.rating = :rating
+  AND (s.sha256 = :sha256 OR (s.origin = 'DISCOVER' AND s.origin_ref = :remoteId))
+  AND p.origin = 'SAVED' AND p.vault = 0
+LIMIT 1;
+
 discoverLike:
 SELECT sha256 FROM discover_like WHERE remote_id = :remoteId;
 
@@ -226,10 +239,20 @@ clearLikeChanges:
 DELETE FROM like_change;
 
 undeleteSticker:
-UPDATE sticker SET deleted_at = NULL, updated_at = :now WHERE id = :id;
+UPDATE sticker SET deleted_at = NULL, updated_at = :now WHERE id = :id
+  AND sha256 NOT IN (SELECT sha256 FROM excluded_sticker);
 
 liveStickerIdBySha:
 SELECT id FROM sticker WHERE sha256 = ? AND deleted_at IS NULL;
+
+libraryStickerBytes:
+SELECT COALESCE(SUM(byte_size), 0) FROM sticker WHERE vault = 0 AND deleted_at IS NULL;
+
+excludedSticker:
+SELECT EXISTS(SELECT 1 FROM excluded_sticker WHERE sha256 = ?);
+
+excludeSticker:
+INSERT OR IGNORE INTO excluded_sticker(sha256) VALUES (?);
 
 removeStickerFromPacks:
 DELETE FROM pack_item WHERE sticker_id = ?;

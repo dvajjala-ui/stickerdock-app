@@ -1,14 +1,27 @@
 package app.stickerdock.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import app.stickerdock.core.Rating
 import app.stickerdock.discover.DiscoverSaver
 import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.discover.UseKind
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.StickerItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
+
+@Composable
+internal fun remoteStickerSaved(app: AppModel, sticker: RemoteSticker): Boolean? {
+    val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
+    return remember(app.library, sticker.id, sticker.sha256, rating) {
+        app.library.discoverSavedFlow(sticker.id, sticker.sha256, rating)
+    }.collectAsState(null).value
+}
 
 /**
  * Send-first glue (docs/DESIGN_RULES.md). Since 9 Dec 2026 a tap opens a sticker and a long press shares
@@ -45,7 +58,7 @@ object SendFirst {
     fun sendRemote(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState, busy: (Boolean) -> Unit) {
         busy(true)
         scope.launch {
-            val result = runCatching { app.discover.download(sticker.filePath) }
+            val result = runCatching { app.discover.download(sticker) }
             busy(false)
             result.fold(
                 {
@@ -58,19 +71,28 @@ object SendFirst {
     }
 
     /** ★ on a Discover sticker: one tap into the rolling Saved pack, with Undo. */
-    fun saveRemote(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState) {
+    fun saveRemote(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState,
+                   busy: (Boolean) -> Unit = {}) {
+        busy(true)
         scope.launch {
-            val result = runCatching { app.saver.saveSticker(sticker) }
-            if (result.getOrNull() is AddResult.Added) scope.launch { app.discover.countUse(sticker.id, UseKind.SAVE) }
-            scope.notify(snackbar, result.fold({
-                when (it) {
-                    is AddResult.Rejected -> it.reason
+            try {
+                val result = app.saver.saveSticker(sticker)
+                if (result is AddResult.Added) scope.launch { app.discover.countUse(sticker.id, UseKind.SAVE) }
+                val message = when (result) {
+                    is AddResult.Rejected -> result.reason
                     is AddResult.Duplicate -> "Already in your library"
                     is AddResult.Added -> "Saved"
                 }
-            }, { "Couldn't save the sticker. Check your connection and try again." }), undo = (result.getOrNull() as? AddResult.Added)?.let { added ->
-                { app.library.deleteStickers(listOf(added.id)) }
-            })
+                scope.notify(snackbar, message, undo = (result as? AddResult.Added)?.let { added ->
+                    { app.library.deleteStickers(listOf(added.id)) }
+                })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                scope.notify(snackbar, "Couldn't save the sticker. Check your connection and try again.")
+            } finally {
+                busy(false)
+            }
         }
     }
 

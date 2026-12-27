@@ -372,6 +372,28 @@ class LibraryTest {
         assertTrue(lib.remoteOffered(pack).isEmpty(), "offers go with their pack")
     }
 
+    @Test fun deletingForGoodRemovesTheFileAndKeepsExactCopiesOutOfImports() {
+        val ids = (1..3).map { addStatic(it) }
+        val pack = lib.autoPack(ids, "Office").single()
+        lib.setTray(pack, ids.first())
+        changed.clear()
+
+        assertEquals(1, lib.deleteStickersForever(listOf(ids.first(), ids.first())))
+        assertNull(files.read(ids.first()))
+        assertEquals(ids.drop(1), lib.packStickers(pack).map { it.id })
+        assertEquals(ids[1], lib.pack(pack)?.trayStickerId)
+        assertTrue(pack in changed)
+        lib.undoDelete(listOf(ids.first()))
+        assertNull(lib.sticker(ids.first()))
+
+        val copy = TestWebp.vp8(salt = 1)
+        for (origin in listOf(Origin.IMPORT, Origin.RESTORE, Origin.DISCOVER)) {
+            assertEquals(AddResult.Rejected(Library.DELETED_FOREVER), lib.addSticker(copy, origin))
+        }
+        assertEquals(0, lib.deleteStickersForever(ids.take(1)))
+        assertIs<AddResult.Added>(lib.addSticker(TestWebp.vp8(salt = 4), Origin.IMPORT))
+    }
+
     @Test fun importJournalLooksUpKeysAndResumesOpenSessions() {
         // Review A22/A31/A32.
         val session = lib.startOrResumeImport("dual:tree", "COMPANION")

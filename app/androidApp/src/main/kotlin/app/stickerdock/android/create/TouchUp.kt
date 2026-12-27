@@ -21,11 +21,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -35,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.stickerdock.create.TouchUpLayout
 import app.stickerdock.create.previewSquare
 import kotlin.math.max
@@ -50,18 +55,39 @@ private class Stroke(val erase: Boolean, val dots: MutableList<BrushMath.Dot>, v
  * All geometry is [BrushMath] (unit-tested); this composable only paints and lays out the controls.
  */
 @Composable
-fun TouchUpEditor(source: Bitmap, foreground: Bitmap, onDone: (Bitmap) -> Unit, onCancel: () -> Unit) {
+fun TouchUpEditor(
+    source: Bitmap,
+    foreground: Bitmap,
+    resumed: Bitmap?,
+    lifecycle: Lifecycle,
+    checkpoint: (Bitmap) -> Boolean,
+    onDone: (Bitmap) -> Unit,
+    onCancel: () -> Unit,
+) {
     val maxSide = max(source.width, source.height)
-    var erase by remember { mutableStateOf(true) }
-    var brush by remember { mutableStateOf(0.4f) }
+    var erase by rememberSaveable { mutableStateOf(true) }
+    var brush by rememberSaveable { mutableStateOf(0.4f) }
     var strokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
+    var redo by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     var current by remember { mutableStateOf<Stroke?>(null) }
     // [base] holds the original cutout plus any strokes flushed past the undo limit (baked in permanently so
     // bounding the undo depth never discards committed paint). [work] is [base] + the still-undoable [strokes],
     // painted incrementally during a drag; `revision` forces the Canvas to re-read it.
-    val base = remember { foreground.copy(Bitmap.Config.ARGB_8888, true) }
-    val work = remember { foreground.copy(Bitmap.Config.ARGB_8888, true) }
+    val base = remember { (resumed ?: foreground).copy(Bitmap.Config.ARGB_8888, true) }
+    val work = remember { base.copy(Bitmap.Config.ARGB_8888, true) }
+    var baseEdited by remember { mutableStateOf(resumed != null) }
     var revision by remember { mutableIntStateOf(0) }
+    var checkpointRevision by remember { mutableIntStateOf(0) }
+    val saveCheckpoint by rememberUpdatedState(checkpoint)
+    DisposableEffect(lifecycle, work) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && revision != checkpointRevision && saveCheckpoint(work)) {
+                checkpointRevision = revision
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     fun rerender() {
         val canvas = Canvas(work)
@@ -112,8 +138,12 @@ fun TouchUpEditor(source: Bitmap, foreground: Bitmap, onDone: (Bitmap) -> Unit, 
                                 val advanced = BrushMath.advance(strokes, stroke)
                                 // Bake the stroke that fell past the undo limit into [base] so it is never lost;
                                 // [work] already shows it, so this keeps a later rerender identical.
-                                advanced.flushed?.let { applyStroke(base, source, it) }
+                                advanced.flushed?.let {
+                                    applyStroke(base, source, it)
+                                    baseEdited = true
+                                }
                                 strokes = advanced.history
+                                redo = emptyList()
                             }
                             current = null; last = null
                         },
@@ -139,8 +169,25 @@ fun TouchUpEditor(source: Bitmap, foreground: Bitmap, onDone: (Bitmap) -> Unit, 
             Text("Brush size", style = MaterialTheme.typography.bodySmall)
             Slider(brush, { brush = it }, valueRange = 0f..1f)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = strokes.isNotEmpty(), onClick = { strokes = BrushMath.undo(strokes); rerender() }) { Text("Undo") }
-                OutlinedButton(enabled = strokes.isNotEmpty(), onClick = { strokes = emptyList(); rerender() }) { Text("Reset") }
+                OutlinedButton(enabled = strokes.isNotEmpty(), onClick = {
+                    redo = redo + strokes.last()
+                    strokes = BrushMath.undo(strokes)
+                    rerender()
+                }) { Text("Undo") }
+                OutlinedButton(enabled = redo.isNotEmpty(), onClick = {
+                    strokes = strokes + redo.last()
+                    redo = redo.dropLast(1)
+                    rerender()
+                }) { Text("Redo") }
+                OutlinedButton(enabled = baseEdited || strokes.isNotEmpty(), onClick = {
+                    val canvas = Canvas(base)
+                    canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                    canvas.drawBitmap(foreground, 0f, 0f, null)
+                    baseEdited = false
+                    strokes = emptyList()
+                    redo = emptyList()
+                    rerender()
+                }) { Text("Reset") }
             }
         }, buttons = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

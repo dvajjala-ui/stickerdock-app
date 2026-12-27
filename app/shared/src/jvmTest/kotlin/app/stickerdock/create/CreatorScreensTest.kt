@@ -122,8 +122,9 @@ class CreatorScreensTest {
                 assertTrue(picture.width >= 2 * 160f && picture.bottom <= height * 2f, "$size: the picture is at $picture")
                 if (width > height) assertTrue(firstLine.left >= picture.right, "$size: the controls are not beside the picture")
                 else assertTrue(firstLine.top >= picture.bottom && firstLine.bottom <= height * 2f, "$size: the controls start at $firstLine")
-                val save = box(show(onNode(hasText("Save sticker") and hasClickAction())))
+                val save = box(onNode(hasText("Save sticker") and hasClickAction()))
                 assertTrue(save.bottom <= height * 2f && save.height >= 2 * 40f, "$size: Save is at $save")
+                assertTrue(!save.overlaps(picture), "$size: Save overlaps the preview")
                 show(onNode(hasContentDescription("Remove background"))).performClick()
                 until("the cut-out") { has("Touch up cutout (erase / bring back)") }
                 tap("Touch up cutout (erase / bring back)")
