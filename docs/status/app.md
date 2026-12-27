@@ -90,4 +90,6 @@ been seen on a real iPhone.
 
 ## Waits for the owner
 - Import a pack by its Sticker.ly share link: is that fine with their terms? WhatsApp's own folder holds only stickers that went through a chat.
-- The second WhatsApp (Dual Messenger) is paused. Setting it up without a computer is built and has never run on a phone.
+- The second WhatsApp (Dual Messenger) is **frozen** (owner, 28 Dec 2026): the phone already runs two WhatsApp accounts in one app (Samsung Dual
+  Messenger / WhatsApp's own linked accounts), so our own second-WhatsApp work is on hold and not developed further. What was built (setting it up
+  without a computer) never ran on a phone and stays as-is.
