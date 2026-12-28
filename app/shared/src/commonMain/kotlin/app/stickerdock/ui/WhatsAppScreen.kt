@@ -140,19 +140,21 @@ fun WhatsAppScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Un
                     Text("Your second WhatsApp sits in a separate space on your phone that other apps can't open on their own. " +
                         "The easiest way to send stickers there is the StickerDock keyboard. Turn it on above and it works in " +
                         "your second WhatsApp straight away, with nothing to set up.")
-                    if (host.canSetUpDualOnPhone) DualPhoneSetup(host)
-                    else Text("To add whole packs there as well, someone can run a quick one-time setup from a computer.",
+                    if (FeatureReady.SECOND_WHATSAPP_SETUP && host.canSetUpDualOnPhone) DualPhoneSetup(host)
+                    else if (FeatureReady.SECOND_WHATSAPP_SETUP) Text("To add whole packs there as well, someone can run a quick one-time setup from a computer.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    var showSteps by remember { mutableStateOf(false) }
-                    TextButton({ showSteps = !showSteps }) { Text(if (showSteps) "Hide computer setup" else "Show computer setup") }
-                    if (showSteps) {
-                        val commands = remember(dual.cloneUserId) {
-                            runCatching { DualSetup.computerLines(host.appId, dual.cloneUserId) }.getOrDefault("")
+                    if (FeatureReady.SECOND_WHATSAPP_SETUP) {
+                        var showSteps by remember { mutableStateOf(false) }
+                        TextButton({ showSteps = !showSteps }) { Text(if (showSteps) "Hide computer setup" else "Show computer setup") }
+                        if (showSteps) {
+                            val commands = remember(dual.cloneUserId) {
+                                runCatching { DualSetup.computerLines(host.appId, dual.cloneUserId) }.getOrDefault("")
+                            }
+                            Text("On a computer with this phone connected by cable, run these three lines once:",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(commands, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton({ clipboard.setText(AnnotatedString(commands)); host.showMessage("Setup steps copied") }) { Text("Copy setup") }
                         }
-                        Text("On a computer with this phone connected by cable, run these three lines once:",
-                            style = MaterialTheme.typography.bodySmall)
-                        Text(commands, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                        OutlinedButton({ clipboard.setText(AnnotatedString(commands)); host.showMessage("Setup steps copied") }) { Text("Copy setup") }
                     }
                 }
             }

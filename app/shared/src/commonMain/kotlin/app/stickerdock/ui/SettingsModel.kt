@@ -55,17 +55,20 @@ object SettingsLayout {
      * reads as broken). A choice saved before is kept. When digests start, show the row again and give
      * [SettingsGroup.NOTIFICATIONS] back an intro that says notifications are off until turned on.
      */
-    const val DIGESTS_SENT = false
+    const val DIGESTS_SENT = FeatureReady.NEW_PACK_NOTIFICATIONS
 
-    fun sections(vaultOpen: Boolean, canExportVault: Boolean, canAutoTag: Boolean): List<SettingsSection> =
+    fun sections(vaultOpen: Boolean, canExportVault: Boolean, canAutoTag: Boolean,
+                 existingSync: Boolean = false): List<SettingsSection> =
         SettingsGroup.entries.map { group ->
-            SettingsSection(group, SettingId.entries.filter { it.group == group && visible(it, vaultOpen, canExportVault, canAutoTag) })
+            SettingsSection(group, SettingId.entries.filter { it.group == group && visible(it, vaultOpen, canExportVault, canAutoTag, existingSync) })
         }
 
-    private fun visible(id: SettingId, vaultOpen: Boolean, canExportVault: Boolean, canAutoTag: Boolean) = when (id) {
+    private fun visible(id: SettingId, vaultOpen: Boolean, canExportVault: Boolean, canAutoTag: Boolean, existingSync: Boolean) = when (id) {
         SettingId.BACKUP_VAULT -> canExportVault && vaultOpen   // opt-in, and only while the vault is open
         SettingId.AUTO_TAG -> canAutoTag
         SettingId.NOTIFY_DIGEST -> DIGESTS_SENT
+        SettingId.SYNC -> FeatureReady.NEW_SYNC_SETUP || existingSync
+        SettingId.DUPLICATES -> FeatureReady.FIND_DUPLICATES
         else -> true
     }
 }

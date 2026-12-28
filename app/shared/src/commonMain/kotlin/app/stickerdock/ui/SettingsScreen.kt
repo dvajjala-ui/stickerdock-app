@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,7 +67,9 @@ fun SettingsScreen(
     var showWhatsAppCard by remember { mutableStateOf(!host.prefs.getBoolean(HomeCards.KEY_WHATSAPP_CLOSED)) }
     val unread = WhatsNew.unreadCount(host.prefs.getString(WhatsNew.KEY_SEEN))
     val clipboard = LocalClipboardManager.current
-    val sections = SettingsLayout.sections(app.vaultOpen, host.canExportVault, host.canAutoTag)
+    val syncState = app.sync?.state?.collectAsState()?.value
+    val sections = SettingsLayout.sections(app.vaultOpen, host.canExportVault, host.canAutoTag,
+        existingSync = syncState?.on == true || syncState?.backupOn == true)
     Scaffold(topBar = { PaperAppBar("Settings", onBack = onBack) }, containerColor = MaterialTheme.colorScheme.background) { inner ->
         Box(Modifier.padding(inner).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(

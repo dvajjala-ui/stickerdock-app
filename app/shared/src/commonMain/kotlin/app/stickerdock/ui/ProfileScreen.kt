@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -60,8 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The Profile tab (owner, 12 Dec, TODO 26): a Sticker.ly-shaped identity page — a tinted cover band with a tappable
- * avatar (opens a photo picker), an editable display name and photo (Edit profile: change or remove the photo), counts of packs / stickers / likes
+ * The Profile tab gives the person an illustrated avatar, editable name and photo, and counts of packs, stickers and likes
  * (tap through to that view in Mine), a row of icon tabs into Packs / Liked / the private Vault (Sticker.ly-style),
  * then rows into WhatsApp, Find a reply and Settings. This local profile stays offline. The optional creator
  * submission entry has a separate online identity. The library lives on the Mine tab. The 18+ switch and the
@@ -94,21 +92,17 @@ internal fun ProfileScreen(
     var editingName by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // Cover banner with the avatar overhanging its bottom edge and the name centred below, Sticker.ly-style.
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(104.dp)
-                .background(Brush.verticalGradient(listOf(sd.volt.copy(alpha = 0.30f), colors.background))))
-            Column(
-                Modifier.fillMaxWidth().padding(top = 60.dp)
-                    .padding(horizontal = Spacing.lg).padding(bottom = Spacing.md),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Avatar(app, size = 92.dp)
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(sd.volt.copy(alpha = 0.24f), colors.background)))
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Avatar(app, size = 76.dp)
+            Column(Modifier.weight(1f)) {
                 Text(app.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Just you, on this phone", style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant)
                 OutlinedButton(onClick = { editingName = true }) { Text("Edit profile") }
             }
         }
@@ -134,11 +128,11 @@ internal fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, onOpenWhatsApp)
             ProfileRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Sparkle, onFindReply)
-            onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
+            if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
             ProfileRow("Settings", "Theme, backup, 18+", DockIcons.Settings, onOpenSettings)
             creatorPanel?.invoke()
         }
-        if (app.discover.configured) TwinsSection(app, onOpenRemoteSticker,
+        if (FeatureReady.STICKER_TWINS && app.discover.configured) TwinsSection(app, onOpenRemoteSticker,
             Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md))
     }
 
@@ -213,26 +207,30 @@ private fun TwinHalf(label: String, sticker: @Composable () -> Unit) {
     }
 }
 
-/** Circular avatar: the chosen photo, or the name's first letter on volt. Tapping it (or the camera badge) picks one. */
+/** A local illustration by default. Tap it to meet the next character, or tap a photo to replace it. */
 @Composable
 private fun Avatar(app: AppModel, size: Dp) {
-    val sd = MaterialTheme.sd
     val colors = MaterialTheme.colorScheme
-    val avatar by app.host.avatar.collectAsState()
-    Box(Modifier.size(size).semantics(mergeDescendants = true) { contentDescription = "Change profile photo" }
-        .clickable(role = Role.Button) { app.host.pickAvatar() }) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(sd.volt), contentAlignment = Alignment.Center) {
-            val path = avatar
-            if (path != null) {
-                AsyncImage(localModel(path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                Text(app.displayName.trim().take(1).uppercase().ifBlank { "Y" },
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = sd.onVolt)
-            }
+    val path by app.host.avatar.collectAsState()
+    val prefs = app.host.prefs
+    var portrait by remember(prefs) { mutableIntStateOf(profilePortrait(prefs)) }
+    Box(Modifier.size(size).semantics(mergeDescendants = true) {
+        contentDescription = if (path == null) "Change illustration" else "Change profile photo"
+    }.clickable(role = Role.Button) {
+        if (path != null) app.host.pickAvatar()
+        else {
+            portrait = nextPortrait(portrait)
+            prefs.putString(PROFILE_PORTRAIT, portrait.toString())
+        }
+    }) {
+        Box(Modifier.fillMaxSize().clip(CircleShape)) {
+            val photo = path
+            if (photo == null) ProfilePortrait(portrait, Modifier.fillMaxSize())
+            else AsyncImage(localModel(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(colors.surface)
             .padding(4.dp), contentAlignment = Alignment.Center) {
-            Icon(DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
+            Icon(if (path == null) DockIcons.ChevronRight else DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
         }
     }
 }
