@@ -9,6 +9,9 @@ Quick look showed Listen, Add voice and Report. Android reported playback starti
 The compact Profile showed its existing photo, library counts and shortcuts. Settings showed ZIP backup and restore.
 The default illustration and the four-tap recording flow still need a phone check with test data. The owner needs to try
 saving a Discover sound sticker and playing it in WhatsApp. See [feature visibility](not-ready.md) for the entries held back in this build.
+[App CI](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52364437108) passed the shared JVM and Android tests,
+SQLDelight migration check and debug APK build for `78c01c4`. A read-only live catalogue query on 29 Dec returned 16
+general stickers with sound and 3 general packs containing sound, using the same filters as the app.
 
 **Discover sound downloads, 28 Dec.** The [release build](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52162719734)
 for commit `727109c` passed. On the owner's S24, live Discover opened and a sticker in the owner's library showed Play,
