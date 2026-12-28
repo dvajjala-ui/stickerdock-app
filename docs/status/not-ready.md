@@ -1,6 +1,6 @@
 # What is not ready: show it or hide it (task 36)
 
-For the owner to decide. **Nothing is hidden yet.** "Seen" means somebody saw it working on a real phone, by [app.md](app.md), 28 Dec 2026.
+Proposed changes for task 36. "Seen" means the feature was checked on a real phone in [app.md](app.md).
 Hiding takes away the way in. It deletes no code and nothing a person made or saved.
 
 ## I suggest hiding these
@@ -13,7 +13,7 @@ Hiding takes away the way in. It deletes no code and nothing a person made or sa
 | Tidy your imported packs | Card in Mine, after an import | No | It changes many packs at once |
 | Your sticker week | Card on Home | No | Not needed to find or send a sticker |
 | Pack history by month | Profile | No | Same |
-| Packs from other sticker apps | Import, in Mine | No | Sticker.ly gives our app no packs, so it can come up empty |
+| Packs from other sticker apps | Import in Mine, when the phone finds packs | No | The Sticker.ly test found no packs. Check a supported app before showing this route |
 
 If somebody already turned sync on, its page stays for them, so they can still turn it off or get their stickers back.
 
@@ -27,7 +27,7 @@ If somebody already turned sync on, its page stays for them, so they can still t
 | Words on stickers | Settings, Library | No | Makes search in Mine better, and works on the phone itself |
 | Add to WhatsApp Business | Add to WhatsApp | No | Many people use Business. It needs one real try |
 | Back up my stickers (ZIP) and restore | Settings, Account | No | The only copy a person can make without sync |
-| Voice on a sticker | Discover, Mine, the maker | In WhatsApp: yes. In our app: not yet | Task 38, being finished now |
+| Voice on a sticker | Discover, Mine, the maker | An imported test pack played in WhatsApp. The sound card opened in StickerDock | The new Discover row, recording and playback from a saved Discover pack still need their phone check |
 
 ## Already hidden
 
