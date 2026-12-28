@@ -194,7 +194,7 @@ private fun TwinsSection(app: AppModel, onOpen: (RemoteSticker) -> Unit, modifie
                     }
                     TwinHalf("Twin") {
                         StickerTile(app.discover.imageUrl(twin.filePath), twin.caption ?: "Sticker", Modifier.size(84.dp),
-                            animated = twin.animated, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
+                            animated = twin.animated, sound = twin.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                             onSave = { SendFirst.saveRemote(app, twin, scope, snackbar) },
                             onClick = { ui.keep(twin); onOpen(twin) },
                             onLongClick = { if (!sending) SendFirst.sendRemote(app, twin, scope, snackbar) { sending = it } })

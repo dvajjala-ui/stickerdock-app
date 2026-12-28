@@ -23,11 +23,18 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** Discover's Still / Moving filter. [kind] is the backend's `kind` value, null for both. */
+/** Discover's filter for the type of sticker. [kind] is the backend's `kind` value, null when it doesn't matter. */
 enum class MotionFilter(val label: String, val kind: String?) {
-    ALL("All", null), STILL("Still", "static"), MOVING("Moving", "animated");
+    ALL("All", null), STILL("Still", "static"), MOVING("Moving", "animated"),
+    /** Still or moving, as long as it has a sound. */
+    SOUND("With sound", null);
 
-    fun allows(animated: Boolean) = this == ALL || (this == MOVING) == animated
+    fun allows(animated: Boolean, sound: Boolean = false) = when (this) {
+        ALL -> true
+        STILL -> !animated
+        MOVING -> animated
+        SOUND -> sound
+    }
 }
 
 /** What the search field may send: one line, single-spaced, at most [MAX] characters. Blank stays blank (never sent). */
@@ -91,13 +98,13 @@ object DiscoverRules {
     fun stickers(rows: List<RemoteSticker>, includeAdult: Boolean, category: String? = null,
                  motion: MotionFilter = MotionFilter.ALL): List<RemoteSticker> = rows.filter {
         (includeAdult || it.rating.equals("general", ignoreCase = true)) && inCategory(it.category, it.rating, category) &&
-            motion.allows(it.animated)
+            motion.allows(it.animated, it.hasSound)
     }
 
     fun packs(rows: List<RemotePack>, includeAdult: Boolean, category: String? = null,
               motion: MotionFilter = MotionFilter.ALL): List<RemotePack> = rows.filter {
         (includeAdult || it.rating.equals("general", ignoreCase = true)) && inCategory(it.category, it.rating, category) &&
-            motion.allows(it.animated)
+            motion.allows(it.animated, it.hasSound)
     }
 
     private val UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -180,7 +187,7 @@ class DiscoverSearch(private val client: DiscoverClient) {
         return rows
     }
 
-    /** The public sticker feed, best first ([STICKER_FEED_ORDER]), with the Still / Moving filter as a `kind` filter. */
+    /** The public sticker feed, best first ([STICKER_FEED_ORDER]), narrowed to one type of sticker by [motion]. */
     suspend fun feed(includeAdult: Boolean, category: String? = null, motion: MotionFilter = MotionFilter.ALL,
                      offset: Int = 0, limit: Int = 60): List<RemoteSticker> {
         val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
@@ -190,6 +197,7 @@ class DiscoverSearch(private val client: DiscoverClient) {
             else if (category == "adult") parameter("rating", "eq.adult")
             if (category != null && category != "adult") parameter("category", "eq.$category")
             motion.kind?.let { parameter("kind", "eq.$it") }
+            if (motion == MotionFilter.SOUND) parameter("sound_path", "not.is.null")
         }
         check(response.status.isSuccess()) { "Discover didn't load (${response.status.value})" }
         return DiscoverRules.stickers(response.body(), includeAdult, category, motion)
@@ -205,6 +213,7 @@ class DiscoverSearch(private val client: DiscoverClient) {
             else if (category == "adult") parameter("rating", "eq.adult")
             if (category != null && category != "adult") parameter("category", "eq.$category")
             motion.kind?.let { parameter("kind", "eq.$it") }
+            if (motion == MotionFilter.SOUND) parameter("sound_count", "gt.0")
             if (!title.isNullOrEmpty()) parameter("title", "ilike.*$title*")
         }
         check(response.status.isSuccess()) { "Packs didn't load (${response.status.value})" }
@@ -258,11 +267,16 @@ class DiscoverSearch(private val client: DiscoverClient) {
                                motion: MotionFilter = MotionFilter.ALL, offset: Int = 0, limit: Int = 60): List<RemoteSticker> {
         val q = SearchText.clean(query)
         if (q.isEmpty()) return emptyList()
+        // The function can't ask for sound: then one long answer is narrowed here and handed out page by page.
+        val here = motion == MotionFilter.SOUND
         // The search RPC filters by catalogue category. 18+ is a rating and can span several categories.
         if (category != "adult") rpc<RemoteSticker>(RPC_SEARCH, buildJsonObject {
             put("q", q); put("include_adult", includeAdult); put("p_category", category); put("p_kind", motion.kind)
-            put("max_rows", limit); put("p_offset", offset)
-        })?.let { return DiscoverRules.stickers(it, includeAdult, category, motion) }
+            put("max_rows", if (here) FALLBACK_ROWS else limit); put("p_offset", if (here) 0 else offset)
+        })?.let { rows ->
+            val found = DiscoverRules.stickers(rows, includeAdult, category, motion)
+            return if (here) found.drop(offset).take(limit) else found
+        }
         val filtered = category != null || motion != MotionFilter.ALL
         val rows = client.search(q, includeAdult, limit = if (filtered) FALLBACK_ROWS else minOf(FALLBACK_ROWS, offset + limit))
         return DiscoverRules.stickers(rows, includeAdult, category, motion).drop(offset).take(limit)

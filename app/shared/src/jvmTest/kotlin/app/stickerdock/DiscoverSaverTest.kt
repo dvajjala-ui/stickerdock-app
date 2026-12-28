@@ -159,6 +159,17 @@ class DiscoverSaverTest {
         assertEquals(Sha256.hex(opus), lib.sound(stickers.first().id)!!.sha256)
     }
 
+    @Test fun aStickerThatHasThePersonsOwnVoiceKeepsItWhenItIsSavedAgain() = runBlocking {
+        val saver = saver()
+        val id = saver.savePack(RemotePack("P", "Office", version = 1, stickerCount = 3)).id
+        val mine = lib.packStickers(id).first().id
+        val voice = OggOpus.write(List(60) { byteArrayOf(0x78, 3, 4) }, preSkip = 312)
+        assertEquals(null, lib.setSound(mine, voice))
+        soundOn += published     // Discover has a sound for the same sticker by now
+        saver.savePack(RemotePack("P", "Office", version = 2, stickerCount = 3, soundCount = 3))
+        assertEquals(Sha256.hex(voice), lib.sound(mine)!!.sha256)
+    }
+
     @Test fun aSoundThatWillNotDownloadIsSkippedButTheStickerStays() = runBlocking {
         val saver = saver()
         soundOn += "s1"          // s1 claims a sound...

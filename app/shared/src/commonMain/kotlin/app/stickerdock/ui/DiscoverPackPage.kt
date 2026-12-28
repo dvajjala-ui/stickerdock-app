@@ -226,6 +226,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                         append(packMeta(current, shown?.size ?: current.stickerCount))
                         Formats.ago(current.updatedAt, app.library.nowMillis())?.let { append(" · updated ").append(if (it == "new") "just now" else "$it ago") }
                     }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (current.hasSound) Text(ListenText.PACK, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilmLine(current.film, onSearch)
                     current.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     if (credits.isNotEmpty()) {
@@ -250,7 +251,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
             items(shown.orEmpty(), key = { it.id }) { s ->
                 Box {
-                    StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated,
+                    StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated, sound = s.hasSound,
                         onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                         onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                         onClick = { ui.keep(s, shown.orEmpty()); onOpenSticker(s) },

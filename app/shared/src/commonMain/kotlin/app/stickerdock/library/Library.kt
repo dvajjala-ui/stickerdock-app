@@ -22,6 +22,7 @@ import app.stickerdock.sync.LikeChange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -114,6 +115,9 @@ class StickerSound(val stickerId: String, val sha256: String, val format: SoundF
         fun fileName(stickerId: String, sha256: String, format: SoundFormat) = "$stickerId.${sha256.take(12)}.${format.extension}"
     }
 }
+
+/** Ids of the stickers that have a sound, and of the packs that hold one: what the speaker mark on a tile needs to know. */
+data class SoundMarks(val stickers: Set<String> = emptySet(), val packs: Set<String> = emptySet())
 
 data class PackInfo(
     val id: String,
@@ -367,6 +371,11 @@ class Library(
 
     fun soundFlow(stickerId: String): Flow<StickerSound?> = q.soundOf(stickerId).asFlow().mapToOneOrNull(Dispatchers.Default)
         .map { row -> row?.let { StickerSound(it.sticker_id, it.sha256, SoundFormat.valueOf(it.format), it.duration_ms.toInt(), it.bytes) } }
+
+    fun soundMarksFlow(): Flow<SoundMarks> = combine(
+        q.soundStickerIds().asFlow().settled().mapToList(Dispatchers.Default),
+        q.soundPackIds().asFlow().settled().mapToList(Dispatchers.Default),
+    ) { stickers, packs -> SoundMarks(stickers.toSet(), packs.toSet()) }
 
     /** Sticker id to the name of its sound file, for the stickers of a pack that have one. */
     fun packSounds(packId: String): Map<String, String> = q.packSounds(packId).executeAsList()

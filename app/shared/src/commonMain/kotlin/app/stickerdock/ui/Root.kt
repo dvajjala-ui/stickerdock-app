@@ -78,6 +78,7 @@ import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.host.HostActions
 import app.stickerdock.host.ReplyShare
 import app.stickerdock.library.Library
+import app.stickerdock.library.SoundMarks
 import app.stickerdock.library.StickerItem
 import app.stickerdock.sync.LikeCounts
 import app.stickerdock.sync.SyncManager
@@ -328,8 +329,9 @@ fun StickerDockRoot(
             }
         }
         val heldToShare = remember(app) { { app.noteHeldToShare() } }
+        val soundMarks by remember(library) { library.soundMarksFlow() }.collectAsState(SoundMarks())
         CompositionLocalProvider(LocalSnackbar provides snackbar, LocalReduceMotion provides app.reduceMotion,
-            LocalHeldToShare provides heldToShare, LocalAppScope provides scope) {
+            LocalHeldToShare provides heldToShare, LocalAppScope provides scope, LocalSoundMarks provides soundMarks) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             NavHost(nav, startDestination = startDestination) {
                 composable<WelcomeRoute> {

@@ -96,6 +96,32 @@ object SendFirst {
         }
     }
 
+    /**
+     * "Add voice" on a Discover sticker: a voice belongs to a sticker of one's own, so it is saved first. [done] gets
+     * its id, or null when there is nothing to add a voice to; then the person has been told why.
+     */
+    fun saveForVoice(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState, done: (String?) -> Unit) {
+        scope.launch {
+            val result = try {
+                app.saver.saveSticker(sticker)
+            } catch (cancelled: CancellationException) {
+                done(null)
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (result is AddResult.Added) scope.launch { app.discover.countUse(sticker.id, UseKind.SAVE) }
+            val id = (result as? AddResult.Added)?.id ?: (result as? AddResult.Duplicate)?.id
+            val inVault = id != null && app.library.sticker(id)?.vault == true
+            done(id.takeIf { !inVault })
+            when {
+                inVault -> scope.notify(snackbar, "This sticker is in your private vault. Move it out first to add a voice.")
+                id == null -> scope.notify(snackbar, (result as? AddResult.Rejected)?.reason
+                    ?: "Couldn't get the sticker. Check your connection and try again.")
+            }
+        }
+    }
+
     /** ⋯ "Add to WhatsApp tray": Saved pack + auto-pad + offer to every ready WhatsApp. */
     fun addToTray(app: AppModel, id: String, scope: CoroutineScope, snackbar: SnackbarHostState) {
         val item = app.library.sticker(id) ?: return

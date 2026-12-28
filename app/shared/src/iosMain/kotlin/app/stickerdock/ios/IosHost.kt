@@ -28,6 +28,7 @@ import app.stickerdock.ios.imports.StickerCheck
 import app.stickerdock.ios.imports.readable
 import app.stickerdock.ios.keyboard.KeyboardExport
 import app.stickerdock.ios.reply.ReplyInbox
+import app.stickerdock.ios.sound.SoundPlayer
 import app.stickerdock.ios.text.AutoTagRunner
 import app.stickerdock.ios.text.TextReader
 import app.stickerdock.ios.whatsapp.PackSnapshot
@@ -38,6 +39,7 @@ import app.stickerdock.ios.zip.ZlibInflater
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
 import app.stickerdock.library.PackInfo
+import app.stickerdock.library.StickerSound
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.SendFirst
 import kotlin.concurrent.Volatile
@@ -252,6 +254,15 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
             "Choose from Files" to { presenter.pickDocuments(listOf(UTTypeImage), multiple = true, asCopy = true, onPicked = add) },
         ))
     }
+
+    // ---------------- sounds: heard here, not made here yet ----------------
+
+    private val sounds = SoundPlayer(::showMessage)
+    override val canPlaySounds: Boolean = true
+    override val soundPlaying: StateFlow<String?> = sounds.playing
+    override fun playSound(stickerId: String) { library.sound(stickerId)?.let(sounds::play) }
+    override fun hearSound(sound: StickerSound) = sounds.play(sound)
+    override fun leaveSound() = sounds.stop()
 
     // ---------------- making stickers ----------------
 

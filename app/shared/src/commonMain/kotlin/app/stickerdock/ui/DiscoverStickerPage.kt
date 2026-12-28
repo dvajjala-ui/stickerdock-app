@@ -133,6 +133,8 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         return
     }
     val saved = remoteStickerSaved(app, current)
+    val listen = rememberListen(app, current)
+    val voice = rememberVoice(app)
     var saving by remember(stickerId) { mutableStateOf(false) }
 
     val relatedState = viewModel(key = stickerId) { StickerRelatedState() }
@@ -208,10 +210,19 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                         // Holding the big sticker shares it, as holding any sticker does; Send below does the same.
                         Box(Modifier.size(232.dp).clip(RoundedCornerShape(Radius.xl))
                             .background(if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
-                            .holdToShare { if (!sending) SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
+                            .holdToShare(onTap = listen?.toggle) { if (!sending) SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
                             contentAlignment = Alignment.Center) {
                             AsyncImage(client.imageUrl(current.filePath), current.caption ?: "Sticker", Modifier.size(200.dp),
                                 contentScale = ContentScale.Fit)
+                        }
+                    }
+                    // The two sound actions stand right under the sticker: hear it, and make it say something yourself.
+                    if (listen != null || voice != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally)) {
+                        if (listen != null) ListenPill(listen, current.soundMs)
+                        if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp)) {
+                            Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
+                            Text(SoundText.ADD, maxLines = 1)
                         }
                     }
                     if (canSwipe && !ui.swiped) Text("Swipe for the next sticker", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
@@ -223,8 +234,12 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                         "With sound".takeIf { current.hasSound },
                         "AI-generated".takeIf { current.aiGenerated }, "18+".takeIf { current.adult }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (current.hasSound) Text("Sound plays in WhatsApp once you add the pack.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (current.hasSound) {
+                        Text(ListenText.NOT_WITH_SEND, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) }, Modifier.heightIn(min = 48.dp)) {
+                            Text("Add to WhatsApp", maxLines = 1)
+                        }
+                    }
                     FilmLine(current.film, onSearch)
                     SourceCreditLine(credit)
                     TextButton({ report = true }, Modifier.heightIn(min = 48.dp)) { Text("Report this sticker") }
@@ -240,7 +255,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             }
             if (more == null && !relatedFailed) items(placeholderCount, key = { "wait-$it" }) { StickerTilePlaceholder() }
             items(more.orEmpty(), key = { it.id }) { s ->
-                StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated,
+                StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated, sound = s.hasSound,
                     onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                     onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                     onClick = { ui.keep(s, more.orEmpty()); onOpenSticker(s) },

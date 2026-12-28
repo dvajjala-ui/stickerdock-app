@@ -1,6 +1,7 @@
 package app.stickerdock.host
 
 import app.stickerdock.core.StickerRules
+import app.stickerdock.library.StickerSound
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +140,7 @@ sealed interface SoundWork {
 }
 
 private val NO_SOUND_WORK = MutableStateFlow<SoundWork>(SoundWork.None)
+private val NO_SOUND_PLAYING = MutableStateFlow<String?>(null)
 
 interface HostActions {
     /** True where the phone can make a sticker's sound (Android 10 and newer). */
@@ -153,7 +155,16 @@ interface HostActions {
     fun leaveSound() {}
     /** Lets the person pick a sound file; its first 10 seconds are used. */
     fun pickSound(stickerId: String) {}
+    /** The same with a video from the phone's gallery: its sound becomes the sticker's. */
+    fun pickVideoSound(stickerId: String) {}
+    /** True where a sound can be heard inside the app. */
+    val canPlaySounds: Boolean get() = false
+    /** The sticker whose sound plays now ([StickerSound.stickerId]), or null. A sound starts only by a tap. */
+    val soundPlaying: StateFlow<String?> get() = NO_SOUND_PLAYING
+    /** Plays the sound of a sticker in the library. */
     fun playSound(stickerId: String) {}
+    /** Plays a sound that is not in the library: that of a Discover sticker. */
+    fun hearSound(sound: StickerSound) {}
     val canReadReplyScreenshot: Boolean get() = false
     /** Returns null when the picker is cancelled. The image is never imported into the library. */
     suspend fun readReplyScreenshot(): ReplyScreenshot? = null

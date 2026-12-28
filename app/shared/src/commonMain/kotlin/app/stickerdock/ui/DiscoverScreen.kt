@@ -74,8 +74,8 @@ private enum class DiscoverTab { BROWSE, PACKS }
 
 /**
  * Discover: find something new to add. It opens on Browse ([discoverItems]): a slim search and filter head, then the
- * sticker wall from edge to edge, with slim strips ("For you", a pack, what is ranked) between its bands. Topics and the
- * Still / Moving filter narrow all of it, and search too. The full pack list is behind "Packs". A pack opens its page;
+ * sticker wall from edge to edge, with slim strips (with sound, "For you", a pack, what is ranked) between its bands. Topics
+ * and the type filter narrow all of it, and search too. The full pack list is behind "Packs". A pack opens its page;
  * a sticker opens its page on a tap and is held up large, with Send first, when held.
  */
 @Composable
@@ -190,6 +190,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     LaunchedEffect(adult, refreshKey) {
         val fresh = pulling
         launch { ui.loadTop(adult, app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
+        launch { ui.loadSounds(app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
         val taste = withContext(Dispatchers.Default) { TasteSource.read(app, adult = false) }
         ui.loadForYou(taste.chosen, false, ForYou.day(app.library.nowMillis()), fresh, taste::signals, taste::owns)
     }
@@ -259,7 +260,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         // Tap = the sticker's page, hold = a quick look, Save (a TalkBack action too). 18+ asks for age first. Only the
         // big sticker of a band plays, and none does with Reduce motion on.
         StickerTile(rememberArt(client.imageUrl(sticker.filePath), play = big && !reduceMotion), sticker.caption ?: "Sticker",
-            Modifier.fillMaxSize(), animated = sticker.animated, blurred = sticker.adult && !adult, square = false,
+            Modifier.fillMaxSize(), animated = sticker.animated, sound = sticker.hasSound, blurred = sticker.adult && !adult, square = false,
             shape = RectangleShape, tint = wallTint(), artPadding = 2.dp,
             onClickLabel = StickerGestures.OPEN, onLongClickLabel = WallText.PEEK,
             onSave = { save(sticker) }, onClick = { open(sticker, row) },
@@ -284,12 +285,14 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     val top = ui.top?.takeIf { category == null && motion == MotionFilter.ALL }
     val topStickers = DiscoverRules.stickers(top?.stickers?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty()
     val topPacks = remember(top) { DiscoverRules.packs(top?.packs?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty() }
+    val withSound = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(ui.sounds, false, motion = MotionFilter.SOUND) else emptyList()
     val columns = wallColumns(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth).value)
     // Shown until the first quick look; it stays for this visit, so nothing moves under the finger that is holding.
     val hint = remember { !ui.peeked }
-    val browse = remember(packFeed.items, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns) {
+    val browse = remember(packFeed.items, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns, withSound.isEmpty()) {
         discoverItems(packFeed.items, feed.items, searching, featured, forYou = mine.isNotEmpty(),
-            topStickers = topStickers.isNotEmpty(), topPacks = topPacks, hint = hint, columns = columns, more = !feed.end)
+            topStickers = topStickers.isNotEmpty(), topPacks = topPacks, hint = hint, columns = columns, more = !feed.end,
+            sounds = withSound.isNotEmpty())
     }
     /** The wall as it is read, which is the order a sticker's page swipes through. */
     val wall = remember(browse) { browse.filterIsInstance<DiscoverItem.Wall>().flatMap { it.block.stickers } }
@@ -324,7 +327,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                         MoodChips(::runSearch)
                     }
                 }
-                // One row of filters: still or moving, then the topics. Both apply to packs, stickers and search alike.
+                // One row of filters: the type (still, moving, with sound), then the topics. Both apply to packs, stickers and search alike.
                 ChipRow(DISCOVER_CATEGORIES, selected = { category == it.first }, label = { it.second },
                     onClick = { (key, _) -> if (key == "adult" && !adult) askAge = true else category = key },
                     lead = {
@@ -386,6 +389,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                     DiscoverItem.ForYou -> forYou?.let { pick ->
                         ForYouStrip(pick, mine, onSeeAll = { pick.terms.firstOrNull()?.let(::runSearch) }) { sticker, size -> WallTile(sticker, size, mine) }
                     }
+                    DiscoverItem.Sounds -> SoundStrip(withSound, onSeeAll = { motion = MotionFilter.SOUND }) { sticker, size -> WallTile(sticker, size, withSound) }
                     is DiscoverItem.Pack -> {
                         val place = topPacks.indexOfFirst { it.id == item.pack.id } + 1
                         DiscoverPackRow(app, item.pack, scope, blurred = item.pack.adult && !adult, note = when {
@@ -411,10 +415,12 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     }
     }
 
+    val voice = rememberVoice(app)
     peek?.let { held ->
         val (sticker, row) = held
         StickerPeek(app, sticker, scope, onOpen = { peek = null; open(sticker, row) }, onSave = { save(sticker) },
-            onReport = { peek = null; report = sticker }, onDismiss = { if (peek === held) peek = null })
+            onReport = { peek = null; report = sticker }, onDismiss = { if (peek === held) peek = null },
+            onVoice = voice?.let { add -> { peek = null; add(sticker) } })
     }
     report?.let { ReportDialog(app, "sticker", it.id, scope, onDone = {}, onDismiss = { report = null }) }
     if (askAge) AgeGateDialog(
