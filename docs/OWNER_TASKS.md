@@ -185,14 +185,17 @@ voice must be quick for people who don't want a full editor.
 **Found on 28 Dec:**
 - The live feed has 581 stickers. All 16 with sound stand at places 437 to 472. Nobody scrolls that far. They are in two packs: Chai Reactions (9) and Filmi Chai (7).
 - The app on the owner's phone was installed on 27 Dec at 17:03. The change that reads sounds from Discover (`727109c`) is from 28 Dec.
-- `ui/DiscoverWall.kt` puts no mark on moving stickers or on ones with sound. Only the sticker's own page says "With sound".
+- Moving stickers have a round badge on every tile (`IconBadge(DockIcons.Moving)` in `StickerTile`, `ui/Components.kt`; seen on the phone). **Sound has none**, on
+  stickers or on packs (`soundCount` is read but never shown). Only the sticker's own page says "With sound".
+- Seen on the phone on 28 Dec, build `727109c`: the sound card on a person's own sticker (Play, Record again, Pick a file, Remove). **Not tried yet:** saving a sound
+  sticker from Discover, adding its pack to WhatsApp and hearing it.
 - **The answer to the film question is yes, for the person's own use.** A video's sound, up to 10 seconds, can already be used. What we publish ourselves uses only sounds
   that are free to use, never sound from a film.
 - WhatsApp plays a sound only when the sticker is in a pack. A single sticker sent on its own is silent. Say this in plain words where it matters.
 
-**Do:** 1. A row "With sound" near the top of Discover: `discover_stickers` where `sound_path` is set, no database change needed. 2. A small speaker mark and a small motion mark
-on tiles, everywhere. 3. Tap to listen in the preview. 4. A short way: open any sticker, "Add voice", record or pick a video, save. No editor in between. 5. Check
-recording on the phone, it was never tried.
+**Do:** 1. A row "With sound" near the top of Discover: `discover_stickers` where `sound_path` is set, no database change needed. 2. A small speaker badge next to
+the moving one, on every tile, and one on packs with sound. Check that the owner reads the moving badge as motion: it did not stand out to them. 3. Tap to listen in the preview. 4. A short way: open any sticker, "Add voice", record or pick a video, save. No editor in between. 5. Check
+on the phone what was not tried yet: recording, and a sound sticker from Discover.
 
 **Research prompt:** "How do Sticker.ly 3.44, Instagram and WhatsApp mark sound and motion on small tiles, and when does sound play? Find the shortest way in any app from 'I have a
 picture' to 'it has my voice'. Count the taps. Propose ours with at most four."
