@@ -22,6 +22,7 @@ import app.stickerdock.core.SoundRules
 import app.stickerdock.host.SoundWork
 import app.stickerdock.library.StickerSound
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -38,6 +39,7 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
     val playing: StateFlow<String?> = _playing
     @Volatile private var order = Order.DROP
     private var player: MediaPlayer? = null
+    private var playback: Job? = null
     private var waiting: String? = null
 
     private val microphone = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -100,6 +102,8 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
     }
 
     private fun silence() {
+        playback?.cancel()
+        playback = null
         player?.release(); player = null
         _playing.value = null
     }
@@ -110,13 +114,15 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
 
     private fun play(stickerId: String, find: () -> StickerSound?) {
         silence()
-        activity.lifecycleScope.launch {
+        _playing.value = stickerId
+        playback = activity.lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) { runCatching { find()?.let { SoundFiles.file(activity, it) } }.getOrNull() }
             if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch // left meanwhile
-            silence() // a second tap meanwhile
             player = file?.let { runCatching { started(it.path) }.getOrNull() }
-            if (player == null) return@launch say("This sound can't be played")
-            _playing.value = stickerId
+            if (player == null) {
+                _playing.value = null
+                return@launch say("This sound can't be played")
+            }
             if (activity.getSystemService(AudioManager::class.java)?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
                 say("The media volume is off. Turn it up to listen.")
             }
