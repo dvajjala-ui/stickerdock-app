@@ -3,6 +3,13 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+**Review branch, tasks 38, 36 and 37, 29 Dec.** The Android debug build was installed over the existing app on the owner's S24.
+In landscape, live Discover showed a With sound strip near the top. Its stickers showed separate motion and speaker badges.
+Quick look showed Listen, Add voice and Report. Android reported playback starting for a 1.5-second sound effect.
+The compact Profile showed its existing photo, library counts and shortcuts. Settings showed ZIP backup and restore.
+The default illustration and the four-tap recording flow still need a phone check with test data. The owner needs to try
+saving a Discover sound sticker and playing it in WhatsApp. See [feature visibility](not-ready.md) for the entries held back in this build.
+
 **Discover sound downloads, 28 Dec.** The [release build](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52162719734)
 for commit `727109c` passed. On the owner's S24, live Discover opened and a sticker in the owner's library showed Play,
 Record again, Pick a file and Remove. The Discover-to-WhatsApp path still needs a phone check: save a sticker with sound,
@@ -17,7 +24,8 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
 - **It works in WhatsApp:** on 27 Dec the owner added the test pack on the S24 (WhatsApp 2.26.49.97), tapped a sticker in a chat, and its sound played.
 - Not tried on a phone: recording, the video switch, and whether a changed sound reaches a pack that was already added.
-- Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
+- Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps.
+  The speaker mark is in the task 38 review build.
   Android 9 can't make sounds. A single sticker sent without a pack has no sound: WhatsApp takes none that way.
 
 - The mobile UX pass separates browse and search positions in Discover, keeps tab state across detail pages, and
