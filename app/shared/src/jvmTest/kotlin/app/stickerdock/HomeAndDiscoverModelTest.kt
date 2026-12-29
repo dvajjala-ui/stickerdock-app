@@ -214,6 +214,7 @@ class HomeAndDiscoverModelTest {
     @Test fun aBigStickerNamesItsMakerOrItsSource() {
         assertEquals("By maker_0123456789ab", creditLine(buildJsonObject { put("site", "community"); put("author", "maker_0123456789ab") }))
         assertEquals("From Pinterest", creditLine(buildJsonObject { put("site", "Pinterest") }))
+        assertEquals("StickerDock · Film Reactions", creditLine(buildJsonObject { put("editorial_channel", "StickerDock · Film Reactions") }))
         assertNull(creditLine(null))
     }
 }

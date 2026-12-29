@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.stickerdock.core.WhatsNew
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -56,6 +59,11 @@ fun SettingsScreen(
     onOpenSync: () -> Unit = {},
 ) {
     val host = app.host
+    val scope = rememberCoroutineScope()
+    var confirmReset by remember { mutableStateOf(false) }
+    var resetBusy by remember { mutableStateOf(false) }
+    var restoreReset by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { restoreReset = withContext(Dispatchers.Default) { app.library.hasLibraryReset() } }
     var askAge by remember { mutableStateOf(false) }
     var askVault by remember { mutableStateOf(false) }
     var askVaultBackup by remember { mutableStateOf(false) }
@@ -82,6 +90,28 @@ fun SettingsScreen(
                                 SettingId.SYNC -> ActionRow(id, onClick = onOpenSync)
                                 SettingId.BACKUP_EXPORT -> ActionRow(id, onClick = host::exportBackup)
                                 SettingId.BACKUP_RESTORE -> ActionRow(id, onClick = host::importArchives)
+                                SettingId.LIBRARY_RESET -> {
+                                    if (resetBusy) Text("Working…", Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.sm))
+                                    else if (restoreReset) {
+                                        Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                            Text("Saved backup ready", style = MaterialTheme.typography.titleSmall)
+                                            Text("You can restore your cleared stickers for 30 days, or bring in stickers from your phone.",
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                                TextButton({
+                                                    resetBusy = true
+                                                    scope.launch {
+                                                        val result = withContext(Dispatchers.Default) { runCatching { app.library.restoreLibraryReset() } }
+                                                        restoreReset = withContext(Dispatchers.Default) { app.library.hasLibraryReset() }
+                                                        resetBusy = false
+                                                        host.showMessage(result.fold({ "$it stickers restored" }, { "Couldn't restore the saved backup." }))
+                                                    }
+                                                }, Modifier.heightIn(min = 48.dp)) { Text("Undo library reset") }
+                                                TextButton(host::importPhoneFolder, Modifier.heightIn(min = 48.dp)) { Text("Bring in stickers") }
+                                            }
+                                        }
+                                    } else ActionRow(id) { confirmReset = true }
+                                }
                                 SettingId.BACKUP_VAULT -> ActionRow(id) { askVaultBackup = true }
                                 SettingId.ADULT -> SwitchRow(id, app.adultEnabled) { on -> if (on) askAge = true else app.setAdult(false) }
                                 SettingId.VAULT -> SwitchRow(id, app.vaultOpen) { on -> if (on) askVault = true else app.vaultOpen = false }
@@ -141,6 +171,30 @@ fun SettingsScreen(
             confirmButton = { TextButton({ storageBytes = null }) { Text("Close") } },
         )
     }
+    if (confirmReset) AlertDialog(
+        onDismissRequest = { confirmReset = false },
+        title = { Text("Clear my stickers?") },
+        text = { Text("We’ll check the backup before clearing this library. It stays on this phone for 30 days so you can undo it (uses extra storage until then). Your private vault stays here.") },
+        confirmButton = {
+            TextButton({
+                confirmReset = false
+                resetBusy = true
+                scope.launch {
+                    val result = withContext(Dispatchers.Default) { runCatching { app.library.clearLibraryWithBackup() } }
+                    restoreReset = withContext(Dispatchers.Default) { app.library.hasLibraryReset() }
+                    resetBusy = false
+                    host.showMessage(result.fold(
+                        { "$it stickers cleared" },
+                        { error ->
+                            if (restoreReset) "Restore the saved backup before clearing again."
+                            else error.message?.takeIf { it.isNotBlank() } ?: "Couldn't check the backup. Your stickers are still here."
+                        },
+                    ))
+                }
+            }) { Text("Back up and clear") }
+        },
+        dismissButton = { TextButton({ confirmReset = false }) { Text("Cancel") } },
+    )
     if (askAge) AgeGateDialog(onConfirm = { app.setAdult(true); askAge = false }, onDismiss = { askAge = false })
     if (askVault) AlertDialog({ askVault = false }, title = { Text("Open private vault?") },
         text = { Text("Vault stickers can be explicit. They're yours, stay on this phone, and are never shared or synced.") },

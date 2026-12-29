@@ -71,6 +71,9 @@ import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.MoreMakerStyles
+import app.stickerdock.create.PhotoFrame
+import app.stickerdock.create.StickerEditGroup
+import app.stickerdock.create.StickerEditHistory
 import app.stickerdock.create.previewSquare
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
@@ -156,6 +159,12 @@ class CreateStickerActivity : ComponentActivity() {
         var cutoutBusy by remember { mutableStateOf(false) }
         val blank = remember { CreateRecipe(textOnly = textOnly) }
         var recipe by rememberSaveable(stateSaver = RecipeSaver) { mutableStateOf(blank) }
+        val history = remember { StickerEditHistory<CreateRecipe>() }
+        fun edit(next: CreateRecipe, group: StickerEditGroup? = null) {
+            if (next == recipe) return
+            history.record(recipe, group)
+            recipe = next
+        }
         var preview by remember { mutableStateOf<Bitmap?>(null) }
         var saving by remember { mutableStateOf(false) }
         var leaveAsked by remember { mutableStateOf(false) }
@@ -288,9 +297,10 @@ class CreateStickerActivity : ComponentActivity() {
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, zoom, _ ->
-                            recipe = recipe.copy(zoom = (recipe.zoom * zoom).coerceIn(0.5f, 3f),
+                            val minZoom = if (recipe.frame != PhotoFrame.NONE) 1f else 0.5f
+                            edit(recipe.copy(zoom = (recipe.zoom * zoom).coerceIn(minZoom, 3f),
                                 offsetX = (recipe.offsetX + pan.x / size.width).coerceIn(-0.5f, 0.5f),
-                                offsetY = (recipe.offsetY + pan.y / size.height).coerceIn(-0.5f, 0.5f))
+                                offsetY = (recipe.offsetY + pan.y / size.height).coerceIn(-0.5f, 0.5f)), StickerEditGroup.PHOTO_POSITION)
                         }
                     }, contentAlignment = Alignment.Center) {
                     preview?.let { Image(it.asImageBitmap(), "Sticker preview", Modifier.fillMaxSize()) }
@@ -304,7 +314,11 @@ class CreateStickerActivity : ComponentActivity() {
             }) {
                 if (!textOnly) Text("Pinch to zoom, drag to move", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LooksRow(lookPreviews, recipe) { recipe = it.applyTo(recipe) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ history.undo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canUndo) { Text("Undo") }
+                    OutlinedButton({ history.redo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canRedo) { Text("Redo") }
+                }
+                LooksRow(lookPreviews, recipe) { edit(it.applyTo(recipe)) }
                 if (!textOnly) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (cutoutBusy) "Removing background…" else "Remove background", Modifier.weight(1f))
@@ -315,28 +329,32 @@ class CreateStickerActivity : ComponentActivity() {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("White outline", Modifier.weight(1f))
-                        Switch(recipe.outline, { recipe = recipe.copy(outline = it) })
+                        Switch(recipe.outline, { edit(recipe.copy(outline = it)) })
                     }
                 }
-                OutlinedTextField(recipe.caption, { recipe = recipe.copy(caption = it.take(80)) }, Modifier.fillMaxWidth(),
+                OutlinedTextField(recipe.caption, { edit(recipe.copy(caption = it.take(80)), StickerEditGroup.CAPTION) }, Modifier.fillMaxWidth(),
                     label = { Text(if (textOnly) "Your text (Hinglish welcome)" else "Caption (Hinglish welcome)") },
                     singleLine = false, maxLines = if (textOnly) 5 else 3)
                 if (recipe.caption.isNotBlank()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!textOnly) {
-                            FilterChip(recipe.captionAtTop, { recipe = recipe.copy(captionAtTop = true) }, { Text("Top") })
-                            FilterChip(!recipe.captionAtTop, { recipe = recipe.copy(captionAtTop = false) }, { Text("Bottom") })
+                            FilterChip(recipe.captionAtTop, { edit(recipe.copy(captionAtTop = true)) }, { Text("Top") })
+                            FilterChip(!recipe.captionAtTop, { edit(recipe.copy(captionAtTop = false)) }, { Text("Bottom") })
                         } else Text("Size")
-                        Slider(recipe.captionScale, { recipe = recipe.copy(captionScale = it) }, Modifier.weight(1f), valueRange = 0.6f..1.6f)
+                        Slider(recipe.captionScale, { edit(recipe.copy(captionScale = it), StickerEditGroup.TEXT_SIZE) },
+                            Modifier.weight(1f), valueRange = 0.6f..1.6f)
                     }
                     ChoiceRow(if (textOnly) "Text style" else "Caption style", CaptionLayer.labels, recipe.captionStyle) {
-                        recipe = recipe.copy(captionStyle = it)
+                        edit(recipe.copy(captionStyle = it))
                     }
                 }
                 MoreMakerStyles(enabled = !saving) {
-                    ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop) { recipe = recipe.copy(backdrop = it) }
+                    if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal) {
+                        edit(recipe.copy(frame = PhotoFrame.entries[it]))
+                    }
+                    ChoiceRow("Backdrop", Backdrop.labels, recipe.backdrop) { edit(recipe.copy(backdrop = it)) }
                     ChoiceRow("Stamp", STAMPS.map { it.ifEmpty { "None" } }, STAMPS.indexOf(recipe.stamp).coerceAtLeast(0)) {
-                        recipe = recipe.copy(stamp = STAMPS[it])
+                        edit(recipe.copy(stamp = STAMPS[it]))
                     }
                 }
                 Box {
@@ -378,7 +396,7 @@ class CreateStickerActivity : ComponentActivity() {
     @Composable
     private fun LooksRow(previews: List<Bitmap>, recipe: CreateRecipe, onPick: (Look) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Looks", style = MaterialTheme.typography.labelLarge)
+            Text(if (recipe.textOnly) "Looks" else "Templates", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Look.ALL.forEachIndexed { index, look ->
                     val chosen = look.matches(recipe)
@@ -416,11 +434,12 @@ class CreateStickerActivity : ComponentActivity() {
         /** [CreateRecipe] as a plain list, so the caption, placement and look come back after process death. */
         private val RecipeSaver = listSaver<CreateRecipe, Any>(
             save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.outline, it.zoom, it.offsetX, it.offsetY,
-                it.captionStyle, it.backdrop, it.stamp, it.textOnly) },
+                it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name) },
             restore = {
                 CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, it[3] as Boolean, it[4] as Float,
                     it[5] as Float, it[6] as Float, it.getOrNull(7) as? Int ?: 0, it.getOrNull(8) as? Int ?: 0,
-                    it.getOrNull(9) as? String ?: "", it.getOrNull(10) as? Boolean ?: false)
+                    it.getOrNull(9) as? String ?: "", it.getOrNull(10) as? Boolean ?: false,
+                    PhotoFrame.entries.firstOrNull { frame -> frame.name == it.getOrNull(11) } ?: PhotoFrame.NONE)
             },
         )
 
