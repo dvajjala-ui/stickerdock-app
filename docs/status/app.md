@@ -8,6 +8,8 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
 - A photo or text sticker made in the maker shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
   for stickers made before this build or for moving ones, and what is kept for editing is not in a backup or pack file.
+- A sticker's words can be written in four fonts (Bold, Book, Handwriting, Typewriter). On Android a moving sticker's words can now
+  also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
 
 **Review branch, tasks 38, 36 and 37, 29 Dec.** The Android debug build was installed over the existing app on the owner's S24.
 In landscape, live Discover showed a With sound strip near the top. Its stickers showed separate motion and speaker badges.

@@ -28,6 +28,7 @@ import app.stickerdock.core.Webp
 import app.stickerdock.ui.StickerDockTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -205,6 +206,10 @@ class CreatorScreensTest {
     }) {
         until("the editor") { has("0.0 to 2.0 s · 2.0 s") }
         show(onAllNodes(hasContentDescription("End 0.1 seconds later")).onFirst())
+        assertFalse(has("Typewriter"), "no choices for words that aren't there")
+        show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Wah ji wah")
+        until("the choices") { has("Typewriter") }
+        tap("Typewriter")
         tap("Preview")
         until("the sticker") { onAllNodes(hasContentDescription("Moving sticker preview")).fetchSemanticsNodes().isNotEmpty() }
         shot("5-video")

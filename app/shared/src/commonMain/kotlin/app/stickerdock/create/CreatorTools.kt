@@ -84,7 +84,8 @@ object StickerMaking {
     fun moving(tools: CreatorTools, clip: MovingClip, startMs: Long, lengthMs: Long, recipe: CreateRecipe,
                step: (done: Int, of: Int) -> Unit = { _, _ -> }): StickerFit.Moving {
         val caption = if (recipe.caption.isBlank()) null
-            else CaptionLayer(tools.measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle)
+            else CaptionLayer(tools.measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
+                font = recipe.captionFont)
         val count = ClipMath.frameCount(lengthMs)
         val pictures = arrayOfNulls<ImageBitmap>(count)
         var last: ImageBitmap? = null

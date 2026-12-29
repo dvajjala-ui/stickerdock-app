@@ -207,7 +207,6 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             val group = StickerEditGroup.TEXT_SIZE.takeIf { next.captionScale != recipe.captionScale }
             edit(next, group)
         }
-        if (recipe.caption.isNotBlank()) ChoiceRow("Font", CaptionFont.labels, recipe.captionFont, enabled = !saving) { edit(recipe.copy(captionFont = it)) }
         MoreMakerStyles(enabled = !saving) {
             if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal, enabled = !saving) {
                 edit(recipe.copy(frame = PhotoFrame.entries[it]))
@@ -251,9 +250,9 @@ private fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, onCha
     }
 }
 
-/** Where the caption goes, how big it is and how it looks. */
+/** Where the caption goes, how big it is, how it looks and its font. */
 @Composable
-internal fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Boolean = true, onChange: (CreateRecipe) -> Unit) {
+fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Boolean = true, onChange: (CreateRecipe) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!textOnly) {
             FilterChip(recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = true)) }, { Text("Top") }, enabled = enabled)
@@ -265,6 +264,7 @@ internal fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, en
     ChoiceRow(if (textOnly) "Text style" else "Caption style", CaptionLook.labels, recipe.captionStyle, enabled) {
         onChange(recipe.copy(captionStyle = it))
     }
+    ChoiceRow("Font", CaptionFont.labels, recipe.captionFont, enabled) { onChange(recipe.copy(captionFont = it)) }
 }
 
 /**

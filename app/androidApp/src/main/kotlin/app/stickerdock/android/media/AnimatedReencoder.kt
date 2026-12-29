@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import app.stickerdock.android.create.CaptionLayer
 import app.stickerdock.core.AnimationEncoder
 import app.stickerdock.core.AnimationLimits
 import app.stickerdock.core.AnimationResult
@@ -130,7 +131,7 @@ object AnimatedReencoder {
     }
 
     /**
-     * A section of a video → animated sticker, with an optional outlined caption on every frame. [startMs]/[lengthMs]
+     * A section of a video → animated sticker, with an optional [caption] on every frame. [startMs]/[lengthMs]
      * pick the section (up to 5 s). A section up to 3 s starts at 15 frames a second and a longer one at 10; the size
      * loop lowers quality to a floor that still looks good, then frame rate (to 5 fps), then quality further,
      * then length until the result fits [maxBytes], and [VideoResult.Success] says what it settled on. Returns a
@@ -138,7 +139,7 @@ object AnimatedReencoder {
      * leaving the creator stops the work; [progress] reports frames read (done, of) during the first pass.
      */
     fun fromVideo(context: android.content.Context, uri: android.net.Uri, startMs: Long, lengthMs: Long,
-                  caption: String = "", maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
+                  caption: CaptionLayer? = null, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
                   cancelled: () -> Boolean = { false }, progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult {
         val length = VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE)
         return try {
@@ -146,8 +147,7 @@ object AnimatedReencoder {
             val source = runCatching { VideoSource(context, uri, startMs, length, keepFrames = !lowRam, cancelled, progress) }
                 .getOrNull() ?: return VideoResult.CantRead
             source.use {
-                val captionLayer = if (caption.isBlank()) null else app.stickerdock.android.create.CaptionLayer(caption)
-                encodeVideo(source, maxBytes, captionLayer?.let { layer -> { canvas: Canvas -> layer.draw(canvas) } })
+                encodeVideo(source, maxBytes, caption?.let { layer -> { canvas: Canvas -> layer.draw(canvas) } })
             }
         } catch (_: StoppedException) {
             VideoResult.Cancelled

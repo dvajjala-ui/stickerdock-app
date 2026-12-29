@@ -201,7 +201,7 @@ private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Bool
     val measurer = rememberCanvasMeasurer()
     val caption = remember(measurer, recipe) {
         if (recipe.caption.isBlank()) null
-        else CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle)
+        else CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont)
     }
     val moving = remember { mutableStateListOf<ImageBitmap>() }
     var shown by remember { mutableIntStateOf(0) }

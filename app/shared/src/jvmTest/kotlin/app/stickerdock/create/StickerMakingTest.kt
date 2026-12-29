@@ -13,6 +13,7 @@ import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -127,6 +128,15 @@ class StickerMakingTest {
             if (ms >= damagedAfter) null
             else SkiaTools.photo(side * 3 / 4, side, mood = if (still) 0f else abs((ms / 100) % 10 - 5) / 5f)
         override fun close() { closed = true }
+    }
+
+    @Test fun theFontReachesAMovingSticker() {
+        val made = CaptionFont.labels.indices.map { font ->
+            val recipe = CreateRecipe("Wah ji wah", captionFont = font, captionAtTop = true)
+            assertIs<StickerFit.Moving.Made>(StickerMaking.moving(tools, FakeClip(), 0, 1_000, recipe)).bytes
+        }
+        made.forEach { assertSticker(StickerKind.ANIMATED, it) }
+        assertFalse(made[CaptionFont.BOLD].contentEquals(made[CaptionFont.TYPEWRITER]), "typewriter letters look different")
     }
 
     @Test fun aClipBecomesAValidMovingStickerWithItsCaptionOnEveryFrame() {

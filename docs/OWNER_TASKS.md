@@ -212,9 +212,9 @@ picture' to 'it has my voice'. Count the taps. Propose ours with at most four."
 **In short:** Sticker.ly has more editing, such as templates, and charges for some of it. Offer the same kinds of tools for free.
 
 **Found on 30 Dec:** the maker has 11 looks of our own (photo frame, one line of text, stamp) and undo and redo for the settings.
-**Built on 30 Dec, not released:** a sticker made in the maker can be opened and changed again; saving makes a new one. Stickers made before this can't be opened.
+**Built on 30 Dec, not released:** a sticker made in the maker can be opened and changed again; saving makes a new one. Stickers made before this can't be opened. Words can be written in four fonts.
 
-**Still missing:** layers, a free brush, more fonts, a cut-out with a lasso, and editing a moving sticker again.
+**Still missing:** layers, a free brush, a cut-out with a lasso, and editing a moving sticker again.
 
 **Do:** start with templates: a picture frame with one slot for a face and one line of text. Make our own templates. [research/stickerly-3.44-tour.md](research/stickerly-3.44-tour.md)
 describes how theirs are built (layers and a recipe). Learn from the way it works, don't use their files. Then undo and redo, then opening a finished sticker again.

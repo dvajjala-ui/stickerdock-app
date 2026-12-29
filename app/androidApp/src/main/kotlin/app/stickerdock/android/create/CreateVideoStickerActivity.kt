@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +52,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +69,10 @@ import app.stickerdock.android.media.VideoStickerMath
 import app.stickerdock.android.sound.SoundMade
 import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.core.StickerKind
+import app.stickerdock.core.StickerRules
+import app.stickerdock.create.CaptionControls
+import app.stickerdock.create.CaptionFont
+import app.stickerdock.create.CreateRecipe as CaptionRecipe
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.previewSquare
 import app.stickerdock.library.AddResult
@@ -116,7 +124,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     /** The inputs one encode was made from. */
-    private data class Inputs(val startMs: Long, val lengthMs: Long, val caption: String)
+    private data class Inputs(val startMs: Long, val lengthMs: Long, val words: CaptionRecipe)
 
     @Composable
     private fun Screen(uri: Uri) {
@@ -152,7 +160,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
         // The trim and the caption survive process death; -1 means "not chosen yet".
         var startMs by rememberSaveable { mutableLongStateOf(-1L) }
         var endMs by rememberSaveable { mutableLongStateOf(-1L) }
-        var caption by rememberSaveable { mutableStateOf("") }
+        var words by rememberSaveable(stateSaver = WordsSaver) { mutableStateOf(CaptionRecipe()) }
         var keepSound by rememberSaveable { mutableStateOf(true) }
         val fresh = remember(durationMs) { TrimMath.initial(durationMs) }
         val window = if (startMs < 0) fresh else TrimMath.clamp(TrimMath.Window(startMs, endMs), durationMs)
@@ -167,9 +175,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
         var framesRead by remember { mutableStateOf<Pair<Int, Int>?>(null) }
         var leaveAsked by remember { mutableStateOf(false) }
         val busy = making || saving
-        val inputs = Inputs(window.startMs, window.lengthMs, caption)
+        val inputs = Inputs(window.startMs, window.lengthMs, words)
         val result = encoded?.takeIf { it.first == inputs }?.second
-        val edited = window != fresh || caption.isNotBlank()
+        val edited = window != fresh || words.caption.isNotBlank()
 
         val leave: () -> Unit = {
             when (leaveRule(edited, making, saving)) {
@@ -245,7 +253,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 making = false; saving = true
                 // Sticker file and library rows are written as one step that leaving the screen can't interrupt.
                 val saved = withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { store(outcome.bytes, made.caption, if (hasSound && keepSound) sound(uri, made) else null) }
+                    runCatching { store(outcome.bytes, made.words.caption.trim(), if (hasSound && keepSound) sound(uri, made) else null) }
                 }
                 saving = false
                 val message = saved.getOrElse {
@@ -270,6 +278,17 @@ class CreateVideoStickerActivity : ComponentActivity() {
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center)
                     else -> CircularProgressIndicator()
+                }
+                // The words as they will look; a finished sticker already has them on every frame.
+                val layer = remember(words) { words.layer() }
+                if (result == null && still != null && layer != null) Canvas(Modifier.fillMaxSize()) {
+                    drawIntoCanvas {
+                        val canvas = it.nativeCanvas
+                        canvas.save()
+                        canvas.scale(size.width / StickerRules.PIXELS, size.height / StickerRules.PIXELS)
+                        layer.draw(canvas)
+                        canvas.restore()
+                    }
                 }
             }
         }, actions = {
@@ -305,10 +324,14 @@ class CreateVideoStickerActivity : ComponentActivity() {
             TrimReadout(durationMs, window, enabled = !busy, onChange = setWindow)
             if (!TrimMath.adjustable(durationMs)) Text("This clip is under half a second, so all of it is used.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(caption, { caption = it.take(60) }, Modifier.fillMaxWidth(), enabled = !busy,
-                label = { Text("Caption (optional)") })
+            OutlinedTextField(words.caption, { words = words.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
+                label = { Text("Caption (optional)") }, maxLines = 3)
+            if (words.caption.isNotBlank()) CaptionControls(words, enabled = !busy) { words = it }
         }
     }
+
+    private fun CaptionRecipe.layer(): CaptionLayer? =
+        if (caption.isBlank()) null else CaptionLayer(caption, captionAtTop, captionScale, captionStyle, font = captionFont)
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -360,7 +383,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     private suspend fun encode(uri: Uri, inputs: Inputs, progress: (Int, Int) -> Unit): VideoResult =
         withContext(Dispatchers.Default) {
             val job = coroutineContext.job
-            AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, inputs.caption,
+            AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
                 cancelled = { stop.get() || !job.isActive }, progress = progress)
         }
 
@@ -427,6 +450,13 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The caption and how it looks, kept when Android closes the screen in the background. */
+        private val WordsSaver = listSaver<CaptionRecipe, Any>(
+            save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.captionStyle, it.captionFont) },
+            restore = { CaptionRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, captionStyle = it[3] as Int,
+                captionFont = it.getOrNull(4) as? Int ?: CaptionFont.BOLD) },
+        )
+
         private const val CANT_OPEN = "This video couldn't be opened. Try another one."
 
         /** Filmstrip frames are fitted inside this square: sharp enough for a 56 dp cell, a few hundred KB in all. */
