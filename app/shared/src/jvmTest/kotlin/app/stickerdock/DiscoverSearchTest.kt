@@ -323,11 +323,12 @@ class DiscoverSearchTest {
     @Test fun withSoundAsksForSoundsAndASearchIsNarrowedHere() = runBlocking {
         fun sounding(id: String, sound: Boolean) = """{"id":"$id","file_path":"$id.webp"${if (sound) ",\"sound_path\":\"$id.opus\"" else ""}}"""
         val answer = (1..6).joinToString(",", "[", "]") { sounding("s$it", sound = it % 2 == 0) }
-        val s = search { HttpStatusCode.OK to answer }
+        val packs = """[{"id":"quiet","title":"Quiet pack"},{"id":"loud","title":"Loud pack","sound_count":2}]"""
+        val s = search { call -> HttpStatusCode.OK to if (call.path == "discover_packs") packs else answer }
         assertEquals(listOf("s2", "s4", "s6"), s.feed(includeAdult = false, motion = MotionFilter.SOUND).map { it.id })
         assertEquals("not.is.null", calls.last().params["sound_path"])
         assertFalse("kind" in calls.last().params, "still and moving ones alike")
-        s.packs(includeAdult = false, motion = MotionFilter.SOUND)
+        assertEquals(listOf("loud"), s.packs(includeAdult = false, motion = MotionFilter.SOUND).map { it.id })
         assertEquals("gt.0", calls.last().params["sound_count"])
         // The search function can't filter by sound: page two comes out of the same long answer, not from its next rows.
         assertEquals(listOf("s6"), s.searchStickers("chai", includeAdult = false, motion = MotionFilter.SOUND, offset = 2, limit = 2).map { it.id })

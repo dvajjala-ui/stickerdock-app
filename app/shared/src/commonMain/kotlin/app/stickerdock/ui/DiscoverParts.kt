@@ -265,11 +265,12 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
     }
 
     // The sounds heard last, so that a second tap plays at once.
-    private val heard = LinkedHashMap<String, StickerSound>()
+    private val heard = LinkedHashMap<Triple<String, String?, String?>, StickerSound>()
 
     /** The sound of [sticker], checked like any download; null when it can't be had. */
     internal suspend fun sound(sticker: RemoteSticker): StickerSound? {
-        heard[sticker.id]?.let { return it }
+        val key = Triple(sticker.id, sticker.soundPath, sticker.soundSha256)
+        heard[key]?.let { return it }
         val bytes = try {
             client.downloadSound(sticker)
         } catch (cancelled: CancellationException) {
@@ -279,7 +280,7 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
         }
         val info = SoundRules.inspect(bytes) ?: return null
         val sound = StickerSound(sticker.id, sticker.soundSha256.orEmpty(), info.format, info.durationMs, bytes)
-        heard[sticker.id] = sound
+        heard[key] = sound
         while (heard.size > SOUNDS_KEPT) heard.remove(heard.keys.first())
         return sound
     }

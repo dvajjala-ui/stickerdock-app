@@ -143,7 +143,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     // Packs Sticker.ly and other sticker apps offer to WhatsApp; looked up each time the add sheet opens.
     var otherPacks by remember { mutableStateOf<List<app.stickerdock.host.OtherAppPack>>(emptyList()) }
     var showOtherPacks by remember { mutableStateOf(false) }
-    LaunchedEffect(showImport) { if (showImport) otherPacks = runCatching { host.otherAppPacks() }.getOrDefault(emptyList()) }
+    LaunchedEffect(showImport) { if (FeatureReady.OTHER_APP_PACKS && showImport) otherPacks = runCatching { host.otherAppPacks() }.getOrDefault(emptyList()) }
     var newPack by rememberSaveable { mutableStateOf(false) }
     var addToPack by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val focus = LocalFocusManager.current
@@ -221,7 +221,9 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     // Imports before 8 Dec left other apps' codes in pack names and repeated packs ("From WhatsApp 2" twice): offer
     // to tidy them, once per state of the mess (a new import that adds to it brings the offer back).
     val tidy by produceState<PackTidy.Summary?>(null, packs) {
-        value = withContext(Dispatchers.Default) { runCatching { library.importedPackTidy() }.getOrNull() }
+        if (FeatureReady.TIDY_PACKS) value = withContext(Dispatchers.Default) {
+            runCatching { library.importedPackTidy() }.getOrNull()
+        }
     }
     var dismissedTidy by remember { mutableStateOf(host.prefs.getString(KEY_TIDY_DISMISSED)) }
     var tidying by remember { mutableStateOf(false) }
@@ -446,7 +448,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
         }
     }
 
-    if (showOtherPacks) OtherAppPacksSheet(otherPacks, onImport = { keys -> showOtherPacks = false; host.importOtherAppPacks(keys) },
+    if (FeatureReady.OTHER_APP_PACKS && showOtherPacks) OtherAppPacksSheet(otherPacks, onImport = { keys -> showOtherPacks = false; host.importOtherAppPacks(keys) },
         onDismiss = { showOtherPacks = false })
 
     if (newPack) NewPackDialog(app, onDone = { id -> newPack = false; id?.let(onOpenPack) })

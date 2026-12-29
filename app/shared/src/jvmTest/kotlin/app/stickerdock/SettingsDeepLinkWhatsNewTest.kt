@@ -79,26 +79,29 @@ class DeepLinkTest {
 }
 
 class SettingsLayoutTest {
-    private fun rows(vaultOpen: Boolean = true, canExportVault: Boolean = true, canAutoTag: Boolean = true) =
-        SettingsLayout.sections(vaultOpen, canExportVault, canAutoTag)
+    private fun rows(vaultOpen: Boolean = true, canExportVault: Boolean = true, canAutoTag: Boolean = true, existingSync: Boolean = false) =
+        SettingsLayout.sections(vaultOpen, canExportVault, canAutoTag, existingSync)
 
     @Test fun groupsMatchTheBriefInOrder() {
         assertEquals(listOf("Account", "Appearance", "Privacy", "Notifications", "WhatsApp setup", "Library", "Help"), rows().map { it.group.title })
         assertTrue(rows().all { it.rows.isNotEmpty() })
     }
 
-    @Test fun everyExistingSettingStaysReachable() {
+    @Test fun readySettingsStayReachable() {
         val all = rows().flatMap { it.rows }.toSet()
         listOf(
             SettingId.BACKUP_EXPORT, SettingId.BACKUP_RESTORE, SettingId.BACKUP_VAULT, SettingId.VAULT, SettingId.ADULT,
             SettingId.KEYBOARD, SettingId.KEYBOARD_TEST, SettingId.REDUCE_MOTION, SettingId.WHATSAPP_SETUP,
-            SettingId.DUPLICATES, SettingId.AUTO_TAG, SettingId.DIAGNOSTICS, SettingId.WHATS_NEW, SettingId.THEME,
+            SettingId.AUTO_TAG, SettingId.DIAGNOSTICS, SettingId.WHATS_NEW, SettingId.THEME,
             SettingId.HOME_CARDS,
         ).forEach { assertTrue(it in all, "$it missing") }
-        // Every row but the digest switch, which stays hidden until digests are sent (screen review 9 Dec).
-        val hidden = if (SettingsLayout.DIGESTS_SENT) 0 else 1
-        assertEquals(SettingId.entries.size - hidden, all.size)
-        assertEquals(SettingId.entries.size - hidden, rows().sumOf { it.rows.size })   // each row in exactly one group
+        assertEquals(SettingId.entries.toSet() - setOf(SettingId.NOTIFY_DIGEST, SettingId.DUPLICATES, SettingId.SYNC), all)
+        assertEquals(all.size, rows().sumOf { it.rows.size })
+    }
+
+    @Test fun existingSyncUsersCanStillManageSyncAndRetrieveBackups() {
+        assertFalse(SettingId.SYNC in rows().flatMap { it.rows })
+        assertTrue(SettingId.SYNC in rows(existingSync = true).flatMap { it.rows })
     }
 
     @Test fun vaultExportIsOptInAndOnlyWhileTheVaultIsOpen() {
