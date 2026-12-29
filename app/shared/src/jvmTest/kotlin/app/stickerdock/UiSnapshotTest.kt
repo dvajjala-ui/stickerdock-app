@@ -161,7 +161,7 @@ class UiSnapshotTest {
         settle(1); shot("08-discover-end")
     }
 
-    @Test fun sortSettingsAndDuplicates() = app { _ ->
+    @Test fun sortAndSettingsHideUnfinishedDuplicateFinder() = app { _ ->
         settle(1)
         tap("Let's go"); settle(1)
         tap("Skip"); settle(1)
@@ -643,14 +643,11 @@ class UiSnapshotTest {
         }
     }
 
-    /** Owner, 23 Dec: Profile pairs the stickers you send most with the Discover sticker closest to each, by words. */
-    @Test fun profileShowsStickerTwinsOrSaysWhatIsMissing() {
+    @Test fun profileKeepsStickerTwinsHiddenUntilRelease() {
         val library = libraryWith(emptyList())
         val mine = (library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Boss aa gaya", tags = "office boss") as AddResult.Added).id
         val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
-        val rows = """[{"id":"r1","caption":"Match day","tags":["cricket"],"file_path":"r1.webp"},""" +
-            """{"id":"r2","caption":"Boss is here","tags":["office","boss"],"file_path":"r2.webp"},""" +
-            """{"id":"r3","caption":"Spicy boss","tags":["office","boss"],"rating":"adult","file_path":"r3.webp"}]"""
+        val rows = """[{"id":"r2","caption":"Boss is here","tags":["office","boss"],"file_path":"r2.webp"}]"""
         withFeed(rows) { discover, asked ->
             clearLinkInbox()
             runDesktopComposeUiTest(720, 2400, testTimeout = 3.minutes) {
@@ -659,25 +656,14 @@ class UiSnapshotTest {
                 }
                 tab("Profile")
                 if (!FeatureReady.PACK_HISTORY) onAllNodes(hasText("Pack history")).assertCountEquals(0)
-                if (!FeatureReady.STICKER_TWINS) {
-                    onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
-                    assertTrue(asked.none { "boss" in it.lowercase() || mine in it }, asked.toString())
-                    return@runDesktopComposeUiTest
-                }
-                awaitText(TwinText.TITLE)
-                awaitText(TwinText.NOTHING_SENT)
-                if (FeatureReady.PACK_HISTORY) awaitText("Pack history")
+                onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 library.markUsed(mine)
                 tab("Home")
                 tab("Profile")
-                awaitText(TwinText.LINE)
-                val twin = hasContentDescription("Boss is here") and hasClickAction()
-                waitUntil(timeoutMillis = 5_000) { onAllNodes(twin).fetchSemanticsNodes().isNotEmpty() }
-                onAllNodes(hasText("Yours")).assertCountEquals(1)
-                onAllNodes(hasContentDescription("Spicy boss")).assertCountEquals(0)
+                awaitText(HomeText.REPLY_TITLE)
+                onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
+                onAllNodes(hasContentDescription("Boss is here")).assertCountEquals(0)
                 assertTrue(asked.none { "boss" in it.lowercase() || mine in it }, asked.toString())
-                onAllNodes(twin).onFirst().tapTile()
-                awaitText("Report this sticker")
             }
         }
     }
@@ -1011,7 +997,25 @@ class UiSnapshotTest {
         }
     }
 
-    /** A chosen photo can be replaced and removed without losing the illustrated fallback. */
+    @Test fun defaultAvatarAndLikedPacksStayOnThisPhone() {
+        val library = libraryWith(emptyList())
+        val host = FakeHost()
+        val discover = DiscoverClient.create("", "")
+        val first = AppModel(host, library, discover)
+        val initial = first.defaultAvatar
+        assertTrue(initial in 0..15)
+        first.cycleDefaultAvatar()
+        first.toggleLikedPack("pack-one")
+        first.toggleLikedPack("pack-two")
+
+        val reopened = AppModel(host, library, discover)
+        assertEquals((initial + 1) % 16, reopened.defaultAvatar)
+        assertEquals(listOf("pack-two", "pack-one"), reopened.likedPackIds)
+        reopened.toggleLikedPack("pack-two")
+        assertEquals(listOf("pack-one"), AppModel(host, library, discover).likedPackIds)
+    }
+
+    /** The profile avatar can be replaced by a photo and restored to a default illustration. */
     @Test fun theProfilePhotoCanBeChosenAndRemoved() {
         val library = libraryWith(emptyList())
         val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
@@ -1035,11 +1039,7 @@ class UiSnapshotTest {
         }
     }
 
-    /**
-     * TODO 14: without a computer, the second WhatsApp is set up from the WhatsApp tab. Start opens the setup, the
-     * code field takes only digits, and Pair hands the 6 digits to the host.
-     */
-    @Test fun theSecondWhatsAppCanBeSetUpOnThePhone() {
+    @Test fun secondWhatsAppSetupIsHiddenWhilePaused() {
         val library = libraryWith(emptyList())
         val host = FakeHost().apply {
             prefs.putBoolean(AppModel.KEY_WELCOME, true)

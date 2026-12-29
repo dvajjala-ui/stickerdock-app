@@ -59,11 +59,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The Profile tab gives the person an illustrated avatar, editable name and photo, and counts of packs, stickers and likes
- * (tap through to that view in Mine), a row of icon tabs into Packs / Liked / the private Vault (Sticker.ly-style),
- * then rows into WhatsApp, Find a reply and Settings. This local profile stays offline. The optional creator
- * submission entry has a separate online identity. The library lives on the Mine tab. The 18+ switch and the
- * Settings gear sit on this tab's top bar (set in HomeScreen), not on the other tabs.
+ * Profile shows an editable local name and avatar, library counts and shortcuts to Mine, WhatsApp and Settings.
+ * The optional creator account has its own online identity. The 18+ switch and Settings sit in the Profile top bar.
  */
 @Composable
 internal fun ProfileScreen(
@@ -212,20 +209,15 @@ private fun TwinHalf(label: String, sticker: @Composable () -> Unit) {
 private fun Avatar(app: AppModel, size: Dp) {
     val colors = MaterialTheme.colorScheme
     val path by app.host.avatar.collectAsState()
-    val prefs = app.host.prefs
-    var portrait by remember(prefs) { mutableIntStateOf(profilePortrait(prefs)) }
     Box(Modifier.size(size).semantics(mergeDescendants = true) {
         contentDescription = if (path == null) "Change illustration" else "Change profile photo"
     }.clickable(role = Role.Button) {
         if (path != null) app.host.pickAvatar()
-        else {
-            portrait = nextPortrait(portrait)
-            prefs.putString(PROFILE_PORTRAIT, portrait.toString())
-        }
+        else app.cycleDefaultAvatar()
     }) {
         Box(Modifier.fillMaxSize().clip(CircleShape)) {
             val photo = path
-            if (photo == null) ProfilePortrait(portrait, Modifier.fillMaxSize())
+            if (photo == null) ProfilePortrait(app.defaultAvatar, Modifier.fillMaxSize())
             else AsyncImage(localModel(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(colors.surface)
@@ -300,6 +292,7 @@ private fun EditProfileDialog(app: AppModel, onDismiss: () -> Unit) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                 TextButton({ app.host.pickAvatar(); onDismiss() }) { Text(if (avatar == null) "Add photo" else "Change photo") }
                 if (avatar != null) TextButton({ app.host.removeAvatar() }) { Text("Remove photo") }
+                else TextButton({ app.cycleDefaultAvatar(); onDismiss() }) { Text("Try another illustration") }
             }
         },
         confirmButton = { TextButton({ app.setName(text); onDismiss() }) { Text("Save") } },

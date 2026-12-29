@@ -132,6 +132,7 @@ class StickerSoundTest {
         StickerDatabase.Schema.create(driver)
         driver.execute(null, "DROP TABLE sticker_sound", 0)
         driver.execute(null, "DROP TABLE excluded_sticker", 0)   // v9 table, newer than sounds; a before-sounds library has neither
+        driver.execute(null, "DROP TABLE library_reset", 0)      // v10 table, newer than sounds
         driver.execute(null, "INSERT INTO sticker(id,sha256,kind,byte_size,origin,created_at,updated_at) VALUES ('old','h','STATIC',1,'IMPORT',1,1)", 0)
         StickerDatabase.Schema.migrate(driver, 7, StickerDatabase.Schema.version)
         val old = Library(StickerDatabase(driver), MemoryFiles(), now = { 1L }, newId = { "new" })

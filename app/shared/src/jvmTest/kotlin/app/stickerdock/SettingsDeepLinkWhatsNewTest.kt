@@ -104,6 +104,12 @@ class SettingsLayoutTest {
         assertTrue(SettingId.SYNC in rows(existingSync = true).flatMap { it.rows })
     }
 
+    @Test fun unfinishedFeaturesAreHidden() {
+        val all = rows().flatMap { it.rows }.toSet()
+        assertFalse(SettingId.DUPLICATES in all)
+        assertFalse(SettingId.NOTIFY_DIGEST in all)
+    }
+
     @Test fun vaultExportIsOptInAndOnlyWhileTheVaultIsOpen() {
         assertFalse(SettingId.BACKUP_VAULT in rows(vaultOpen = false).flatMap { it.rows })
         assertFalse(SettingId.BACKUP_VAULT in rows(canExportVault = false).flatMap { it.rows })

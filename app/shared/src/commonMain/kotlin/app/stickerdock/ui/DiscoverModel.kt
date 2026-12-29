@@ -142,5 +142,11 @@ internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker
 internal fun creditLine(credit: JsonObject?): String? {
     val author = (credit?.get("author") as? JsonPrimitive)?.contentOrNull?.trim()
     if (!author.isNullOrEmpty()) return "By ${author.take(60)}"
-    return SourceCredit.from(credit)?.let { "From ${it.name}" }
+    return SourceCredit.from(credit)?.let {
+        when {
+            it.name.isNotEmpty() -> "From ${it.name}"
+            it.editorialChannel != null -> it.editorialChannel
+            else -> null
+        }
+    }
 }

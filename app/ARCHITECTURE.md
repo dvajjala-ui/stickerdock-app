@@ -89,5 +89,6 @@ the name only when the sticker has none, or only a file name. File names never s
   the owner's phone.
 - Cloud AI runs only in the factory; the app uses only AI that runs on the phone.
 - The backup format must stay readable by older and newer versions.
-- Design drafts in Figma: [screens](https://www.figma.com/design/Rz7nYnHwKQQGpOIj4Uq25E) and
-  [prototype](https://www.figma.com/make/SBSs92peUmh68cc64qyNg2/StickerDock-Prototype).
+- Design drafts in Figma: [screens](https://www.figma.com/design/Rz7nYnHwKQQGpOIj4Uq25E),
+  [prototype](https://www.figma.com/make/SBSs92peUmh68cc64qyNg2/StickerDock-Prototype), and
+  [UI and UX audit](https://www.figma.com/design/DjJq0FAhV7MLElSgE6kMcN/StickerDock-Android-%C2%B7-UI-and-UX-Audit?node-id=2-3&p=f&t=EbjSwv3BRsMukHg6-0).
