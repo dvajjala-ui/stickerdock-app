@@ -79,11 +79,14 @@ class DiscoverSearchTest {
     }
 
     @Test fun motionFilterMapsToTheBackendKind() {
-        assertEquals(listOf("All", "Still", "Moving"), MotionFilter.entries.map { it.label })
-        assertEquals(listOf(null, "static", "animated"), MotionFilter.entries.map { it.kind })
+        assertEquals(listOf("All", "Still", "Moving", "With sound"), MotionFilter.entries.map { it.label })
+        assertEquals(listOf(null, "static", "animated", null), MotionFilter.entries.map { it.kind })
         assertTrue(MotionFilter.ALL.allows(animated = true) && MotionFilter.ALL.allows(animated = false))
         assertTrue(MotionFilter.STILL.allows(animated = false) && !MotionFilter.STILL.allows(animated = true))
         assertTrue(MotionFilter.MOVING.allows(animated = true) && !MotionFilter.MOVING.allows(animated = false))
+        for (moving in listOf(true, false)) {
+            assertTrue(MotionFilter.SOUND.allows(moving, sound = true) && !MotionFilter.SOUND.allows(moving, sound = false))
+        }
     }
 
     @Test fun adultRowsAreDroppedUnlessOptedInAndFiltersNarrow() {
@@ -316,6 +319,21 @@ class DiscoverSearchTest {
     }
 
     // ------------------------------------------------------------------------------------------------ the filter
+
+    @Test fun withSoundAsksForSoundsAndASearchIsNarrowedHere() = runBlocking {
+        fun sounding(id: String, sound: Boolean) = """{"id":"$id","file_path":"$id.webp"${if (sound) ",\"sound_path\":\"$id.opus\"" else ""}}"""
+        val answer = (1..6).joinToString(",", "[", "]") { sounding("s$it", sound = it % 2 == 0) }
+        val s = search { HttpStatusCode.OK to answer }
+        assertEquals(listOf("s2", "s4", "s6"), s.feed(includeAdult = false, motion = MotionFilter.SOUND).map { it.id })
+        assertEquals("not.is.null", calls.last().params["sound_path"])
+        assertFalse("kind" in calls.last().params, "still and moving ones alike")
+        s.packs(includeAdult = false, motion = MotionFilter.SOUND)
+        assertEquals("gt.0", calls.last().params["sound_count"])
+        // The search function can't filter by sound: page two comes out of the same long answer, not from its next rows.
+        assertEquals(listOf("s6"), s.searchStickers("chai", includeAdult = false, motion = MotionFilter.SOUND, offset = 2, limit = 2).map { it.id })
+        val asked = calls.last().body!!
+        assertEquals(listOf("0", "200"), listOf(asked["p_offset"], asked["max_rows"]).map { it.toString() })
+    }
 
     @Test fun feedAndPacksSendStillOrMovingAsAKindFilter() = runBlocking {
         val s = search { rows() }

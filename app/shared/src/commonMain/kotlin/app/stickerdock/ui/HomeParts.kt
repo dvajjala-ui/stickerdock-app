@@ -140,16 +140,22 @@ internal fun HomeSticker(
     val heldToShare = LocalHeldToShare.current
     val name = spokenName(app, item)
     val moving = item.kind == StickerKind.ANIMATED
+    val sound = item.id in LocalSoundMarks.current.stickers
     Box(
         modifier.pressScale(interaction).clip(RoundedCornerShape(Radius.md)).background(fill)
             .combinedClickable(interactionSource = interaction, indication = null,
                 onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE, hapticFeedbackEnabled = true,
                 onClick = onOpen, onLongClick = { heldToShare(); SendFirst.sendLocal(app, item.id) })
-            .semantics { contentDescription = name; if (moving) stateDescription = TileBadges.MOVING },
+            .semantics {
+                contentDescription = name
+                listOfNotNull(TileBadges.SOUND.takeIf { sound }, TileBadges.MOVING.takeIf { moving }).takeIf { it.isNotEmpty() }
+                    ?.let { stateDescription = it.joinToString(", ") }
+            },
     ) {
         LiveSticker(app, item, Modifier.fillMaxSize().padding(inset), playing)
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            // The state above already says it to a screen reader.
+            // The state above already says both to a screen reader.
+            if (sound) SoundMark()
             if (moving && (!playing || LocalReduceMotion.current)) Box(Modifier.clearAndSetSemantics {}) { IconBadge(DockIcons.Moving, TileBadges.MOVING) }
             if (item.favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
         }

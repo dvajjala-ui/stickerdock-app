@@ -117,6 +117,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                   mineRequestView: MineView = MineView.PACKS, onOpenRemoteSticker: (RemoteSticker) -> Unit) {
     val library = app.library
     val host = app.host
+    val soundMarks = LocalSoundMarks.current
     val snackbar = LocalSnackbar.current
     var mode by rememberSaveable { mutableStateOf(LibraryMode.STICKERS) }
     var handledPacksRequest by rememberSaveable { mutableStateOf(0) }
@@ -342,7 +343,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         val picked = item.id in selection
                         StickerTile(
                             model = app.model(item), description = item.spokenName(packNames[item.id]), selected = picked,
-                            favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED,
+                            favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
                             onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
                             onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
                             onLongClickLabel = if (selecting) null else StickerGestures.select(false),
@@ -354,7 +355,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         item(span = { GridItemSpan(maxLineSpan) }, key = "liked-discover-heading") { SectionRow("From Discover") }
                         items(likedFromDiscover, key = { "liked-discover-${it.id}" }) { sticker ->
                             StickerTile(app.discover.imageUrl(sticker.filePath), sticker.caption ?: "Sticker", favorite = true,
-                                animated = sticker.animated, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
+                                animated = sticker.animated, sound = sticker.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                                 onLike = { toggleRemoteLike(app, sticker) }, onClick = { onOpenRemoteSticker(sticker) },
                                 onLongClick = {
                                     if (!sharingLikedSticker) SendFirst.sendRemote(app, sticker, scope, snackbar) { sharingLikedSticker = it }
@@ -794,7 +795,7 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
                     canDeleteForever = onRemoveFromPack == null, onDone = close)
             }
             // The vault never goes to WhatsApp, and only WhatsApp plays a sticker's sound.
-            if (!item.vault) StickerSoundCard(app.host, library, item.id)
+            if (!item.vault) StickerSoundCard(app.host, library, item.id, onAdd = { close(); SendFirst.addToTray(app, item.id, scope, snackbar) })
             // Naming is occasional work: keep the fields folded so the sticker and its actions fit on one screen.
             if (editing) {
                 OutlinedTextField(label, { label = it.take(Tags.MAX_LABEL) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)

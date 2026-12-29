@@ -18,6 +18,9 @@ What the owner decided and what research settled. Screens may change; these stay
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
 - On a pack's page the action is Remove, so a sticker is never deleted from the library by mistake. Deleting can be undone.
 - A pack needs three stickers for WhatsApp. A smaller one is filled with the person's own stickers, and we say so. Never invisible ones.
+- **Sound** (task 38): the round speaker mark means a sticker or a pack has sound, the round play mark means it moves. A sound plays only after a
+  tap, never by itself. Where a sticker with sound can be sent alone, we say that WhatsApp plays the sound only from a pack.
+- "Add voice" takes at most four taps from any sticker, without the editor.
 - The way to "Find a reply" (on Home "Reply to a chat") can't be closed. A banner that somebody closed does not come back.
 - First run: at most two short pages, every step can be skipped, and nothing blocks the way to Discover.
 
