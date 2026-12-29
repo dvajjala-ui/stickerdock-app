@@ -8,7 +8,8 @@ import kotlin.test.assertNull
 
 class SavedEditTest {
     private val recipe = CreateRecipe("Kya scene hai 😂", captionAtTop = true, captionScale = 1.3f, outline = false, zoom = 1.7f, offsetX = -0.2f,
-        offsetY = 0.1f, captionStyle = CaptionLook.LABEL, backdrop = Backdrop.NIGHT, stamp = "🔥", frame = PhotoFrame.ROUND)
+        offsetY = 0.1f, captionStyle = CaptionLook.LABEL, backdrop = Backdrop.NIGHT, stamp = "🔥", frame = PhotoFrame.ROUND,
+        captionFont = CaptionFont.TYPEWRITER)
 
     @Test fun everySettingAndThePictureComeBack() {
         val picture = ByteArray(300) { it.toByte() }
@@ -32,9 +33,10 @@ class SavedEditTest {
     }
 
     @Test fun styleNumbersThisVersionDoesNotKnowFallBack() {
-        val odd = SavedEdit(captionStyle = 99, backdrop = -4, frame = "HEXAGON").toRecipe()
+        val odd = SavedEdit(captionStyle = 99, backdrop = -4, frame = "HEXAGON", captionFont = 40).toRecipe()
         assertEquals(CaptionLook.labels.lastIndex, odd.captionStyle)
         assertEquals(Backdrop.NONE, odd.backdrop)
         assertEquals(PhotoFrame.NONE, odd.frame)
+        assertEquals(CaptionFont.labels.lastIndex, odd.captionFont)
     }
 }

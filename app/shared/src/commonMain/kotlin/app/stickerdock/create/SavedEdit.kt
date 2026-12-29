@@ -25,6 +25,8 @@ data class SavedEdit(
     val frame: String = "",
     /** The picture is a cut-out or has clear parts, so it has a shape to outline and no background left to remove. */
     val seeThrough: Boolean = false,
+    /** A [CaptionFont] number. */
+    val captionFont: Int = 0,
 )
 
 /** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
@@ -55,9 +57,10 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
 }
 
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough)
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont)
 
 internal fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame())
+    captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
+    captionFont.coerceIn(CaptionFont.labels.indices))
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

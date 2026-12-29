@@ -3,6 +3,12 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+**On the review branch, not released, 30 Dec.** Only tested on a computer
+([App CI](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52634240499) for `03fed8c`); the build is on the owner's S24 but nobody has looked at it there yet.
+- One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
+- A photo or text sticker made in the maker shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
+  for stickers made before this build or for moving ones, and what is kept for editing is not in a backup or pack file.
+
 **Review branch, tasks 38, 36 and 37, 29 Dec.** The Android debug build was installed over the existing app on the owner's S24.
 In landscape, live Discover showed a With sound strip near the top. Its stickers showed separate motion and speaker badges.
 Quick look showed Listen, Add voice and Report. Android reported playback starting for a 1.5-second sound effect.
@@ -97,8 +103,8 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, "Not for me" on a pack, sorting in search, a page per source, round category pictures, a tab that keeps its place,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: undo and redo, layers, a free brush, more fonts, projects that can be edited again after a backup. The cut-out is a switch that
-  starts off, with no lasso; a finished sticker can't be edited again, because its original and steps are not kept. Only pack codes can be copied,
+- In the maker: layers, a free brush, editing a moving sticker again, and editing any sticker again after restoring a backup. The cut-out is a
+  switch that starts off, with no lasso. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
 - The owner asked whether the app could support a cause (TODO 18); which cause and partner is open.

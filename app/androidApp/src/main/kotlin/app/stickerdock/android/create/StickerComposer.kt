@@ -14,6 +14,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.PhotoFramePlacement
 
@@ -35,6 +36,8 @@ data class CreateRecipe(
     /** A text sticker: no photo, the caption large in the middle (and the stamp above it). */
     val textOnly: Boolean = false,
     val frame: PhotoFrame = PhotoFrame.NONE,
+    /** A [CaptionFont] number. */
+    val captionFont: Int = CaptionFont.BOLD,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -80,7 +83,8 @@ object StickerComposer {
             drawFramedPhoto(canvas, subject, recipe, paint)
         }
         canvas.restore()
-        if (recipe.caption.isNotBlank()) CaptionLayer(recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle).draw(canvas)
+        if (recipe.caption.isNotBlank()) CaptionLayer(recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
+            font = recipe.captionFont).draw(canvas)
         return out
     }
 
@@ -168,7 +172,8 @@ object StickerComposer {
             top += TEXT_STAMP
         }
         if (recipe.caption.isNotBlank()) {
-            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle, band = top..(safe.bottom - TEXT_PAD))
+            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle, band = top..(safe.bottom - TEXT_PAD),
+                font = recipe.captionFont)
                 .draw(canvas)
         }
     }

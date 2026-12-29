@@ -18,6 +18,8 @@ data class CreateRecipe(
     /** A text sticker: no photo, the caption large in the middle (and the stamp above it). */
     val textOnly: Boolean = false,
     val frame: PhotoFrame = PhotoFrame.NONE,
+    /** A [CaptionFont] number. */
+    val captionFont: Int = CaptionFont.BOLD,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -39,6 +41,18 @@ object CaptionLook {
     /** White on a dark rounded box. */
     const val LABEL = 2
     val labels = listOf("Classic", "Meme yellow", "Label")
+}
+
+/**
+ * The letters a caption is written in (task 39), the same choice on both phones. They come with the phone, so they look a
+ * little different from one phone to the next, and Hindi letters a font lacks are drawn in the phone's own.
+ */
+object CaptionFont {
+    const val BOLD = 0
+    const val SERIF = 1
+    const val HANDWRITING = 2
+    const val TYPEWRITER = 3
+    val labels = listOf("Bold", "Book", "Handwriting", "Typewriter")
 }
 
 /** Emoji stamps for the chest; the empty one means no stamp. */

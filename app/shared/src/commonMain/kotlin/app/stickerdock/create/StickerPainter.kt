@@ -60,8 +60,15 @@ class CaptionLayer(
     scale: Float = 1f,
     private val look: Int = CaptionLook.CLASSIC,
     private val band: ClosedFloatingPointRange<Float>? = null,
+    font: Int = CaptionFont.BOLD,
 ) {
     private val text = caption.trim().take(80)
+    private val family = when (font) {
+        CaptionFont.SERIF -> FontFamily.Serif
+        CaptionFont.HANDWRITING -> FontFamily.Cursive
+        CaptionFont.TYPEWRITER -> FontFamily.Monospace
+        else -> FontFamily.Default
+    }
     private val layout: TextLayoutResult
     private val stroke: Float
 
@@ -103,7 +110,7 @@ class CaptionLayer(
     /** The line leaves room for its own outline, so the outline never reaches into WhatsApp's 16 px margin. */
     private fun measure(measurer: TextMeasurer, size: Float): TextLayoutResult = measurer.measure(
         text,
-        TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Default, lineHeight = 1.08.em,
+        TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = family, lineHeight = 1.08.em,
             textAlign = TextAlign.Center),
         overflow = TextOverflow.Ellipsis,
         maxLines = if (band != null) 5 else 3,
@@ -146,8 +153,8 @@ object StickerPainter {
             caption = when {
                 recipe.caption.isBlank() -> null
                 recipe.textOnly -> CaptionLayer(measurer, recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle,
-                    band = top..(safe.bottom - TEXT_PAD))
-                else -> CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle)
+                    band = top..(safe.bottom - TEXT_PAD), font = recipe.captionFont)
+                else -> CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont)
             }
         }
     }

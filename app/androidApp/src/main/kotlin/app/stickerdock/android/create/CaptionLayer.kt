@@ -8,6 +8,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.CaptionFont
 import kotlin.math.max
 
 /**
@@ -21,6 +22,7 @@ class CaptionLayer(
     scale: Float = 1f,
     private val look: Int = CLASSIC,
     private val band: ClosedFloatingPointRange<Float>? = null,
+    font: Int = CaptionFont.BOLD,
 ) {
     private val text = caption.trim().take(80)
     private val width = (StickerRules.PIXELS - 2 * MARGIN).toInt()
@@ -32,7 +34,7 @@ class CaptionLayer(
         var size = (if (band != null) 112f else 64f) * scale.coerceIn(0.6f, 1.6f)
         val tallest = band?.let { it.endInclusive - it.start - PAD } ?: (StickerRules.PIXELS * 0.3f)
         val fillPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (look == MEME_YELLOW) Color.parseColor("#FFE14D") else Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = size
+            color = if (look == MEME_YELLOW) Color.parseColor("#FFE14D") else Color.WHITE; typeface = face(font); textSize = size
         }
         var layout = build(fillPaint)
         // A line leaves room for its own outline (half the stroke on each side), so the outline never reaches into
@@ -75,6 +77,14 @@ class CaptionLayer(
         .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 0.92f).setMaxLines(maxLines).build()
 
     companion object {
+        /** Android names its handwriting font "cursive"; a phone without one falls back to its usual letters. */
+        private fun face(font: Int): Typeface = Typeface.create(when (font) {
+            CaptionFont.SERIF -> Typeface.SERIF
+            CaptionFont.HANDWRITING -> Typeface.create("cursive", Typeface.NORMAL)
+            CaptionFont.TYPEWRITER -> Typeface.MONOSPACE
+            else -> Typeface.DEFAULT
+        }, Typeface.BOLD)
+
         /** The dark outline's width for a text size. */
         private fun strokeFor(size: Float) = max(6f, size / 7f)
 

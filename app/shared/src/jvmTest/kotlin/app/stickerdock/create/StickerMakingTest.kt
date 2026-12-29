@@ -102,6 +102,24 @@ class StickerMakingTest {
         for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
     }
 
+    /** Long and Hindi words in every font, on a photo and alone: none may leave WhatsApp's margin or its size. */
+    @Test fun everyFontStaysInsideTheSticker() {
+        val words = listOf("Supercalifragilistic mood", "मन नहीं है", "Wah ji wah")
+        val recipes = CaptionFont.labels.indices.flatMap { font ->
+            words.flatMap { listOf(CreateRecipe(it, captionFont = font, captionScale = 1.6f), CreateRecipe(it, captionFont = font, textOnly = true)) }
+        }
+        val subject = cutOut()
+        val shown = ImageBitmap(6 * 256, 4 * 256)
+        StickerPainter.onto(shown) {
+            drawRect(Color(0xFF3A4A44))
+            recipes.forEachIndexed { i, recipe ->
+                drawImage(StickerPainter.render(subject, recipe, StickerPainter.Words(tools.measurer, recipe), 256), Offset((i % 6) * 256f, (i / 6) * 256f))
+            }
+        }
+        SkiaTools.shot("fonts", shown)
+        for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
+    }
+
     /** A talking face, 100 ms per frame unless [still]. */
     private class FakeClip(override val durationMs: Long = 2_000, private val still: Boolean = false, private val damagedAfter: Long = Long.MAX_VALUE) : MovingClip {
         var closed = false

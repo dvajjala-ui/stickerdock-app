@@ -70,6 +70,7 @@ import app.stickerdock.android.keyboard.KeyboardData
 import app.stickerdock.android.media.StickerNormalizer
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.EditFile
@@ -261,7 +262,7 @@ class CreateStickerActivity : ComponentActivity() {
         }
         // Every look drawn with this photo and caption (Sticker.ly's step 2); typing waits a moment before eleven redraws.
         val lookPreviews by produceState(emptyList<Bitmap>(), subject, recipe.caption, recipe.captionScale, recipe.zoom,
-            recipe.offsetX, recipe.offsetY) {
+            recipe.offsetX, recipe.offsetY, recipe.captionFont) {
             val s = subject ?: return@produceState
             delay(250)
             val base = recipe
@@ -379,6 +380,7 @@ class CreateStickerActivity : ComponentActivity() {
                     ChoiceRow(if (textOnly) "Text style" else "Caption style", CaptionLayer.labels, recipe.captionStyle) {
                         edit(recipe.copy(captionStyle = it))
                     }
+                    ChoiceRow("Font", CaptionFont.labels, recipe.captionFont) { edit(recipe.copy(captionFont = it)) }
                 }
                 MoreMakerStyles(enabled = !saving) {
                     if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal) {
@@ -468,20 +470,22 @@ class CreateStickerActivity : ComponentActivity() {
         /** [CreateRecipe] as a plain list, so the caption, placement and look come back after process death. */
         private val RecipeSaver = listSaver<CreateRecipe, Any>(
             save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.outline, it.zoom, it.offsetX, it.offsetY,
-                it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name) },
+                it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name, it.captionFont) },
             restore = {
                 CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, it[3] as Boolean, it[4] as Float,
                     it[5] as Float, it[6] as Float, it.getOrNull(7) as? Int ?: 0, it.getOrNull(8) as? Int ?: 0,
                     it.getOrNull(9) as? String ?: "", it.getOrNull(10) as? Boolean ?: false,
-                    PhotoFrame.entries.firstOrNull { frame -> frame.name == it.getOrNull(11) } ?: PhotoFrame.NONE)
+                    PhotoFrame.entries.firstOrNull { frame -> frame.name == it.getOrNull(11) } ?: PhotoFrame.NONE,
+                    it.getOrNull(12) as? Int ?: CaptionFont.BOLD)
             },
         )
 
         private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough)
+            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont)
 
         private fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-            captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame())
+            captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
+            captionFont.coerceIn(CaptionFont.labels.indices))
 
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {

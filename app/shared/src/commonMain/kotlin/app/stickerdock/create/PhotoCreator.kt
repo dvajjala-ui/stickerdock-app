@@ -207,6 +207,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             val group = StickerEditGroup.TEXT_SIZE.takeIf { next.captionScale != recipe.captionScale }
             edit(next, group)
         }
+        if (recipe.caption.isNotBlank()) ChoiceRow("Font", CaptionFont.labels, recipe.captionFont, enabled = !saving) { edit(recipe.copy(captionFont = it)) }
         MoreMakerStyles(enabled = !saving) {
             if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal, enabled = !saving) {
                 edit(recipe.copy(frame = PhotoFrame.entries[it]))
@@ -224,7 +225,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 @Composable
 private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onChange: ((CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
-    val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp) {
+    val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont) {
         StickerPainter.Words(measurer, recipe)
     }
     Canvas(Modifier.previewSquare()
@@ -273,7 +274,7 @@ internal fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, en
 @Composable
 private fun LooksRow(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe, onPick: (Look) -> Unit) {
     val previews by produceState(emptyList<ImageBitmap>(), subject, recipe.caption, recipe.captionScale, recipe.zoom,
-        recipe.offsetX, recipe.offsetY) {
+        recipe.offsetX, recipe.offsetY, recipe.captionFont) {
         delay(250) // typing and dragging wait a moment before eleven redraws
         val drawn = mutableListOf<ImageBitmap>()
         // One look at a time, so saving never waits behind an outdated strip.
