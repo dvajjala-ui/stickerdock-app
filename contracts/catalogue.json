@@ -49,6 +49,7 @@
   },
   "functions": {
     "discover_pack_stickers": {"args": ["p_pack"], "returns": "discover_stickers"},
+    "discover_pack_removals": {"args": ["p_pack"], "returns": ["sticker_id", "sha256"]},
     "search_stickers": {"args": ["q", "include_adult", "max_rows"], "returns": "discover_stickers"},
     "search_stickers_v2": {"args": ["q", "include_adult", "p_category", "p_kind", "max_rows", "p_offset"], "returns": "discover_stickers"},
     "search_packs": {"args": ["q", "include_adult", "p_category", "p_kind", "max_rows"], "returns": "discover_packs"},
