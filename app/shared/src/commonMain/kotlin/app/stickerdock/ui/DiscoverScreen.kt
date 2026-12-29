@@ -208,13 +208,14 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         if (stickersStale) { ui.forgetWallLikes(); pager.refresh() }
         pulling = false
     }
-    // Discover's tab tapped while Discover is open: back to the top. Far down it jumps close first, so it is always quick.
+    // Discover's tab tapped while Discover is open: back to the top, then what is new (task 32). Far down it jumps close first, so it is always quick.
     val reduceMotion = LocalReduceMotion.current
     val toTopBefore = remember { ui.toTop }
     LaunchedEffect(ui.toTop) {
         if (ui.toTop == toTopBefore) return@LaunchedEffect
         if (reduceMotion || list.firstVisibleItemIndex > TOP_GLIDE) list.scrollToItem(if (reduceMotion) 0 else TOP_GLIDE)
         if (!reduceMotion) list.animateScrollToItem(0)
+        if (!pulling) { pulling = true; refreshKey++ }
     }
     val nearEnd by remember(list) { derivedStateOf {
         val info = list.layoutInfo

@@ -155,8 +155,7 @@ internal fun HomeSticker(
         LiveSticker(app, item, Modifier.fillMaxSize().padding(inset), playing)
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             // The state above already says both to a screen reader.
-            if (sound) SoundMark()
-            if (moving && (!playing || LocalReduceMotion.current)) Box(Modifier.clearAndSetSemantics {}) { IconBadge(DockIcons.Moving, TileBadges.MOVING) }
+            KindMark(moving = moving && (!playing || LocalReduceMotion.current), sound = sound, Modifier.clearAndSetSemantics {})
             if (item.favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
         }
     }

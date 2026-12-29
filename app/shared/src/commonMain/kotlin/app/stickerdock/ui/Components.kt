@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.BorderStroke
@@ -200,12 +201,11 @@ fun StickerTile(
         }
         if (blurred) Text("18+", Modifier.align(Alignment.Center).clip(CircleShape).background(MaterialTheme.sd.adult)
             .padding(horizontal = Spacing.sm, vertical = 3.dp), color = MaterialTheme.sd.onAdult, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        // Round badges leave room for the sticker art.
+        // Small marks leave room for the sticker art.
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (cover) Badge("Cover", MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
-            if (sound) IconBadge(DockIcons.Sound, TileBadges.SOUND)
-            if (animated) IconBadge(DockIcons.Moving, TileBadges.MOVING)
+            KindMark(moving = animated, sound = sound)
             if (favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
         }
         if (selected) Box(Modifier.align(Alignment.TopStart).padding(Spacing.xs).size(20.dp).clip(CircleShape)
@@ -243,18 +243,32 @@ object TileBadges {
     const val LIKED = "Liked"
 }
 
-/** A 20 dp round badge with a 14 dp icon for a tile's corner, where a word would cover the art. */
+/**
+ * What kind of sticker this is, in one small mark: moving, with sound, or both in the same pill. A still, silent sticker
+ * has none. Two round badges hid too much of a small tile (owner, 28 Dec).
+ */
+@Composable
+internal fun KindMark(moving: Boolean, sound: Boolean, modifier: Modifier = Modifier) {
+    if (!moving && !sound) return
+    Row(modifier.height(16.dp).clip(CircleShape).background(MaterialTheme.sd.ink.copy(alpha = 0.82f)).padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (sound) Icon(DockIcons.Sound, TileBadges.SOUND, Modifier.size(12.dp), tint = MaterialTheme.sd.onInk)
+        if (moving) Icon(DockIcons.Moving, TileBadges.MOVING, Modifier.size(12.dp), tint = MaterialTheme.sd.onInk)
+    }
+}
+
+/** A 16 dp round badge with an 11 dp icon for a tile's corner, where a word would cover the art. */
 @Composable
 fun IconBadge(icon: ImageVector, description: String, color: Color = MaterialTheme.sd.ink.copy(alpha = 0.82f),
               tint: Color = MaterialTheme.sd.onInk) {
-    Box(Modifier.size(20.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        Icon(icon, description, Modifier.size(14.dp), tint = tint)
+    Box(Modifier.size(16.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(11.dp), tint = tint)
     }
 }
 
 /** The tiles' speaker mark beside a pack's name. The line under the name says it in words, so it is silent to TalkBack. */
 @Composable
-internal fun SoundMark(modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { IconBadge(DockIcons.Sound, TileBadges.SOUND) }
+internal fun SoundMark(modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { KindMark(moving = false, sound = true) }
 
 /** What a tap and a long press on a [PackCard] do, as TalkBack says them. */
 object PackGestures {

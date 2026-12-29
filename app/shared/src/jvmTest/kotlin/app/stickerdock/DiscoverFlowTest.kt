@@ -571,9 +571,12 @@ class DiscoverFlowTest {
             waitForIdle()
         }
         assertTrue(position() > 0f)
+        fun firstPages() = feed.seen.count { "discover_stickers?" in it && "limit=60" in it && ("offset=" !in it || "offset=0" in it) && "sound_path=" !in it }
+        val before = firstPages()
         tap("Discover", substring = false)
         await("the top of the wall") { position() == 0f }
         tile("Wall 1")
+        await("what is new since then") { firstPages() > before }
     }
 
     /** Opt-in, like UiSnapshotTest: draws the wall in light and dark, on a phone and sideways, to look at. */
