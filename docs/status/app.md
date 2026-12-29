@@ -3,7 +3,22 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
-**Sound stickers, 27 Dec, not released** ([research and plan](../research/whatsapp-sound-stickers.md)). A sticker can have one sound of up to 10 seconds:
+**Review branch, tasks 38, 36 and 37, 29 Dec.** The Android debug build was installed over the existing app on the owner's S24.
+In landscape, live Discover showed a With sound strip near the top. Its stickers showed separate motion and speaker badges.
+Quick look showed Listen, Add voice and Report. Android reported playback starting for a 1.5-second sound effect.
+The compact Profile showed its existing photo, library counts and shortcuts. Settings showed ZIP backup and restore.
+The default illustration and the four-tap recording flow still need a phone check with test data. The owner needs to try
+saving a Discover sound sticker and playing it in WhatsApp. See [feature visibility](not-ready.md) for the entries held back in this build.
+[App CI](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52364437108) passed the shared JVM and Android tests,
+SQLDelight migration check and debug APK build for `78c01c4`. A read-only live catalogue query on 29 Dec returned 16
+general stickers with sound and 3 general packs containing sound, using the same filters as the app.
+
+**Discover sound downloads, 28 Dec.** The [release build](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52162719734)
+for commit `727109c` passed. On the owner's S24, live Discover opened and a sticker in the owner's library showed Play,
+Record again, Pick a file and Remove. The Discover-to-WhatsApp path still needs a phone check: save a sticker with sound,
+add its pack, then have the owner tap the sticker in a chat.
+
+**Sound stickers, 27 Dec** ([research and plan](../research/whatsapp-sound-stickers.md)). A sticker can have one sound of up to 10 seconds:
 the sound of the video it is made from, a recording, or a file. It goes to WhatsApp with its pack and into backup and pack files.
 - On the owner's S24, in a test app: sounds were made from a stereo video, an `.m4a` and an `.opus`; a silent file was refused; a pack with
   sounds passed the checks WhatsApp's sample app makes; a changed sound replaced the old file.
@@ -11,8 +26,9 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
   made from it held the same pictures and sounds. Two more packs with sounds, of 10 and 6, passed too.
 - Only tested on the computer: storing, merging copies, the upgrade of an older library, the sound card, what the iPhone hands to WhatsApp.
 - **It works in WhatsApp:** on 27 Dec the owner added the test pack on the S24 (WhatsApp 2.26.49.97), tapped a sticker in a chat, and its sound played.
-- Not tried on a phone: recording, the sound card, the video switch, and whether a changed sound reaches a pack that was already added.
-- Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps; a mark on stickers with sound.
+- Not tried on a phone: recording, the video switch, and whether a changed sound reaches a pack that was already added.
+- Open: making sounds on iPhone; sounds in the cloud backup, in the second WhatsApp and from other sticker apps.
+  The speaker mark is in the task 38 review build.
   Android 9 can't make sounds. A single sticker sent without a pack has no sound: WhatsApp takes none that way.
 
 - The mobile UX pass separates browse and search positions in Discover, keeps tab state across detail pages, and
