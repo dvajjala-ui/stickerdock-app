@@ -49,13 +49,15 @@ import kotlinx.coroutines.Dispatchers
 internal val StickerWork: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 /** What the creators say when something can't be done. */
-internal object CreateText {
+object CreateText {
     const val NO_ENCODER = "Stickers can't be made on this iPhone right now. Restart StickerDock and try again."
     const val TOO_BIG = "This sticker won't fit under 100 KB. Try a simpler photo or no backdrop."
     const val NO_SUBJECT = "Couldn't find a subject in this photo. Try another one."
     const val TOO_HEAVY = "This part is too busy to shrink. Try a shorter section."
     const val NO_MOTION = "Pick a part of the video where something moves."
     const val CANT_OPEN_CLIP = "This video couldn't be opened. Try another one."
+    const val EDIT = "Edit sticker"
+    const val CANT_EDIT = "This sticker can't be opened for editing. The sticker itself is fine."
     const val FAILED = "Couldn't make the sticker. Try again."
 }
 

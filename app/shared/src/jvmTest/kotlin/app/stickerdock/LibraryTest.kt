@@ -1,6 +1,8 @@
 package app.stickerdock
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import app.stickerdock.create.EditFile
+import app.stickerdock.create.SavedEdit
 import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerKind
 import app.stickerdock.db.StickerDatabase
@@ -45,6 +47,21 @@ class LibraryTest {
         files = MemoryFiles()
         lib = Library(StickerDatabase(driver), files, now = { clock++ }, newId = { "id-${++seq}" })
         lib.listener = app.stickerdock.library.PackChangeListener { changed += it }
+    }
+
+    @Test fun whatAStickerWasMadeFromLivesAndGoesWithIt() {
+        val (kept, purged, gone) = listOf(addStatic(1), addStatic(2), addStatic(3))
+        fun made(words: String) = EditFile(SavedEdit(caption = words), byteArrayOf(1, 2, 3))
+        listOf(kept, purged, gone).forEach { lib.saveEdit(it, made("words $it")) }
+        assertEquals("words $kept", lib.edit(kept)?.edit?.caption)
+
+        lib.deleteStickers(listOf(purged))
+        assertTrue(lib.edit(purged) != null, "undo must bring it back whole")
+        clock += 1_000
+        lib.purgeDeleted(clock)
+        lib.deleteStickersForever(listOf(gone))
+        assertEquals(listOf(true, false, false), listOf(kept, purged, gone).map { lib.edit(it) != null })
+        assertEquals(null, lib.edit(addStatic(4)), "a sticker from elsewhere can't be edited")
     }
 
     @Test fun resettingRestoresTheSameFilesAndPackMembershipAfterNormalTrashExpiry() {

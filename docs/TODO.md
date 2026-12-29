@@ -49,4 +49,6 @@ For tracking status, repo pointers, and earlier task numbers, see [OWNER_TASKS.m
 
 ## Mobile (new items)
 - [ ] **1)** Remove the small icon that shows where the image source is from the UI. I will stop sending that from the backend too.
+  - *Checked 30 Dec: the app shows no source icon. The sticker's page says "Source: name" in words, which our own rules ask for, so the words stay.*
 - [ ] **2)** How will we differentiate stickers like with motion, with motion and audio, plain stickers, and other types if they exist? We need to implement indicators that are minimalist, so when a user sees one, they automatically know what it is. We can mount them on top of stickers, or top/bottom would be better, because currently 2 small circles hide the sticker in small view.
+  - *Built 30 Dec, not released: one small mark. A speaker for sound, a moving dot for motion, both in the same pill. A plain sticker has none.*

@@ -60,14 +60,15 @@ import kotlinx.coroutines.withContext
  * checked sticker and its caption; [onClose] leaves with nothing.
  */
 @Composable
-internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit) {
+internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit,
+                                again: SavedEdit? = null, onKeep: (EditFile) -> Unit = {}) {
     var loaded by remember { mutableStateOf<PhotoLoad?>(null) }
     LaunchedEffect(Unit) { if (load != null) loaded = load() }
     Surface(Modifier.fillMaxSize()) {
         val state = loaded
         when {
-            load == null -> Editor(tools, null, onDone, onClose)
-            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose)
+            load == null -> Editor(tools, null, onDone, onClose, again, onKeep)
+            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose, again, onKeep)
             else -> Column(Modifier.safeDrawingPadding()) {
                 CreatorTopBar("Make a sticker", onClose)
                 if (state is PhotoLoad.Failed) CantOpenScreen(state.message, onClose) else OpeningScreen()
@@ -80,10 +81,11 @@ internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoL
 private class CutOut(val full: ImageBitmap, val trimmed: Subject)
 
 @Composable
-private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit) {
+private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit, again: SavedEdit?,
+                   onKeep: (EditFile) -> Unit) {
     val scope = rememberCoroutineScope()
     val textOnly = photo == null
-    val blank = remember { CreateRecipe(textOnly = textOnly) }
+    val blank = remember { again?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
     var recipe by remember { mutableStateOf(blank) }
     val history = remember { StickerEditHistory<CreateRecipe>() }
     fun edit(next: CreateRecipe, group: StickerEditGroup? = null) {
@@ -151,6 +153,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             }
             val sticker = made.getOrNull()
             if (sticker != null) {
+                // Best effort: a sticker that can't be opened again is still a sticker.
+                withContext(StickerWork) { runCatching { StickerMaking.editFile(tools, subject, chosen) }.getOrNull() }?.let(onKeep)
                 onDone(sticker, chosen.caption.trim()) // the button stays grey while the screen closes
                 return@launch
             }
@@ -163,7 +167,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         }
     }
 
-    CreatorLayout(topBar = { CreatorTopBar(if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
+    CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
             StickerPreview(subject, recipe, movable = !textOnly && !saving) { change ->
                 val raw = change(recipe)
@@ -186,7 +190,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         }
         LooksRow(tools, subject, recipe) { edit(it.applyTo(recipe)) }
         if (!textOnly) {
-            SwitchRow(if (cutting) "Removing background…" else "Remove background", useCutOut, enabled = !cutting && !saving) { useCutOut = it }
+            // A picture kept as a cut-out has no background left to remove.
+            if (again?.seeThrough != true) SwitchRow(if (cutting) "Removing background…" else "Remove background", useCutOut, enabled = !cutting && !saving) { useCutOut = it }
             if (useCutOut && cutOut != null && !cutting) {
                 OutlinedButton({ touchUp = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) {
                     Text("Touch up cutout (erase / bring back)")

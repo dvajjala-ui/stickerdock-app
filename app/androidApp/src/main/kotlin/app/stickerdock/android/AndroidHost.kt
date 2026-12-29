@@ -277,6 +277,7 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
     override fun createFromVideo() = launchPicker(videoLauncher, ActivityResultContracts.PickVisualMedia.VideoOnly)
 
     override fun createTextSticker() = app.stickerdock.android.create.CreateStickerActivity.startText(activity)
+    override fun editSticker(stickerId: String) = app.stickerdock.android.create.CreateStickerActivity.startEdit(activity, stickerId)
 
     /** Set only by [exportBackupWithVault] for the next backup; lost (so the vault stays out) if the process dies. */
     private var backupWithVault = false

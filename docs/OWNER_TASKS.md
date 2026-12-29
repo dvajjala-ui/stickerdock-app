@@ -81,6 +81,9 @@ ones they would mistake for messaging."
 
 **In short:** the owner likes Discover. Because it looks like Instagram, people will expect Instagram's behaviour. I read "click fold" as "click and hold".
 
+**Built on 30 Dec, not released:** tapping Discover again goes to the top and loads what is new. The table of gestures is in
+[research/reference-look-2026-12-29.md](research/reference-look-2026-12-29.md). **Open, the owner picks:** sliding up for the next sticker, and double tap to like.
+
 **Today:** a tap opens a sticker, a hold opens a preview with Send, Save, Like, More like this and Report (`ui/DiscoverWall.kt`, `ui/DiscoverStickerPage.kt`).
 
 **Do:** write a table: gesture, what Instagram does, what we do, what to change. Look at least at tap, hold and slide, double tap to like, scrolling on from an
@@ -208,7 +211,10 @@ picture' to 'it has my voice'. Count the taps. Propose ours with at most four."
 
 **In short:** Sticker.ly has more editing, such as templates, and charges for some of it. Offer the same kinds of tools for free.
 
-**Today:** still missing in the maker: undo and redo for everything, layers, a free brush, more fonts, a cut-out with a lasso, and opening a finished sticker again.
+**Found on 30 Dec:** the maker has 11 looks of our own (photo frame, one line of text, stamp) and undo and redo for the settings.
+**Built on 30 Dec, not released:** a sticker made in the maker can be opened and changed again; saving makes a new one. Stickers made before this can't be opened.
+
+**Still missing:** layers, a free brush, more fonts, a cut-out with a lasso, and editing a moving sticker again.
 
 **Do:** start with templates: a picture frame with one slot for a face and one line of text. Make our own templates. [research/stickerly-3.44-tour.md](research/stickerly-3.44-tour.md)
 describes how theirs are built (layers and a recipe). Learn from the way it works, don't use their files. Then undo and redo, then opening a finished sticker again.
@@ -224,6 +230,8 @@ the top eight, say what it would take in our maker and what we have already."
 
 **In short:** Mine feels lifeless. Maybe two sections, so people see which stickers came from the app and which are their own.
 
+**Found on 30 Dec:** every sticker in Mine says where it is from ("Made by you", "From Discover", "Imported").
+
 **Do:** try two parts, "Made by you" and "Saved from Discover", with imports as a filter. Compare it with one list and a small mark. Test with a library of 0, 5 and 800 stickers.
 
 **Research prompt:** "How do Spotify, Pinterest, Google Photos and Sticker.ly separate 'I made this' from 'I saved this'? Which way do people understand without being told? Say what
@@ -236,6 +244,8 @@ breaks with 5 items and with 800."
 > 9) the stickers that are liked and like are mande a pack in our apps shoul also be easy to navigate like. and also the stiker that alredy are prenst in useer phone tht mayeb he wauld have like improted to our apps thoese naigation delteng  and eiditng f the currrnelt whatapp packs if exisitor an be de like we can load all there pacs they ar eusng in what app ad ike delte form our app and will deirectly will be refleacted in the hwtapp u need to deep resrch about it
 
 **In short:** the pack of liked stickers should be easy to reach. And people should see the packs they use in WhatsApp in our app, edit or delete them here, and see the change there.
+
+**Found on 30 Dec:** Mine, Packs has "Liked pack", "Liked packs" and "WhatsApp packs". Open: the phone check, and the answers in `app/ARCHITECTURE.md`.
 
 **Today:** liked stickers open from Profile and as a filter in Mine. Editing a pack of ours should follow into WhatsApp on Android (built, not yet checked on a phone). No app can remove a pack from WhatsApp by itself, and WhatsApp gives no app a list
 of all packs. We can read packs of some other sticker apps (`ui/OtherAppPacks.kt`).
@@ -252,6 +262,9 @@ own pack loses a sticker, gets a new version number, or disappears from our prov
 > 10) also can we add a fucnility where we can rmeoveall the sickers or suers existing with a small backup incase they didnt mistakly delted it and when they clck sync in all sticker from our app like goes with better frmate like
 
 **In short:** one action that removes the stickers a person has, keeps a small backup in case it was a mistake, and one action that brings all stickers in again, tidy and in a better format.
+
+**Found on 30 Dec:** "Clear my stickers" is in Settings, Account, with a checked copy and 30 days to undo. `LibraryTest` proves the same files come
+back. Open: the phone check with test data.
 
 **Do:** 1. "Clear my stickers": makes a backup first, checks that it opens, then clears our library. Undo for 30 days. 2. "Bring in all": imports what the phone allows, repairs and sorts it into packs. 3. For
 WhatsApp's own packs show the steps. Our rule stays: we never delete anything of WhatsApp's.

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.AtomicFile
 import android.widget.Toast
@@ -69,9 +70,13 @@ import app.stickerdock.android.keyboard.KeyboardData
 import app.stickerdock.android.media.StickerNormalizer
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.CreateText
 import app.stickerdock.create.CreatorLayout
+import app.stickerdock.create.EditFile
 import app.stickerdock.create.MoreMakerStyles
 import app.stickerdock.create.PhotoFrame
+import app.stickerdock.create.SavedEdit
+import app.stickerdock.create.photoFrame
 import app.stickerdock.create.StickerEditGroup
 import app.stickerdock.create.StickerEditHistory
 import app.stickerdock.create.previewSquare
@@ -84,6 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 
@@ -102,8 +108,23 @@ class CreateStickerActivity : ComponentActivity() {
         // After process death the system brings this activity back with the same intent, so the photo is still known.
         val textOnly = intent.getBooleanExtra(EXTRA_TEXT, false)
         val uri = intent.data
-        if (uri == null && !textOnly) { finish(); return }
-        setContent { StickerDockTheme { ThemedSystemBars(); CreateScreen(uri, textOnly) } }
+        val editId = intent.getStringExtra(EXTRA_EDIT)
+        if (uri == null && !textOnly && editId == null) { finish(); return }
+        setContent {
+            StickerDockTheme {
+                ThemedSystemBars()
+                if (editId == null) CreateScreen(uri, textOnly, null) else {
+                    val again by produceState<EditFile?>(null) {
+                        value = withContext(Dispatchers.IO) { AppGraph.get(this@CreateStickerActivity).library.edit(editId) }
+                        if (value == null) {
+                            Toast.makeText(this@CreateStickerActivity, CreateText.CANT_EDIT, Toast.LENGTH_LONG).show()
+                            finish()
+                        }
+                    }
+                    again?.let { CreateScreen(null, it.edit.textOnly, it) } ?: Surface(Modifier.fillMaxSize()) {}
+                }
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -144,7 +165,7 @@ class CreateStickerActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun CreateScreen(uri: Uri?, textOnly: Boolean) {
+    private fun CreateScreen(uri: Uri?, textOnly: Boolean, again: EditFile?) {
         val graph = remember { AppGraph.get(this) }
         val scope = rememberCoroutineScope()
         var source by remember { mutableStateOf<Bitmap?>(null) }
@@ -157,7 +178,7 @@ class CreateStickerActivity : ComponentActivity() {
         // The caption, placement and background choice survive when Android restores this screen.
         var useCutout by rememberSaveable { mutableStateOf(false) }
         var cutoutBusy by remember { mutableStateOf(false) }
-        val blank = remember { CreateRecipe(textOnly = textOnly) }
+        val blank = remember { again?.edit?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
         var recipe by rememberSaveable(stateSaver = RecipeSaver) { mutableStateOf(blank) }
         val history = remember { StickerEditHistory<CreateRecipe>() }
         fun edit(next: CreateRecipe, group: StickerEditGroup? = null) {
@@ -175,6 +196,15 @@ class CreateStickerActivity : ComponentActivity() {
         val targetPack = packs.firstOrNull { it.id == targetPackId }
 
         LaunchedEffect(uri) {
+            // Edited again: the picture was kept beside the sticker.
+            if (again?.picture != null) {
+                source = withContext(Dispatchers.IO) { BitmapFactory.decodeByteArray(again.picture, 0, again.picture!!.size) }
+                if (source == null) {
+                    Toast.makeText(this@CreateStickerActivity, CreateText.CANT_EDIT, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+                return@LaunchedEffect
+            }
             // A text sticker has no photo: a clear 1 px subject stands in, and the composer draws only the words.
             if (uri == null) { source = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); return@LaunchedEffect }
             // Empty, huge, not a picture, or a read grant that is gone: a sentence and back out, never a crash (review A2).
@@ -279,9 +309,10 @@ class CreateStickerActivity : ComponentActivity() {
             saving = true
             val chosen = recipe
             val pack = targetPack?.id
+            val seeThrough = useCutout || again?.edit?.seeThrough == true || picture.hasClearPixels()
             // Leaving the screen must not cut the write short.
             lifecycleScope.launch {
-                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack) } }
+                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack, seeThrough) } }
                 saving = false
                 val message = saved.getOrElse {
                     graph.events.record("create", "save failed: ${it.javaClass.simpleName}")
@@ -292,7 +323,7 @@ class CreateStickerActivity : ComponentActivity() {
             }
         }
         Surface(Modifier.fillMaxSize()) {
-            CreatorLayout(topBar = { CreatorTopBar(if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
+            CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
                 Box(Modifier.previewSquare()
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .pointerInput(Unit) {
@@ -320,7 +351,8 @@ class CreateStickerActivity : ComponentActivity() {
                 }
                 LooksRow(lookPreviews, recipe) { edit(it.applyTo(recipe)) }
                 if (!textOnly) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // A picture kept as a cut-out has no background left to remove.
+                    if (again?.edit?.seeThrough != true) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (cutoutBusy) "Removing background…" else "Remove background", Modifier.weight(1f))
                         Switch(useCutout, { useCutout = it }, enabled = !cutoutBusy && !saving && source != null)
                     }
@@ -371,7 +403,7 @@ class CreateStickerActivity : ComponentActivity() {
         }
     }
 
-    private fun save(subject: Bitmap, recipe: CreateRecipe, packId: String?): String {
+    private fun save(subject: Bitmap, recipe: CreateRecipe, packId: String?, seeThrough: Boolean): String {
         val library = AppGraph.get(this).library
         val rendered = StickerComposer.render(subject, recipe)
         val bytes = try { StickerNormalizer.encodeStatic(rendered) } finally { rendered.recycle() } ?: return "Couldn't fit the sticker under 100 KB. Try another photo."
@@ -383,6 +415,8 @@ class CreateStickerActivity : ComponentActivity() {
             is AddResult.Duplicate -> return "You already have this sticker"
             is AddResult.Rejected -> return result.reason
         }
+        // Best effort: a sticker that can't be opened again is still a sticker.
+        runCatching { library.saveEdit(id, EditFile(recipe.toSaved(seeThrough), if (recipe.textOnly) null else subject.kept())) }
         val target = packId ?: library.packs(includeAdult = KeyboardData.adultEnabled(this)).firstOrNull { it.origin == "CREATED" && it.kind == StickerKind.STATIC && it.count < 30 }?.id
             ?: library.createPack("My creations", StickerKind.STATIC, origin = "CREATED")
         library.addToPack(target, listOf(id))
@@ -443,7 +477,33 @@ class CreateStickerActivity : ComponentActivity() {
             },
         )
 
+        private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough)
+
+        private fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+            captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame())
+
+        /** The picture as it is kept beside the sticker for editing it again. */
+        private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {
+            @Suppress("DEPRECATION")
+            val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+            check(compress(format, EditFile.QUALITY, it)) { "Couldn't keep the picture" }
+        }.toByteArray()
+
+        /** Some of it is at least half clear: a picture that came without a background. */
+        private fun Bitmap.hasClearPixels(): Boolean {
+            if (!hasAlpha()) return false
+            val row = IntArray(width)
+            return (0 until height).any { y -> getPixels(row, 0, width, 0, y, width, 1); row.any { (it ushr 24) < 128 } }
+        }
+
         private const val EXTRA_TEXT = "text_sticker"
+        private const val EXTRA_EDIT = "edit_sticker"
+
+        /** The creator with what the sticker was made from. Saving makes a new sticker and leaves this one as it is. */
+        fun startEdit(context: Context, stickerId: String) {
+            context.startActivity(Intent(context, CreateStickerActivity::class.java).putExtra(EXTRA_EDIT, stickerId))
+        }
 
         /** The creator with no photo: a text sticker. */
         fun startText(context: Context) {

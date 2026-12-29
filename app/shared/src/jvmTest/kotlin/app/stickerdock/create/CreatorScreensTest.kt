@@ -16,6 +16,8 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -78,6 +80,36 @@ class CreatorScreensTest {
     }
     private fun ComposeUiTest.shot(name: String) = SkiaTools.shot(name, onAllNodes(isRoot()).onFirst().captureToImage())
     private fun problem(kind: StickerKind) = saved?.first.let { StickerRules.problem(kind, it?.let(Webp::inspect), it?.size ?: 0) }
+
+    @Test fun aSavedStickerOpensAgainWithItsPictureAndWords() {
+        val tools = SkiaTools()
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(tools, { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has("Remove background") }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Pehle")
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val file = EditFile.decode(kept!!.encode())!!
+        assertEquals("Pehle", file.edit.caption)
+        val first = saved!!.first
+        saved = null
+        val picture = org.jetbrains.skia.Image.makeFromEncoded(file.picture!!).toComposeImageBitmap()
+        assertEquals(600 to 800, picture.width to picture.height, "the whole photo, not the finished sticker")
+        screen({
+            PhotoCreatorScreen(tools, { PhotoLoad.Ready(Subject(picture, file.edit.seeThrough)) }, { b, c -> saved = b to c }, { closed++ }, file.edit)
+        }) {
+            until("the words from before") { has("Pehle") }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextReplacement("Baad mein")
+            tap("Save sticker")
+            until("the second save") { saved != null }
+        }
+        assertEquals("Baad mein", saved?.second)
+        assertNull(problem(StickerKind.STATIC))
+        assertTrue(!first.contentEquals(saved!!.first), "a new sticker, so the first one stays")
+    }
 
     @Test fun aPhotoIsCutOutTouchedUpAndSaved() = screen({
         PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ })

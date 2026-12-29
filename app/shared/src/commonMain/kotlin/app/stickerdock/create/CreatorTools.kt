@@ -62,6 +62,14 @@ object StickerMaking {
         return StickerFit.still { quality -> tools.encode(picture, WHOLE, quality) }
     }
 
+    /** What to keep beside the sticker so it can be edited again; null when the picture can't be kept. */
+    fun editFile(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe): EditFile? {
+        if (subject == null) return EditFile(recipe.toSaved(seeThrough = false), null)
+        val image = subject.image
+        val picture = tools.encode(image, FrameRect(0, 0, image.width, image.height), EditFile.QUALITY) ?: return null
+        return EditFile(recipe.toSaved(subject.seeThrough), picture)
+    }
+
     /** Any picture, fitted and centred on the clear canvas. */
     fun still(tools: CreatorTools, picture: ImageBitmap): ByteArray? {
         val canvas = ImageBitmap(SIZE, SIZE)

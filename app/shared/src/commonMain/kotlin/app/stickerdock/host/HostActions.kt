@@ -228,6 +228,8 @@ interface HostActions {
     fun createFromVideo()
     /** Opens the creator with no photo: a line of text, in a look, as a sticker. */
     fun createTextSticker() = showMessage("Text stickers aren't available here yet")
+    /** Opens the creator with what this sticker was made from ([app.stickerdock.library.Library.edit]); saving makes a new sticker. */
+    fun editSticker(stickerId: String) = showMessage("Editing isn't available here yet")
     fun cancelImport()
     /** Continues a paused import where it stopped. */
     fun resumeImport() {}

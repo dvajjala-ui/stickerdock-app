@@ -1,0 +1,63 @@
+package app.stickerdock.create
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * What the maker was set to when a sticker was saved, so it can be opened and changed again (task 39). Both phones have
+ * a recipe class of their own; this is the form they share. A field added later needs a default, or older stickers
+ * can't be opened.
+ */
+@Serializable
+data class SavedEdit(
+    val caption: String = "",
+    val captionAtTop: Boolean = false,
+    val captionScale: Float = 1f,
+    val outline: Boolean = true,
+    val zoom: Float = 1f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    val captionStyle: Int = 0,
+    val backdrop: Int = 0,
+    val stamp: String = "",
+    val textOnly: Boolean = false,
+    /** A [PhotoFrame] name. */
+    val frame: String = "",
+    /** The picture is a cut-out or has clear parts, so it has a shape to outline and no background left to remove. */
+    val seeThrough: Boolean = false,
+)
+
+/** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
+class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
+    /** Four letters, the length of the settings, the settings, then the picture as it is. */
+    fun encode(): ByteArray {
+        val settings = FORMAT.encodeToString(SavedEdit.serializer(), edit).encodeToByteArray()
+        val size = ByteArray(4) { (settings.size ushr (24 - it * 8)).toByte() }
+        return MAGIC + size + settings + (picture ?: ByteArray(0))
+    }
+
+    companion object {
+        /** The picture's quality: drawn over and saved again, so better than the finished sticker's own. */
+        const val QUALITY = 92
+        private val MAGIC = "SDE1".encodeToByteArray()
+        private val FORMAT = Json { ignoreUnknownKeys = true }
+
+        /** Null when [bytes] are damaged or come from something else: then the sticker simply can't be edited. */
+        fun decode(bytes: ByteArray): EditFile? {
+            if (bytes.size < 8 || !bytes.copyOf(4).contentEquals(MAGIC)) return null
+            val size = (4 until 8).fold(0) { sum, i -> (sum shl 8) or (bytes[i].toInt() and 0xff) }
+            if (size <= 0 || size > bytes.size - 8) return null
+            val edit = runCatching { FORMAT.decodeFromString(SavedEdit.serializer(), bytes.decodeToString(8, 8 + size)) }.getOrNull() ?: return null
+            val picture = bytes.copyOfRange(8 + size, bytes.size).takeIf { it.isNotEmpty() }
+            return if (picture == null && !edit.textOnly) null else EditFile(edit, picture)
+        }
+    }
+}
+
+internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough)
+
+internal fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+    captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame())
+
+fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

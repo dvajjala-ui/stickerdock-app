@@ -76,6 +76,10 @@ the name only when the sticker has none, or only a file name. File names never s
 ## Learned on the phone
 - WhatsApp's own sticker folder holds only stickers that went through a chat, never whole packs. No app can remove a
   pack from WhatsApp.
+- What WhatsApp lets an app do with packs (task 41; its [Android README](https://github.com/WhatsApp/stickers/blob/main/Android/README.md), read 30 Dec 2026):
+  an app can ask whether one of its **own** packs is added (`is_whitelisted`), never about another app's packs. A pack we change is taken over
+  when `image_data_version` changes. The README names no way to remove a pack, so the app shows the steps. What WhatsApp does when
+  a pack disappears from our provider is not described there and is not tested.
 - A test build needs `-PdiscoverUrl` and `-PdiscoverAnonKey`, or Discover stays empty.
 - The app can't read files that adb made in its media folder. Stream them in with `run-as <package>`.
 - Logs: `adb logcat -s StickerDock`.

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenu
@@ -81,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalFocusManager
+import app.stickerdock.create.CreateText
 import app.stickerdock.core.AutoTags
 import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerKind
@@ -886,6 +888,11 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
                 }
                 StickerMoreMenu(app, listOf(item), scope, onAddToPack = onAddToPack, onSelect = onSelect,
                     canDeleteForever = onRemoveFromPack == null, onDone = close)
+            }
+            // Only stickers made here know what they were made from. Editing makes a new one, so this one stays.
+            val editable by produceState(false, item.id) { value = withContext(Dispatchers.Default) { library.edit(item.id) != null } }
+            if (editable) OutlinedButton({ close(); app.host.editSticker(item.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(CreateText.EDIT)
             }
             // The vault never goes to WhatsApp, and only WhatsApp plays a sticker's sound.
             if (!item.vault) StickerSoundCard(app.host, library, item.id, onAdd = { close(); SendFirst.addToTray(app, item.id, scope, snackbar) })

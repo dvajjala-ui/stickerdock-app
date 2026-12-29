@@ -16,6 +16,8 @@ import app.stickerdock.host.ReplyShare
 import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
+import app.stickerdock.create.CreateText
+import app.stickerdock.create.EditFile
 import app.stickerdock.ios.create.StickerCreator
 import app.stickerdock.ios.export.Archives
 import app.stickerdock.ios.imports.ArchiveImport
@@ -269,11 +271,17 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
     override fun createFromPhoto() = StickerCreator.photo(presenter, ::saveCreated)
     override fun createFromVideo() = StickerCreator.video(presenter, ::saveCreated)
     override fun createTextSticker() = StickerCreator.text(presenter, ::saveCreated)
+    override fun editSticker(stickerId: String) {
+        scope.launch {
+            val file = withContext(Dispatchers.Default) { library.edit(stickerId) }
+            if (file == null) showMessage(CreateText.CANT_EDIT) else StickerCreator.again(presenter, file, ::saveCreated)
+        }
+    }
 
     /** Adds a finished sticker to the library and to the user's pack of creations, exactly as Android's creators do. */
-    private fun saveCreated(bytes: ByteArray, caption: String) {
+    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?) {
         scope.launch {
-            val message = withContext(Dispatchers.Default) { runCatching { storeCreated(bytes, caption) } }.getOrElse {
+            val message = withContext(Dispatchers.Default) { runCatching { storeCreated(bytes, caption, edit) } }.getOrElse {
                 graph.events.record("create", "couldn't save: ${it.message}")
                 "Couldn't save the sticker. Check your phone has free space and try again."
             }
@@ -281,7 +289,7 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
         }
     }
 
-    private fun storeCreated(bytes: ByteArray, caption: String): String {
+    private fun storeCreated(bytes: ByteArray, caption: String, edit: EditFile?): String {
         val tags = caption.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
         val id = when (val r = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = caption, tags = tags,
             dhash = Images.dhash(bytes))) {
@@ -289,6 +297,7 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
             is AddResult.Duplicate -> return "You already have this sticker"
             is AddResult.Rejected -> return r.reason
         }
+        if (edit != null) runCatching { library.saveEdit(id, edit) } // the sticker is saved either way
         val kind = library.sticker(id)?.kind ?: StickerKind.STATIC
         val pack = library.packs(includeAdult = prefs.getBoolean(AppModel.KEY_ADULT))
             .firstOrNull { it.origin == "CREATED" && it.kind == kind && it.count < StickerRules.MAX_PACK }?.id

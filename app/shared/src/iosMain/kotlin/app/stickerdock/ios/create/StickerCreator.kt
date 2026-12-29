@@ -1,11 +1,16 @@
 package app.stickerdock.ios.create
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeUIViewController
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
 import app.stickerdock.create.CreateText
+import app.stickerdock.create.EditFile
+import app.stickerdock.create.PhotoLoad
+import app.stickerdock.create.SavedEdit
+import app.stickerdock.create.CreatorTools
 import app.stickerdock.create.LottieDrawing
 import app.stickerdock.create.PhotoCreatorScreen
 import app.stickerdock.create.StickerFit
@@ -27,20 +32,33 @@ import platform.UIKit.UIViewController
  * leaving calls nothing. Everything happens on the phone. Call them on the main thread.
  */
 internal object StickerCreator {
-    fun photo(presenter: Presenter, onDone: (ByteArray, String) -> Unit) = ready(presenter) {
+    fun photo(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         MediaPick.photo(presenter) { picked ->
-            open(presenter, onDone) { tools, done, close -> PhotoCreatorScreen(tools, { MediaPick.loadPhoto(picked) }, done, close) }
+            open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, { MediaPick.loadPhoto(picked) }, done, close) }
         }
     }
 
-    fun video(presenter: Presenter, onDone: (ByteArray, String) -> Unit) = ready(presenter) {
+    fun video(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         MediaPick.moving(presenter) { picked ->
-            open(presenter, onDone) { tools, done, close -> VideoCreatorScreen(tools, { MediaPick.loadClip(picked) }, done, close) }
+            open(presenter, onDone) { tools, done, close -> VideoCreatorScreen(tools, { MediaPick.loadClip(picked) }, { b, c -> done(b, c, null) }, close) }
         }
     }
 
-    fun text(presenter: Presenter, onDone: (ByteArray, String) -> Unit) = ready(presenter) {
-        open(presenter, onDone) { tools, done, close -> PhotoCreatorScreen(tools, load = null, done, close) }
+    fun text(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, load = null, done, close) }
+    }
+
+    /** Opens a sticker made here with its picture and settings as they were. */
+    fun again(presenter: Presenter, file: EditFile, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+        val load: (suspend () -> PhotoLoad)? = file.picture?.let { bytes -> { withContext(StickerWork) { Pictures.photo(bytes.toNSData()) } } }
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, load, done, close, file.edit) }
+    }
+
+    @Composable
+    private fun PhotoScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, done: (ByteArray, String, EditFile?) -> Unit,
+                            close: () -> Unit, again: SavedEdit? = null) {
+        val kept = remember { arrayOfNulls<EditFile>(1) }
+        PhotoCreatorScreen(tools, load, { sticker, caption -> done(sticker, caption, kept[0]) }, close, again) { kept[0] = it }
     }
 
     /**
@@ -89,8 +107,8 @@ internal object StickerCreator {
         else presenter.alert("Can't make stickers", CreateText.NO_ENCODER, "OK") {}
     }
 
-    private fun open(presenter: Presenter, onDone: (ByteArray, String) -> Unit,
-                     screen: @Composable (IosTools, done: (ByteArray, String) -> Unit, close: () -> Unit) -> Unit) {
+    private fun open(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit,
+                     screen: @Composable (IosTools, done: (ByteArray, String, EditFile?) -> Unit, close: () -> Unit) -> Unit) {
         val tools = IosTools()
         var shown: UIViewController? = null
         var left = false
@@ -100,7 +118,7 @@ internal object StickerCreator {
             shown?.dismissViewControllerAnimated(true) { shown = null; then() }
         }
         val controller = ComposeUIViewController {
-            StickerDockTheme { screen(tools, { sticker, caption -> leave { onDone(sticker, caption) } }, { leave {} }) }
+            StickerDockTheme { screen(tools, { sticker, caption, edit -> leave { onDone(sticker, caption, edit) } }, { leave {} }) }
         }
         controller.modalPresentationStyle = UIModalPresentationFullScreen
         shown = controller

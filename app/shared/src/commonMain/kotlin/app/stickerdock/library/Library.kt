@@ -12,6 +12,7 @@ import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Tags
 import app.stickerdock.core.Webp
+import app.stickerdock.create.EditFile
 import app.stickerdock.db.Pack
 import app.stickerdock.db.PackSummaries
 import app.stickerdock.db.ShelfPacks
@@ -586,7 +587,7 @@ class Library(
             removed to markDeleted(removed)
         }
         notify(affected)
-        deleted.forEach(files::delete)
+        deleted.forEach { files.delete(it); files.delete(editFile(it)) }
         q.transaction { deleted.forEach(q::purgeSticker) }
         return deleted.size
     }
@@ -698,13 +699,23 @@ class Library(
 
     private fun resetFile(id: String) = "reset-$id"
 
+    // ---------------- editing a made sticker again ----------------
+
+    /** Keeps what [stickerId] was made from beside it, until the sticker itself is gone for good. */
+    fun saveEdit(stickerId: String, edit: EditFile) = files.write(editFile(stickerId), edit.encode())
+
+    /** What [stickerId] was made from; null for one that came from elsewhere or was made before this was kept. */
+    fun edit(stickerId: String): EditFile? = files.read(editFile(stickerId))?.let(EditFile::decode)
+
+    private fun editFile(id: String) = "edit-$id"
+
     /** Permanently removes stickers soft-deleted before [before] (epoch ms) and their files. */
     fun purgeDeleted(before: Long): Int {
         val ids = q.transactionWithResult {
             clearExpiredReset(now())
             q.purgeableStickers(before).executeAsList().also { ids -> ids.forEach { q.removeSound(it); q.purgeSticker(it) } }
         }
-        ids.forEach(files::delete)
+        ids.forEach { files.delete(it); files.delete(editFile(it)) }
         return ids.size
     }
 
