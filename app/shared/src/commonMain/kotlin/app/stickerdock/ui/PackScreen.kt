@@ -95,6 +95,7 @@ internal object PackPageText {
 fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
     val library = app.library
     val host = app.host
+    val soundMarks = LocalSoundMarks.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val pack by remember(packId) { library.packFlow(packId) }.collectAsState(library.pack(packId))
@@ -218,7 +219,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
                 val picked = item.id in selection
                 val selecting = selectMode
                 StickerTile(app.model(item), item.spokenName(current.name), selected = picked, cover = item.id == current.trayStickerId,
-                    favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED,
+                    favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
                     onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
                     onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
                     onLongClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.SHARE,
@@ -462,7 +463,7 @@ private fun StickerPicker(app: AppModel, packId: String, kind: StickerKind, vaul
                         // The pack's own list, not one database query per tile on the UI thread (review A29).
                         items(choices, key = { it.id }) { item ->
                             StickerTile(app.model(item), item.spokenName(), selected = item.id in chosen,
-                                animated = item.kind == StickerKind.ANIMATED,
+                                animated = item.kind == StickerKind.ANIMATED, sound = item.id in LocalSoundMarks.current.stickers,
                                 onClick = { chosen = chosen.toggle(item.id) })
                         }
                     }

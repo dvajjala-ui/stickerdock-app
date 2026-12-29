@@ -96,7 +96,11 @@ import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerDockTheme
 import app.stickerdock.ui.StickerGestures
 import app.stickerdock.ui.TopText
+import app.stickerdock.ui.FeatureReady
+import app.stickerdock.ui.PROFILE_PORTRAIT
 import app.stickerdock.ui.TwinText
+import app.stickerdock.ui.nextPortrait
+import app.stickerdock.ui.profilePortrait
 import app.stickerdock.ui.WeeklyRecap
 import app.stickerdock.ui.pickedWords
 import coil3.ImageLoader
@@ -166,8 +170,13 @@ class UiSnapshotTest {
         tap("Most used"); settle(1)
         tab("Profile"); settle(1)   // the Settings gear lives on Profile now
         onAllNodes(hasContentDescription("Settings") and hasClickAction()).onFirst().performClick(); settle(1); shot("10-settings")
-        onAllNodes(hasText("Find duplicates")).assertCountEquals(0)
-        step { onAllNodes(hasText("Back") or hasContentDescription("Back")).onFirst().performClick() }; settle(1)
+        if (FeatureReady.FIND_DUPLICATES) {
+            action("Find duplicates").performScrollTo().performClick(); settle(); shot("11-duplicates")
+            tap("Merge all"); settle(); shot("12-duplicates-merged")
+            step { onAllNodes(hasText("Back") or hasContentDescription("Back")).onFirst().performClick() }; settle(1)
+        } else {
+            onAllNodes(hasText("Find duplicates")).assertCountEquals(0)
+        }
         step { onAllNodes(hasText("Back") or hasContentDescription("Back")).onFirst().performClick() }; settle(1)
         tab("Mine"); settle(1)      // back to the library for the sticker sheet
         // A tap opens the sticker's sheet; "Select multiple" starts the bulk selection.
@@ -646,12 +655,12 @@ class UiSnapshotTest {
                     CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
                 }
                 tab("Profile")
-                awaitText("Pack history")
+                if (!FeatureReady.PACK_HISTORY) onAllNodes(hasText("Pack history")).assertCountEquals(0)
                 onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 library.markUsed(mine)
                 tab("Home")
                 tab("Profile")
-                awaitText("Pack history")
+                awaitText(HomeText.REPLY_TITLE)
                 onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 onAllNodes(hasContentDescription("Boss is here")).assertCountEquals(0)
                 assertTrue(asked.none { "boss" in it.lowercase() || mine in it }, asked.toString())
@@ -674,6 +683,11 @@ class UiSnapshotTest {
         runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
+            }
+            if (!FeatureReady.WEEKLY_RECAP) {
+                onAllNodes(hasText(WeeklyRecap.TITLE)).assertCountEquals(0)
+                assertNull(host.prefs.getString(WeeklyRecap.KEY_SHOWN_AT))
+                return@runDesktopComposeUiTest
             }
             scrollHome("week")   // under the grid, which starts lower since the big row (24 Dec)
             awaitText(WeeklyRecap.TITLE)
@@ -940,13 +954,22 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            // Liked tile -> Mine's Liked view: the favourited sticker shows, the plain one does not.
             tab("Profile")
+            onNode(hasText("You")).assertIsDisplayed()
+            onNode(hasContentDescription(" Stickers", substring = true)).assertIsDisplayed()
+            onAllNodes(hasText("Vault")).onFirst().assertIsDisplayed()
+            val originalPortrait = profilePortrait(host.prefs)
+            val portrait = hasContentDescription("Change illustration") and hasClickAction()
+            onNode(portrait).assertIsDisplayed()
+            press(portrait)
+            assertEquals(nextPortrait(originalPortrait).toString(), host.prefs.getString(PROFILE_PORTRAIT))
+            // Liked opens Mine's Liked view.
             tap("Liked")
             waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Liked one") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             onAllNodes(hasContentDescription("Plain two")).assertCountEquals(0)
             // Vault tile -> a confirm, then the private vault opens.
             tab("Profile")
+            assertEquals(nextPortrait(originalPortrait), profilePortrait(host.prefs))
             tap("Vault")
             awaitText("Open private vault?")
             tap("Open vault")
@@ -1003,14 +1026,16 @@ class UiSnapshotTest {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
             tab("Profile")
-            // Tapping the avatar picks a photo (the fake host just sets a path).
-            press(hasContentDescription("Change profile photo") and hasClickAction())
+            tap("Edit profile")
+            tap("Add photo")
             waitUntil(timeoutMillis = 5_000) { host.avatarState.value != null }
+            press(hasContentDescription("Change profile photo") and hasClickAction())
             // Edit profile offers Remove photo only once one is set, and it clears the avatar.
             tap("Edit profile")
             awaitText("Remove photo")
             tap("Remove photo")
             waitUntil(timeoutMillis = 5_000) { host.avatarState.value == null }
+            onNode(hasContentDescription("Change illustration")).assertIsDisplayed()
         }
     }
 
@@ -1028,10 +1053,25 @@ class UiSnapshotTest {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
             tab("Profile")
-            tab("WhatsApp")
-            awaitText("StickerDock keyboard")
-            onAllNodes(hasText("Start setup")).assertCountEquals(0)
-            onAllNodes(hasText("Show computer setup")).assertCountEquals(0)
+            tab("WhatsApp")  // the WhatsApp row on Profile opens the WhatsApp page
+            val start = hasText("Start setup") and hasClickAction()
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Your second WhatsApp")).fetchSemanticsNodes().isNotEmpty() }
+            if (!FeatureReady.SECOND_WHATSAPP_SETUP) {
+                onAllNodes(start).assertCountEquals(0)
+                onAllNodes(hasText("Show computer setup")).assertCountEquals(0)
+                assertEquals(0, host.setupStarts)
+                return@runDesktopComposeUiTest
+            }
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(start)
+            press(start)
+            waitUntil(timeoutMillis = 5_000) { host.setupStarts == 1 }
+            awaitFragment("Waiting for")
+            host.setupState.value = DualSetupState(DualSetupStep.READY_FOR_CODE)
+            awaitFragment("Pairing screen found")
+            onAllNodes(hasSetTextAction()).onFirst().performTextInput("12a3456")
+            press(hasText("Pair") and hasClickAction())
+            waitUntil(timeoutMillis = 5_000) { host.pairingCodes == listOf("123456") }
+            awaitFragment("Pairing with Wireless debugging")
         }
     }
 

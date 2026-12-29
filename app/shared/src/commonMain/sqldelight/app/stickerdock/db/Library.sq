@@ -413,6 +413,14 @@ INSERT OR REPLACE INTO sticker_sound(sticker_id, sha256, format, duration_ms, by
 removeSound:
 DELETE FROM sticker_sound WHERE sticker_id = ?;
 
+-- Only ids, for the speaker mark on tiles and packs: the sounds themselves are never read for a list.
+soundStickerIds:
+SELECT o.sticker_id FROM sticker_sound o JOIN sticker s ON s.id = o.sticker_id WHERE s.deleted_at IS NULL;
+
+soundPackIds:
+SELECT DISTINCT i.pack_id FROM sticker_sound o JOIN pack_item i ON i.sticker_id = o.sticker_id
+JOIN sticker s ON s.id = o.sticker_id WHERE s.deleted_at IS NULL;
+
 packSounds:
 SELECT o.sticker_id, o.sha256, o.format FROM sticker_sound o JOIN pack_item i ON i.sticker_id = o.sticker_id WHERE i.pack_id = ?;
 

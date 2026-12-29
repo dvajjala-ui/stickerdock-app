@@ -48,6 +48,7 @@ import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
 import app.stickerdock.library.PackInfo
+import app.stickerdock.library.StickerSound
 import app.stickerdock.ui.SendFirst
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -229,7 +230,11 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
     override fun finishRecording() = soundDesk.finish()
     override fun leaveSound() = soundDesk.leave()
     override fun pickSound(stickerId: String) = soundDesk.pick(stickerId)
+    override fun pickVideoSound(stickerId: String) = soundDesk.pickVideo(stickerId)
+    override val canPlaySounds: Boolean = true
+    override val soundPlaying: StateFlow<String?> = soundDesk.playing
     override fun playSound(stickerId: String) = soundDesk.play(stickerId)
+    override fun hearSound(sound: StickerSound) = soundDesk.hear(sound)
 
     override val canReadReplyScreenshot: Boolean = true
     private var pendingScreenshot: CompletableDeferred<Uri?>? = null

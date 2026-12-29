@@ -691,6 +691,38 @@ object DockIcons {
         }
     }
 
+    /** A speaker with two waves: this sticker has a sound. Filled, so it still reads at 12 dp on a tile. */
+    val Sound: ImageVector by lazy {
+        ImageVector.Builder("Sound", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black), strokeLineWidth = 1.6f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 9.2f); horizontalLineTo(6.8f); lineTo(12f, 4.8f); verticalLineTo(19.2f); lineTo(6.8f, 14.8f); horizontalLineTo(3f); close()
+            }
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round) {
+                moveTo(15.8f, 8.8f); curveTo(17.6f, 10.6f, 17.6f, 13.4f, 15.8f, 15.2f)
+                moveTo(18.8f, 5.8f); curveTo(22.4f, 9.2f, 22.4f, 14.8f, 18.8f, 18.2f)
+            }
+        }.build()
+    }
+
+    /** A microphone: add your voice. */
+    val Mic: ImageVector by lazy {
+        stroked("Mic") {
+            moveTo(9f, 6.5f); arcToRelative(3f, 3f, 0f, false, true, 6f, 0f); verticalLineTo(11.5f)
+            arcToRelative(3f, 3f, 0f, false, true, -6f, 0f); close()
+            moveTo(5.5f, 11.5f); arcToRelative(6.5f, 6.5f, 0f, false, false, 13f, 0f)
+            moveTo(12f, 18f); verticalLineTo(21f)
+        }
+    }
+
+    /** A square: stop the sound or the recording. */
+    val Stop: ImageVector by lazy {
+        ImageVector.Builder("Stop", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7f, 7f); horizontalLineTo(17f); verticalLineTo(17f); horizontalLineTo(7f); close()
+            }
+        }.build()
+    }
+
     val Minus: ImageVector by lazy { stroked("Minus") { moveTo(5.5f, 12f); horizontalLineTo(18.5f) } }
 
     val Close: ImageVector by lazy { stroked("Close") { moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f); moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f) } }

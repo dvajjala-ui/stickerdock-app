@@ -65,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
@@ -137,6 +138,8 @@ fun StickerTile(
     selected: Boolean = false,
     favorite: Boolean = false,
     animated: Boolean = false,
+    /** It has a sound, which WhatsApp plays on a tap. */
+    sound: Boolean = false,
     blurred: Boolean = false,
     cover: Boolean = false,
     /** Off when the caller gives the tile its size, for a big tile with a line under it. */
@@ -201,6 +204,7 @@ fun StickerTile(
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (cover) Badge("Cover", MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
+            if (sound) IconBadge(DockIcons.Sound, TileBadges.SOUND)
             if (animated) IconBadge(DockIcons.Moving, TileBadges.MOVING)
             if (favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
         }
@@ -213,15 +217,16 @@ fun StickerTile(
 
 /**
  * For a sticker shown large on its own page, where a tap has nothing more to open: a long press shares it, with the
- * same buzz as a tile, and TalkBack offers it as [StickerGestures.SHARE].
+ * same buzz as a tile, and TalkBack offers it as [StickerGestures.SHARE]. [onTap] plays the sound of one that has a sound.
  */
 @Composable
-internal fun Modifier.holdToShare(onShare: () -> Unit): Modifier {
+internal fun Modifier.holdToShare(onTap: (() -> Unit)? = null, onShare: () -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
     val heldToShare = LocalHeldToShare.current
     val share by rememberUpdatedState({ heldToShare(); onShare() })
+    val tap by rememberUpdatedState(onTap)
     return pointerInput(haptics) {
-        detectTapGestures(onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); share() })
+        detectTapGestures(onTap = { tap?.invoke() }, onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); share() })
     }.semantics(mergeDescendants = true) { onLongClick(StickerGestures.SHARE) { share(); true } }
 }
 
@@ -234,17 +239,22 @@ fun Badge(text: String, color: Color = MaterialTheme.sd.ink.copy(alpha = 0.82f),
 /** What TalkBack says for the round badges on a [StickerTile]. */
 object TileBadges {
     const val MOVING = "Moving"
+    const val SOUND = "With sound"
     const val LIKED = "Liked"
 }
 
-/** An 18 dp round badge with a 12 dp icon for a tile's corner, where a word would cover the art. */
+/** A 20 dp round badge with a 14 dp icon for a tile's corner, where a word would cover the art. */
 @Composable
 fun IconBadge(icon: ImageVector, description: String, color: Color = MaterialTheme.sd.ink.copy(alpha = 0.82f),
               tint: Color = MaterialTheme.sd.onInk) {
-    Box(Modifier.size(18.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-        Icon(icon, description, Modifier.size(12.dp), tint = tint)
+    Box(Modifier.size(20.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(14.dp), tint = tint)
     }
 }
+
+/** The tiles' speaker mark beside a pack's name. The line under the name says it in words, so it is silent to TalkBack. */
+@Composable
+internal fun SoundMark(modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { IconBadge(DockIcons.Sound, TileBadges.SOUND) }
 
 /** What a tap and a long press on a [PackCard] do, as TalkBack says them. */
 object PackGestures {
@@ -292,11 +302,17 @@ fun PackCard(
             ) {
                 if (selected) Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
+            val sound = pack.id in LocalSoundMarks.current.packs
             Column(Modifier.weight(1f)) {
-                Text(pack.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(pack.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    if (sound) SoundMark()
+                }
                 Text(buildString {
                     append("${pack.count} ${stickerWord(pack.count)}")
                     if (pack.kind == StickerKind.ANIMATED) append(" · moving")
+                    if (sound) append(" · with sound")
                     if (pack.rating == Rating.ADULT) append(" · 18+")
                     if (pack.vault) append(" · vault")
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stickerdock.core.Formats
+import app.stickerdock.core.SoundRules
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.DiscoverSearch
@@ -81,6 +82,7 @@ import app.stickerdock.discover.StickerTwins
 import app.stickerdock.host.Prefs
 import app.stickerdock.library.Origin
 import app.stickerdock.library.StickerItem
+import app.stickerdock.library.StickerSound
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -243,6 +245,46 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
         forYou = ForYouPick(row.terms, includeAdult, row.stickers)
     }
 
+    /** Stickers that have a sound, best first, for Discover's own row of them; empty until Discover has answered. */
+    internal var sounds by mutableStateOf<List<RemoteSticker>>(emptyList())
+        private set
+
+    private var soundsLoadedAt = 0L
+
+    /** Keeps the row while it is recent ([maxAge] at [now]), unless [fresh] is asked for. Offline, what is there stays. */
+    internal suspend fun loadSounds(now: Long, maxAge: Long, fresh: Boolean) {
+        if (!fresh && sounds.isNotEmpty() && now - soundsLoadedAt < maxAge) return
+        sounds = try {
+            search.feed(includeAdult = false, motion = MotionFilter.SOUND, limit = SOUND_ROW)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        }
+        soundsLoadedAt = now
+    }
+
+    // The sounds heard last, so that a second tap plays at once.
+    private val heard = LinkedHashMap<Triple<String, String?, String?>, StickerSound>()
+
+    /** The sound of [sticker], checked like any download; null when it can't be had. */
+    internal suspend fun sound(sticker: RemoteSticker): StickerSound? {
+        val key = Triple(sticker.id, sticker.soundPath, sticker.soundSha256)
+        heard[key]?.let { return it }
+        val bytes = try {
+            client.downloadSound(sticker)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        }
+        val info = SoundRules.inspect(bytes) ?: return null
+        val sound = StickerSound(sticker.id, sticker.soundSha256.orEmpty(), info.format, info.durationMs, bytes)
+        heard[key] = sound
+        while (heard.size > SOUNDS_KEPT) heard.remove(heard.keys.first())
+        return sound
+    }
+
     /** "Top this week", or the month while a week holds too little; null until Discover has answered. */
     internal var top by mutableStateOf<TopPicks?>(null)
         private set
@@ -345,6 +387,8 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
 
     private companion object {
         const val KEPT = 200
+        const val SOUND_ROW = 24
+        const val SOUNDS_KEPT = 12
         const val THUMBS = 5
         /** Requests the twins may cost: one for each of the most used stickers that came from Discover. */
         const val TWIN_LOOKUPS = 4
@@ -421,9 +465,9 @@ internal object TypeChipText {
 }
 
 /**
- * Still or moving as one chip at the head of the topics (screen review 9 Dec: four rows of controls came before the
- * first sticker). It reads "Type" until a choice narrows the lists, then shows that choice; a tap lists all
- * three, as the Type chip in Sticker.ly's filter band does.
+ * Still, moving or with sound, as one chip at the head of the topics (screen review 9 Dec: four rows of controls came before the
+ * first sticker). It reads "Type" until a choice narrows the lists, then shows that choice; a tap lists them
+ * all, as the Type chip in Sticker.ly's filter band does.
  */
 @Composable
 internal fun TypeChip(selected: MotionFilter, onSelect: (MotionFilter) -> Unit, modifier: Modifier = Modifier) {
@@ -670,6 +714,7 @@ internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineSc
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(pack.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (pack.hasSound) SoundMark(Modifier.padding(start = 6.dp).align(Alignment.CenterVertically))
                         if (age != null) Text(age, Modifier.padding(start = Spacing.sm, bottom = 1.dp),
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -691,10 +736,11 @@ internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineSc
     }
 }
 
-/** "12 stickers · Still · Office · 18+": count, motion, category and the 18+ mark, in one line. */
+/** "12 stickers · Moving · With sound · Office · 18+": count, motion, sound, category and the 18+ mark, in one line. */
 internal fun packMeta(pack: RemotePack, count: Int = pack.stickerCount): String = buildString {
     append("$count ${stickerWord(count)}")
     append(if (pack.animated) " · Moving" else " · Still")
+    if (pack.hasSound) append(" · With sound")
     pack.category?.let { append(" · ").append(categoryLabel(it)) }
     if (pack.adult) append(" · 18+")
 }

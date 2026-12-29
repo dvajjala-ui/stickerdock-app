@@ -79,6 +79,7 @@ import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.host.HostActions
 import app.stickerdock.host.ReplyShare
 import app.stickerdock.library.Library
+import app.stickerdock.library.SoundMarks
 import app.stickerdock.library.StickerItem
 import app.stickerdock.sync.LikeCounts
 import app.stickerdock.sync.SyncManager
@@ -132,11 +133,12 @@ class AppModel(val host: HostActions, val library: Library, val discover: Discov
         host.prefs.putString("liked_packs", likedPackIds.joinToString(","))
     }
 
-    var defaultAvatar by mutableStateOf(ProfileAvatars.current(host.prefs))
+    var defaultAvatar by mutableStateOf(profilePortrait(host.prefs))
         private set
 
     fun cycleDefaultAvatar() {
-        defaultAvatar = ProfileAvatars.next(host.prefs, defaultAvatar)
+        defaultAvatar = nextPortrait(defaultAvatar)
+        host.prefs.putString(PROFILE_PORTRAIT, defaultAvatar.toString())
     }
 
     fun model(item: StickerItem): Any = localModel(library.files.path(item.id))
@@ -345,8 +347,9 @@ fun StickerDockRoot(
             }
         }
         val heldToShare = remember(app) { { app.noteHeldToShare() } }
+        val soundMarks by remember(library) { library.soundMarksFlow() }.collectAsState(SoundMarks())
         CompositionLocalProvider(LocalSnackbar provides snackbar, LocalReduceMotion provides app.reduceMotion,
-            LocalHeldToShare provides heldToShare, LocalAppScope provides scope) {
+            LocalHeldToShare provides heldToShare, LocalAppScope provides scope, LocalSoundMarks provides soundMarks) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             NavHost(nav, startDestination = startDestination) {
                 composable<WelcomeRoute> {
@@ -421,7 +424,7 @@ fun StickerDockRoot(
                             onOpenSettings = openSettings, onOpenLibrary = { showHome(HomeTab.MINE) })
                     }
                 }
-                if (AppFeatureVisibility.FIND_DUPLICATES) {
+                if (FeatureReady.FIND_DUPLICATES) {
                     composable<DuplicatesRoute> { DuplicatesScreen(app, onBack = goBack) }
                 }
                 composable<WhatsNewRoute> { WhatsNewScreen(app, onBack = goBack) }

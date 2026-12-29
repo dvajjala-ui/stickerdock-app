@@ -4,12 +4,14 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -18,7 +20,9 @@ import androidx.lifecycle.lifecycleScope
 import app.stickerdock.android.AppGraph
 import app.stickerdock.core.SoundRules
 import app.stickerdock.host.SoundWork
+import app.stickerdock.library.StickerSound
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -30,8 +34,12 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
 
     private val _work = MutableStateFlow<SoundWork>(SoundWork.None)
     val work: StateFlow<SoundWork> = _work
+    private val _playing = MutableStateFlow<String?>(null)
+    /** The sticker whose sound plays now. */
+    val playing: StateFlow<String?> = _playing
     @Volatile private var order = Order.DROP
     private var player: MediaPlayer? = null
+    private var playback: Job? = null
     private var waiting: String? = null
 
     private val microphone = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -40,6 +48,10 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
         else if (id != null) startRecording(id)
     }
     private val file = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = waiting; waiting = null
+        if (uri != null && id != null) make(id) { SoundMaker.fromMedia(activity, uri) }
+    }
+    private val video = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val id = waiting; waiting = null
         if (uri != null && id != null) make(id) { SoundMaker.fromMedia(activity, uri) }
     }
@@ -69,35 +81,65 @@ class SoundDesk(private val activity: ComponentActivity, private val graph: AppG
     fun pick(stickerId: String) {
         if (_work.value != SoundWork.None) return
         waiting = stickerId
+        // Videos stay in the list: a voice note is often saved as one.
         runCatching { file.launch(arrayOf("audio/*", "video/*")) }
             .onFailure { waiting = null; say("This phone has no app to choose a sound with") }
+    }
+
+    /** The phone's own gallery, where a recording is found by its picture. */
+    fun pickVideo(stickerId: String) {
+        if (_work.value != SoundWork.None) return
+        waiting = stickerId
+        runCatching { video.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+            .onFailure { waiting = null; say("This phone has no app to choose a video with") }
     }
 
     fun finish() { if (order == Order.RECORD) order = Order.KEEP }
 
     fun leave() {
         order = Order.DROP
-        player?.release(); player = null
+        silence()
     }
 
-    fun play(stickerId: String) {
+    private fun silence() {
+        playback?.cancel()
+        playback = null
         player?.release(); player = null
-        activity.lifecycleScope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { graph.library.sound(stickerId)?.let { SoundFiles.file(activity, it) } }.getOrNull() }
+        _playing.value = null
+    }
+
+    fun play(stickerId: String) = play(stickerId) { graph.library.sound(stickerId) }
+
+    fun hear(sound: StickerSound) = play(sound.stickerId) { sound }
+
+    private fun play(stickerId: String, find: () -> StickerSound?) {
+        silence()
+        _playing.value = stickerId
+        playback = activity.lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { find()?.let { SoundFiles.file(activity, it) } }.getOrNull() }
             if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch // left meanwhile
-            player?.release() // a second tap meanwhile
             player = file?.let { runCatching { started(it.path) }.getOrNull() }
-            if (player == null) say("This sound can't be played")
+            if (player == null) {
+                _playing.value = null
+                return@launch say("This sound can't be played")
+            }
+            if (activity.getSystemService(AudioManager::class.java)?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+                say("The media volume is off. Turn it up to listen.")
+            }
         }
     }
 
     private fun started(path: String): MediaPlayer = MediaPlayer().apply {
-        try { setDataSource(path); prepare(); start() } catch (e: Exception) { release(); throw e }
+        try {
+            setDataSource(path)
+            setOnCompletionListener { if (player === it) silence() }
+            prepare(); start()
+        } catch (e: Exception) { release(); throw e }
     }
 
     @SuppressLint("MissingPermission") // asked for in record()
     private fun startRecording(stickerId: String) {
-        player?.release(); player = null
+        silence()
         order = Order.RECORD
         _work.value = SoundWork.Recording(stickerId, 0)
         activity.lifecycleScope.launch {

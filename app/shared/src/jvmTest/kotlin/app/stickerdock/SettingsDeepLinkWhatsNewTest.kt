@@ -79,15 +79,15 @@ class DeepLinkTest {
 }
 
 class SettingsLayoutTest {
-    private fun rows(vaultOpen: Boolean = true, canExportVault: Boolean = true, canAutoTag: Boolean = true) =
-        SettingsLayout.sections(vaultOpen, canExportVault, canAutoTag)
+    private fun rows(vaultOpen: Boolean = true, canExportVault: Boolean = true, canAutoTag: Boolean = true, existingSync: Boolean = false) =
+        SettingsLayout.sections(vaultOpen, canExportVault, canAutoTag, existingSync)
 
     @Test fun groupsMatchTheBriefInOrder() {
         assertEquals(listOf("Account", "Appearance", "Privacy", "Notifications", "WhatsApp setup", "Library", "Help"), rows().map { it.group.title })
         assertTrue(rows().all { it.rows.isNotEmpty() })
     }
 
-    @Test fun everyExistingSettingStaysReachable() {
+    @Test fun readySettingsStayReachable() {
         val all = rows().flatMap { it.rows }.toSet()
         listOf(
             SettingId.BACKUP_EXPORT, SettingId.BACKUP_RESTORE, SettingId.BACKUP_VAULT, SettingId.VAULT, SettingId.ADULT,
@@ -95,7 +95,13 @@ class SettingsLayoutTest {
             SettingId.AUTO_TAG, SettingId.DIAGNOSTICS, SettingId.WHATS_NEW, SettingId.THEME,
             SettingId.HOME_CARDS,
         ).forEach { assertTrue(it in all, "$it missing") }
-        assertEquals(all.size, rows().sumOf { it.rows.size })   // each visible row in exactly one group
+        assertEquals(SettingId.entries.toSet() - setOf(SettingId.NOTIFY_DIGEST, SettingId.DUPLICATES, SettingId.SYNC), all)
+        assertEquals(all.size, rows().sumOf { it.rows.size })
+    }
+
+    @Test fun existingSyncUsersCanStillManageSyncAndRetrieveBackups() {
+        assertFalse(SettingId.SYNC in rows().flatMap { it.rows })
+        assertTrue(SettingId.SYNC in rows(existingSync = true).flatMap { it.rows })
     }
 
     @Test fun unfinishedFeaturesAreHidden() {

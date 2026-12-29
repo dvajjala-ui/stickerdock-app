@@ -36,27 +36,40 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.stickerdock.core.DeepLinkInbox
+import app.stickerdock.core.OggOpus
+import app.stickerdock.core.Sha256
 import app.stickerdock.db.StickerDatabase
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.SearchHistory
 import app.stickerdock.host.HostActions
 import app.stickerdock.host.ImportProgress
 import app.stickerdock.host.Prefs
+import app.stickerdock.host.SoundWork
 import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
 import app.stickerdock.library.Library
 import app.stickerdock.library.StickerFiles
+import app.stickerdock.library.StickerFilter
+import app.stickerdock.library.StickerSound
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.DiscoverPackPage
 import app.stickerdock.ui.DiscoverStickerPage
+import app.stickerdock.ui.ListenText
+import app.stickerdock.ui.SoundText
 import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerDockTheme
 import app.stickerdock.ui.StickerGestures
+import app.stickerdock.ui.TileBadges
 import app.stickerdock.ui.TypeChipText
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import app.stickerdock.ui.TopText
 import app.stickerdock.ui.WallText
 import app.stickerdock.ui.DiscoverScreen
@@ -103,6 +116,8 @@ class DiscoverFlowTest {
         @Volatile var moving = false
         /** More than nought: the feed holds this many stickers, "Wall 1" onwards, in pages. */
         @Volatile var wall = 0
+        /** "Sticker 2" and the pack it is in have a sound. */
+        @Volatile var sound = false
         /** Draws real-looking pictures, for the screenshots. */
         @Volatile var art = false
         /** Every request, as `path?query`. */
@@ -118,6 +133,11 @@ class DiscoverFlowTest {
                 "tags":["office","monday"],"credit":{"site":"Imgflip","url":"https://imgflip.com/i/$i"}}"""
         }
         private val movingStickers get() = stickers.replace("\"caption\":\"Sticker 2\"", "\"kind\":\"animated\",\"caption\":\"Sticker 2\"")
+
+        private val sounding = Json.parseToJsonElement(stickers).jsonArray[1].jsonObject.let { row ->
+            JsonObject(row + mapOf("sound_path" to JsonPrimitive("2.opus"), "sound_sha256" to JsonPrimitive(Sha256.hex(OPUS)),
+                "sound_ms" to JsonPrimitive(920), "sound_format" to JsonPrimitive("opus"))).toString()
+        }
 
         private fun wallPage(query: String): String {
             fun number(name: String, or: Int) = Regex("(?:^|&)$name=(\\d+)").find(query)?.groupValues?.get(1)?.toInt() ?: or
@@ -169,6 +189,7 @@ class DiscoverFlowTest {
                 if (exchange.requestMethod == "POST") posted += path to body
                 val answer = newer(path, body)
                 when {
+                    "/sounds/" in path -> exchange.send(200, "audio/ogg", OPUS)
                     path.startsWith("/storage/") && art -> exchange.send(200, "image/png", WallArt.png(path.substringAfterLast('/').filter(Char::isDigit).toInt()))
                     path.startsWith("/storage/") ->
                         exchange.send(200, "image/webp", TestWebp.vp8(salt = path.substringAfterLast('/').first().digitToInt()))
@@ -176,6 +197,7 @@ class DiscoverFlowTest {
                     answer != null -> exchange.json(answer)
                     path == "/rest/v1/discover_packs" -> exchange.json(packs(query))
                     path == "/rest/v1/discover_stickers" -> exchange.json(when {
+                        "sound_path=" in query -> if (sound) "[$sounding]" else "[]"
                         wall > 0 -> wallPage(query)
                         "kind=eq.animated" in query -> "[]"
                         else -> if (moving) movingStickers else stickers
@@ -204,6 +226,17 @@ class DiscoverFlowTest {
         /** What reached the share sheet, one entry per sticker shared. */
         val shared = CopyOnWriteArrayList<ByteArray>()
         override fun shareStickerBytes(bytes: ByteArray) { shared += bytes }
+        /** The stickers whose sound was heard. */
+        val heard = CopyOnWriteArrayList<String>()
+        var keep: (String) -> Unit = {}
+        override val canMakeSounds = true
+        override val canPlaySounds = true
+        override val soundPlaying = MutableStateFlow<String?>(null)
+        override val soundWork = MutableStateFlow<SoundWork>(SoundWork.None)
+        override fun hearSound(sound: StickerSound) { heard += sound.stickerId; soundPlaying.value = sound.stickerId }
+        override fun leaveSound() { soundPlaying.value = null; soundWork.value = SoundWork.None }
+        override fun recordSound(stickerId: String) { soundWork.value = SoundWork.Recording(stickerId, 1_000) }
+        override fun finishRecording() { soundWork.value.stickerId?.let(keep); soundWork.value = SoundWork.None }
         override val whatsApp = MutableStateFlow(WhatsAppState(listOf(
             WhatsAppTarget("0:com.whatsapp", "WhatsApp", "com.whatsapp", 0, TargetKind.WHATSAPP, ready = true))))
         override val importProgress = MutableStateFlow<ImportProgress?>(null)
@@ -460,6 +493,51 @@ class DiscoverFlowTest {
         peek()
         onAllNodes(hasContentDescription("Sticker 1") and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
         waitFor("Report this sticker")
+    }
+
+    /** Task 38, owner 28 Dec: voice stickers are easy to find, and a voice of one's own is four taps away. */
+    @Test fun stickersWithSoundHaveTheirOwnRowAndAreHeardOnATap() = flow { feed, host, _ ->
+        feed.sound = true
+        openDiscover()
+        waitFor(WallText.SOUNDS, substring = false)
+        assertTrue(top("Sticker 1") < top(WallText.SOUNDS), "stickers come before the first strip")
+        assertTrue(host.heard.isEmpty(), "nothing plays by itself")
+        // The row's tile says it has a sound; it opens the page like any other.
+        val tile = hasContentDescription("Sticker 2") and hasContentDescription(TileBadges.SOUND) and hasClickAction()
+        await("the tile with a sound") { onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(tile).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(ListenText.listen(920), substring = false)
+        assertTrue(shows(ListenText.NOT_WITH_SEND, substring = false))
+        assertTrue(host.heard.isEmpty(), "opening the page plays nothing")
+        tap(ListenText.listen(920), substring = false)
+        waitFor(ListenText.STOP, substring = false)
+        assertEquals(1, host.heard.size)
+        tap(ListenText.STOP, substring = false)
+        waitFor(ListenText.listen(920), substring = false)
+        tap(ListenText.listen(920), substring = false)
+        waitFor(ListenText.STOP, substring = false)
+        assertEquals(1, feed.seen.count { "/sounds/" in it }, "a sound heard twice is downloaded once")
+        tapDescribed("Back")
+        waitFor(TypeChipText.TYPE, substring = false)
+        assertNull(host.soundPlaying.value, "leaving the page stops the sound")
+    }
+
+    @Test fun aVoiceIsFourTapsAwayFromAnyStickerOnDiscover() = flow { _, host, library ->
+        host.keep = { id -> assertNull(library.setSound(id, OPUS)) }
+        openDiscover()
+        assertFalse(shows(WallText.SOUNDS, substring = false), "no row without stickers with a sound")
+        tapTile("Sticker 1")                                    // 1
+        waitFor("Report this sticker")
+        assertFalse(shows(ListenText.LISTEN))
+        tap(SoundText.ADD, substring = false)                   // 2
+        waitFor(SoundText.EMPTY, substring = false)
+        tap(SoundText.RECORD, substring = false)                // 3
+        waitFor("Recording 1.0 s", substring = false)
+        tap("Done", substring = false)                          // 4
+        waitFor("Sound · 0.9 s", substring = false)
+        val sticker = library.stickers(StickerFilter()).single()
+        assertEquals(Sha256.hex(OPUS), library.sound(sticker.id)!!.sha256)
+        assertTrue(shows("Add to WhatsApp"))
     }
 
     @Test fun theSwipeFollowsTheWallWhenAMovingStickerTookTheBigPlace() = flow { feed, _, _ ->
@@ -834,6 +912,8 @@ class DiscoverFlowTest {
     }
 
     private companion object {
+        /** A valid Ogg Opus sound of 0.92 s. */
+        val OPUS = OggOpus.write(List(46) { byteArrayOf(0x78, 1, 2) }, preSkip = 312)
         const val THIRD = """{"id":"55555555-5555-4555-8555-555555555555","title":"Chai break","category":"funny","sticker_count":3}"""
         const val PACK = "11111111-1111-4111-8111-111111111111"
         const val SECOND = "22222222-2222-4222-8222-222222222222"

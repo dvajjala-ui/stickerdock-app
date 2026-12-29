@@ -140,6 +140,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                   onOpenWhatsApp: (() -> Unit)? = null, onOpenRemotePack: ((RemotePack) -> Unit)? = null) {
     val library = app.library
     val host = app.host
+    val soundMarks = LocalSoundMarks.current
     val snackbar = LocalSnackbar.current
     var mode by rememberSaveable { mutableStateOf(LibraryMode.STICKERS) }
     var likedPacksOpen by rememberSaveable { mutableStateOf(false) }
@@ -166,7 +167,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     // Packs Sticker.ly and other sticker apps offer to WhatsApp; looked up each time the add sheet opens.
     var otherPacks by remember { mutableStateOf<List<app.stickerdock.host.OtherAppPack>>(emptyList()) }
     var showOtherPacks by remember { mutableStateOf(false) }
-    LaunchedEffect(showImport) { if (showImport) otherPacks = runCatching { host.otherAppPacks() }.getOrDefault(emptyList()) }
+    LaunchedEffect(showImport) { if (FeatureReady.OTHER_APP_PACKS && showImport) otherPacks = runCatching { host.otherAppPacks() }.getOrDefault(emptyList()) }
     var newPack by rememberSaveable { mutableStateOf(false) }
     var addToPack by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val focus = LocalFocusManager.current
@@ -245,7 +246,9 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     // Imports before 8 Dec left other apps' codes in pack names and repeated packs ("From WhatsApp 2" twice): offer
     // to tidy them, once per state of the mess (a new import that adds to it brings the offer back).
     val tidy by produceState<PackTidy.Summary?>(null, packs) {
-        value = withContext(Dispatchers.Default) { runCatching { library.importedPackTidy() }.getOrNull() }
+        if (FeatureReady.TIDY_PACKS) value = withContext(Dispatchers.Default) {
+            runCatching { library.importedPackTidy() }.getOrNull()
+        }
     }
     var dismissedTidy by remember { mutableStateOf(host.prefs.getString(KEY_TIDY_DISMISSED)) }
     var tidying by remember { mutableStateOf(false) }
@@ -388,7 +391,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         Column {
                             StickerTile(
                                 model = app.model(item), description = item.spokenName(packNames[item.id]), selected = picked,
-                                favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED,
+                                favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
                                 onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
                                 onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
                                 onLongClickLabel = if (selecting) null else StickerGestures.select(false),
@@ -402,7 +405,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         item(span = { GridItemSpan(maxLineSpan) }, key = "liked-discover-heading") { SectionRow("From Discover") }
                         items(likedFromDiscover, key = { "liked-discover-${it.id}" }) { sticker ->
                             StickerTile(app.discover.imageUrl(sticker.filePath), sticker.caption ?: "Sticker", favorite = true,
-                                animated = sticker.animated, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
+                                animated = sticker.animated, sound = sticker.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                                 onLike = { toggleRemoteLike(app, sticker) }, onClick = { onOpenRemoteSticker(sticker) },
                                 onLongClick = {
                                     if (!sharingLikedSticker) SendFirst.sendRemote(app, sticker, scope, snackbar) { sharingLikedSticker = it }
@@ -495,7 +498,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
         }
     }
 
-    if (showOtherPacks) OtherAppPacksSheet(otherPacks, onImport = { keys -> showOtherPacks = false; host.importOtherAppPacks(keys) },
+    if (FeatureReady.OTHER_APP_PACKS && showOtherPacks) OtherAppPacksSheet(otherPacks, onImport = { keys -> showOtherPacks = false; host.importOtherAppPacks(keys) },
         onDismiss = { showOtherPacks = false })
 
     if (newPack) NewPackDialog(app, onDone = { id -> newPack = false; id?.let(onOpenPack) })
@@ -885,7 +888,7 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
                     canDeleteForever = onRemoveFromPack == null, onDone = close)
             }
             // The vault never goes to WhatsApp, and only WhatsApp plays a sticker's sound.
-            if (!item.vault) StickerSoundCard(app.host, library, item.id)
+            if (!item.vault) StickerSoundCard(app.host, library, item.id, onAdd = { close(); SendFirst.addToTray(app, item.id, scope, snackbar) })
             // Naming is occasional work: keep the fields folded so the sticker and its actions fit on one screen.
             if (editing) {
                 OutlinedTextField(label, { label = it.take(Tags.MAX_LABEL) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)

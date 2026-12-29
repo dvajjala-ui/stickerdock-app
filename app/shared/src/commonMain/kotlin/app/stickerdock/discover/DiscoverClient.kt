@@ -315,9 +315,10 @@ class DiscoverSaver(private val library: Library, private val client: DiscoverCl
     /**
      * Gives a just-saved sticker its published sound, so its pack carries sound to WhatsApp. Best effort: a sound that
      * fails to download, or that WhatsApp would refuse, is simply left off and the sticker stays (the picture works alone).
+     * A sticker that has a sound keeps it: it may be the person's own voice, and saving again must not take that away.
      */
     private suspend fun attachSound(localId: String, remote: RemoteSticker) {
-        if (!remote.hasSound) return
+        if (!remote.hasSound || library.sound(localId) != null) return
         val bytes = try {
             client.downloadSound(remote)
         } catch (cancelled: CancellationException) {

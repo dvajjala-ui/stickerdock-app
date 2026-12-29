@@ -71,6 +71,7 @@ internal object WallText {
     const val PEEK = "Quick look"
     const val HINT = "Tap a sticker to open it. Hold it for a quick look."
     const val FRESH = "Fresh pack"
+    const val SOUNDS = "With sound"
     const val PACKS = "Packs"
     const val MORE = "More like this"
     const val REPORT = "Report"
@@ -128,12 +129,15 @@ private fun stripHeight(): Dp = 104.dp * LocalDensity.current.fontScale.coerceIn
 /** The coloured cell every strip starts with: it names the strip, and leads to all of it when there is more. */
 @Composable
 private fun StripLabel(title: String, sub: String?, color: Color, onColor: Color, action: String?, onClick: (() -> Unit)?,
-                       modifier: Modifier = Modifier) {
+                       modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Column(modifier.width(StripLabelWidth).background(color)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
             else Modifier.semantics(mergeDescendants = true) { heading() })
         .padding(Spacing.sm), verticalArrangement = Arrangement.SpaceBetween) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = onColor, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = onColor)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = onColor, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        }
         if (sub != null) Text(sub, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = onColor,
             overflow = TextOverflow.Ellipsis)
         else if (onClick != null) Icon(DockIcons.ChevronRight, null, Modifier.size(18.dp), tint = onColor)
@@ -170,13 +174,21 @@ internal fun TopStickersStrip(days: Int, stickers: List<RemoteSticker>, tile: @C
         StripLabel(TopText.stickers(days), null, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt, null, null, it)
     }, tile)
 
+/** The stickers people can hear in WhatsApp. The label carries the same speaker as the tiles, so the mark explains itself. */
+@Composable
+internal fun SoundStrip(stickers: List<RemoteSticker>, onSeeAll: () -> Unit, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
+    StickerStrip(stickers, ranked = false, label = {
+        StripLabel(WallText.SOUNDS, null, MaterialTheme.sd.ink, MaterialTheme.sd.onInk, "See all", onSeeAll, it, DockIcons.Sound)
+    }, tile)
+
 /**
  * A held sticker, large and playing: where it is from on top, and under it a plain list of what you may want to do. It stays
  * when the finger lifts, until something is done, Back, or a tap beside it. Send is first: a hold used to send at once.
+ * One with a sound plays it on a tap; the others open their page. [onVoice] is null where the phone can't make sounds.
  */
 @Composable
 internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, onOpen: () -> Unit, onSave: () -> Unit,
-                         onReport: () -> Unit, onDismiss: () -> Unit) {
+                         onReport: () -> Unit, onDismiss: () -> Unit, onVoice: (() -> Unit)? = null) {
     val reduceMotion = LocalReduceMotion.current
     val grow = remember { Animatable(if (reduceMotion) 1f else 0.88f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 700f)) }
@@ -185,11 +197,11 @@ internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: Coroutine
         val whole = Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.padding(vertical = Spacing.lg)
         if (low) Row(whole, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             PeekCard(app, sticker, onOpen, Modifier.width(260.dp))
-            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onDismiss)
+            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onVoice, onDismiss)
         } else Column(whole.fillMaxWidth(0.9f).widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // The picture gives way on a small screen; the list never does.
             PeekCard(app, sticker, onOpen, Modifier.weight(1f, fill = false).fillMaxWidth())
-            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onDismiss)
+            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onVoice, onDismiss)
         }
     }
 }
@@ -197,6 +209,7 @@ internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: Coroutine
 @Composable
 private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val listen = rememberListen(app, sticker)
     val source = listOfNotNull(creditLine(sticker.credit), "AI-generated".takeIf { sticker.aiGenerated }).joinToString(" · ")
     Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
         Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
@@ -207,17 +220,19 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 340.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
-            .background(wallTint()).clickable(role = Role.Button, onClickLabel = StickerGestures.OPEN, onClick = onOpen).padding(Spacing.sm),
+            .background(wallTint()).clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
+                onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
             contentAlignment = Alignment.Center) {
             AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.caption ?: "Sticker",
                 Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (listen != null) ListenPill(listen, sticker.soundMs, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
 @Composable
 private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, onOpen: () -> Unit, onSave: () -> Unit,
-                        onReport: () -> Unit, onDismiss: () -> Unit) {
+                        onReport: () -> Unit, onVoice: (() -> Unit)?, onDismiss: () -> Unit) {
     val snackbar = LocalSnackbar.current
     var sending by remember { mutableStateOf(false) }
     val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
@@ -236,6 +251,7 @@ private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineS
         PeekAction(if (liked == true) DockIcons.HeartFilled else DockIcons.Heart, if (liked == true) "Unlike" else "Like", enabled = liked != null) {
             toggleRemoteLike(app, sticker)
         }
+        if (onVoice != null) PeekAction(DockIcons.Mic, SoundText.ADD, onClick = onVoice)
         PeekAction(DockIcons.Similar, WallText.MORE, onClick = onOpen)
         PeekAction(FlagIcon, WallText.REPORT, onClick = onReport)
     }

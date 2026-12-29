@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -75,6 +76,8 @@ internal fun ProfileScreen(
     onOpenPackHistory: (() -> Unit)? = null,
     creatorPanel: (@Composable () -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val sd = MaterialTheme.sd
     val includeAdult = app.adultEnabled
     val packs by remember(includeAdult) { app.library.packsFlow(includeAdult) }.collectAsState(emptyList())
     val likedIds by remember(includeAdult) { app.library.likedDiscoverIdsFlow(includeAdult) }.collectAsState(null)
@@ -87,11 +90,13 @@ internal fun ProfileScreen(
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(sd.volt.copy(alpha = 0.24f), colors.background)))
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Avatar(app, size = 64.dp)
+            Avatar(app, size = 76.dp)
             Column(Modifier.weight(1f)) {
                 Text(app.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -120,11 +125,11 @@ internal fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, onOpenWhatsApp)
             ProfileRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Sparkle, onFindReply)
-            onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
+            if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
             ProfileRow("Settings", "Theme, backup, 18+", DockIcons.Settings, onOpenSettings)
             creatorPanel?.invoke()
         }
-        if (AppFeatureVisibility.STICKER_TWINS && app.discover.configured) TwinsSection(app, onOpenRemoteSticker,
+        if (FeatureReady.STICKER_TWINS && app.discover.configured) TwinsSection(app, onOpenRemoteSticker,
             Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md))
     }
 
@@ -180,7 +185,7 @@ private fun TwinsSection(app: AppModel, onOpen: (RemoteSticker) -> Unit, modifie
                     }
                     TwinHalf("Twin") {
                         StickerTile(app.discover.imageUrl(twin.filePath), twin.caption ?: "Sticker", Modifier.size(84.dp),
-                            animated = twin.animated, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
+                            animated = twin.animated, sound = twin.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                             onSave = { SendFirst.saveRemote(app, twin, scope, snackbar) },
                             onClick = { ui.keep(twin); onOpen(twin) },
                             onLongClick = { if (!sending) SendFirst.sendRemote(app, twin, scope, snackbar) { sending = it } })
@@ -199,24 +204,25 @@ private fun TwinHalf(label: String, sticker: @Composable () -> Unit) {
     }
 }
 
-/** Circular avatar: a chosen photo or an original illustration. Tapping it opens the photo picker. */
+/** A local illustration by default. Tap it to meet the next character, or tap a photo to replace it. */
 @Composable
 private fun Avatar(app: AppModel, size: Dp) {
     val colors = MaterialTheme.colorScheme
-    val avatar by app.host.avatar.collectAsState()
-    Box(Modifier.size(size).semantics(mergeDescendants = true) { contentDescription = "Change profile photo" }
-        .clickable(role = Role.Button) { app.host.pickAvatar() }) {
-        Box(Modifier.fillMaxSize().clip(CircleShape), contentAlignment = Alignment.Center) {
-            val path = avatar
-            if (path != null) {
-                AsyncImage(localModel(path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            } else {
-                DefaultAvatar(app.defaultAvatar, Modifier.fillMaxSize())
-            }
+    val path by app.host.avatar.collectAsState()
+    Box(Modifier.size(size).semantics(mergeDescendants = true) {
+        contentDescription = if (path == null) "Change illustration" else "Change profile photo"
+    }.clickable(role = Role.Button) {
+        if (path != null) app.host.pickAvatar()
+        else app.cycleDefaultAvatar()
+    }) {
+        Box(Modifier.fillMaxSize().clip(CircleShape)) {
+            val photo = path
+            if (photo == null) ProfilePortrait(app.defaultAvatar, Modifier.fillMaxSize())
+            else AsyncImage(localModel(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(colors.surface)
             .padding(4.dp), contentAlignment = Alignment.Center) {
-            Icon(DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
+            Icon(if (path == null) DockIcons.ChevronRight else DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -286,7 +292,7 @@ private fun EditProfileDialog(app: AppModel, onDismiss: () -> Unit) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done))
                 TextButton({ app.host.pickAvatar(); onDismiss() }) { Text(if (avatar == null) "Add photo" else "Change photo") }
                 if (avatar != null) TextButton({ app.host.removeAvatar() }) { Text("Remove photo") }
-                else TextButton({ app.cycleDefaultAvatar(); onDismiss() }) { Text("Try another avatar") }
+                else TextButton({ app.cycleDefaultAvatar(); onDismiss() }) { Text("Try another illustration") }
             }
         },
         confirmButton = { TextButton({ app.setName(text); onDismiss() }) { Text("Save") } },

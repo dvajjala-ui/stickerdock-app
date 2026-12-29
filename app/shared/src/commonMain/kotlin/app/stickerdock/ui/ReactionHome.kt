@@ -168,7 +168,7 @@ internal fun ReactionHome(
     }
     // Once a week (TODO 13): what you used and saved, and your most used stickers. Closes for the week with its X.
     var week by remember { mutableStateOf<StickerWeek?>(null) }
-    LaunchedEffect(adult) {
+    if (FeatureReady.WEEKLY_RECAP) LaunchedEffect(adult) {
         week = withContext(Dispatchers.Default) { WeeklyRecap.load(prefs, app.library, adult) }
     }
 

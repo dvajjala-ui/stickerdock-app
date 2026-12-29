@@ -176,6 +176,15 @@ class HomeAndDiscoverModelTest {
         assertEquals(listOf("block-s1"), keys(emptyList(), 2))
     }
 
+    @Test fun stickersWithSoundStandOnTheFirstScreenAndMoveNoStrip() {
+        fun items(sounds: Boolean, count: Int = 24) = discoverItems(listOf(pack("a")), stickers(count), false, null, forYou = true, hint = true, sounds = sounds)
+            .map { it.key }.map { if (it.startsWith("block")) "wall" else it }
+        assertEquals(listOf("wall", "wall", "sounds", "hint", "wall", "wall", "for-you"), items(sounds = true).take(7))
+        assertEquals(items(sounds = false), items(sounds = true) - "sounds", "without it nothing else changes")
+        assertEquals(listOf("wall", "sounds"), items(sounds = true, count = 2).take(2), "a short wall still has the row")
+        assertFalse("sounds" in discoverItems(emptyList(), stickers(9), searching = true, featured = null, forYou = false, sounds = true).map { it.key })
+    }
+
     @Test fun aStripThatArrivesLateMovesNoOtherStrip() {
         val packs = (1..8).map { pack("p$it") }
         fun places(forYou: Boolean, top: Boolean) = keys(packs, 120, forYou, top, if (top) listOf(pack("p2"), pack("x"), pack("y")) else emptyList(), more = true)
