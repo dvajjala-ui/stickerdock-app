@@ -21,10 +21,11 @@ import androidx.compose.ui.unit.dp
 
 /**
  * What lies over a moving sticker's frames: words, emoji and lines, with the steps to undo. Both phones' video makers use
- * this one, and it is kept when Android closes the screen in the background (without the steps).
+ * this one, and it is kept when Android closes the screen in the background (without the steps). [start] is what a sticker
+ * opened again already had.
  */
 @Stable
-class ClipEdit(recipe: CreateRecipe = CreateRecipe(), drawing: Boolean = false) {
+class ClipEdit(private val start: CreateRecipe = CreateRecipe(), recipe: CreateRecipe = start, drawing: Boolean = false) {
     var recipe by mutableStateOf(recipe)
         private set
     var drawing by mutableStateOf(drawing)
@@ -32,7 +33,7 @@ class ClipEdit(recipe: CreateRecipe = CreateRecipe(), drawing: Boolean = false) 
     private val history = StickerEditHistory<CreateRecipe>()
 
     /** Whether there is anything on the clip that would be lost. */
-    val changed get() = recipe != CreateRecipe()
+    val changed get() = recipe != start
     val canUndo get() = history.canUndo
     val canRedo get() = history.canRedo
 
@@ -66,10 +67,10 @@ class ClipEdit(recipe: CreateRecipe = CreateRecipe(), drawing: Boolean = false) 
     }
 
     companion object {
-        val Saver = listSaver<ClipEdit, Any>(
+        fun saver(start: CreateRecipe = CreateRecipe()) = listSaver<ClipEdit, Any>(
             save = { edit -> edit.recipe.let { listOf(it.caption, it.captionAtTop, it.captionScale, it.captionStyle, it.captionFont, it.captionX, it.captionY,
                 Pen.encode(it.lines), PlacedEmoji.encode(it.emojis), SecondLine.encode(it.second), edit.drawing) } },
-            restore = { ClipEdit(CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, captionStyle = it[3] as Int, captionFont = it[4] as Int,
+            restore = { ClipEdit(start, CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, captionStyle = it[3] as Int, captionFont = it[4] as Int,
                 captionX = it[5] as Float, captionY = it[6] as Float, lines = Pen.decode(it[7] as String), emojis = PlacedEmoji.decode(it[8] as String),
                 second = SecondLine.decode(it[9] as String)), it[10] as Boolean) },
         )
@@ -77,7 +78,7 @@ class ClipEdit(recipe: CreateRecipe = CreateRecipe(), drawing: Boolean = false) 
 }
 
 @Composable
-fun rememberClipEdit(): ClipEdit = rememberSaveable(saver = ClipEdit.Saver) { ClipEdit() }
+fun rememberClipEdit(start: CreateRecipe = CreateRecipe()): ClipEdit = rememberSaveable(saver = ClipEdit.saver(start)) { ClipEdit(start) }
 
 /** Drags what lies on the clip; [words] and [second] are where the two lines stand, null without them. */
 @Composable

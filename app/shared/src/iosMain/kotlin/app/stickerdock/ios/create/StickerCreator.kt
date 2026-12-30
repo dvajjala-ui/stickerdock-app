@@ -6,6 +6,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
+import app.stickerdock.create.ClipLoad
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.Drafts
 import app.stickerdock.create.EditFile
@@ -42,7 +43,7 @@ internal object StickerCreator {
 
     fun video(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         MediaPick.moving(presenter) { picked ->
-            open(presenter, onDone) { tools, done, close -> VideoCreatorScreen(tools, { MediaPick.loadClip(picked) }, { b, c -> done(b, c, null) }, close) }
+            open(presenter, onDone) { tools, done, close -> ClipScreen(tools, { MediaPick.loadClip(picked) }, done, close) }
         }
     }
 
@@ -55,6 +56,21 @@ internal object StickerCreator {
         fun read(picture: ByteArray?): (suspend () -> PhotoLoad)? = picture?.let { bytes -> { withContext(StickerWork) { Pictures.photo(bytes.toNSData()) } } }
         val load = read(file.picture)
         open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load, done, close, drafts, file.edit, read(file.second)) }
+    }
+
+    /** The same for a moving sticker; [sound] says that it has one. */
+    fun clipAgain(presenter: Presenter, file: EditFile, sound: Boolean, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+        val load: suspend () -> ClipLoad = {
+            withContext(StickerWork) { file.picture?.let { GifClip.open(it.toNSData()) } ?: ClipLoad.Failed(CreateText.CANT_EDIT) }
+        }
+        open(presenter, onDone) { tools, done, close -> ClipScreen(tools, load, done, close, file.edit, sound) }
+    }
+
+    @Composable
+    private fun ClipScreen(tools: CreatorTools, load: suspend () -> ClipLoad, done: (ByteArray, String, EditFile?) -> Unit, close: () -> Unit,
+                           again: SavedEdit? = null, sound: Boolean = false) {
+        val kept = remember { arrayOfNulls<EditFile>(1) }
+        VideoCreatorScreen(tools, load, { sticker, words -> done(sticker, words, kept[0]) }, close, again, sound) { kept[0] = it }
     }
 
     @Composable

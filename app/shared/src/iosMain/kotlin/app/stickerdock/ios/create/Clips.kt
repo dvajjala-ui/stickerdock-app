@@ -3,12 +3,14 @@
 package app.stickerdock.ios.create
 
 import androidx.compose.ui.graphics.ImageBitmap
+import app.stickerdock.create.ClipAgain
 import app.stickerdock.create.ClipLoad
 import app.stickerdock.create.ClipMath
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.MovingClip
 import app.stickerdock.create.StickerWork
 import app.stickerdock.ios.Dirs
+import app.stickerdock.ios.toByteArray
 import kotlin.concurrent.Volatile
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.BetaInteropApi
@@ -62,7 +64,7 @@ internal class VideoClip private constructor(asset: AVURLAsset, override val dur
 }
 
 /** A GIF or animated WebP in the video creator: the frame showing at a moment is its picture for that moment. */
-internal class GifClip(private val animation: AnimatedPicture) : MovingClip {
+internal class GifClip(private val animation: AnimatedPicture, override val file: ByteArray?) : MovingClip {
     override val durationMs = animation.durations.sumOf { it.toLong() }
     override fun frame(ms: Long, side: Int, exact: Boolean) = animation.frame(ClipMath.frameAt(ms, animation.durations), side)
 
@@ -74,7 +76,7 @@ internal class GifClip(private val animation: AnimatedPicture) : MovingClip {
     companion object {
         fun open(data: NSData): ClipLoad {
             val animation = AnimatedPicture.open(data) ?: return ClipLoad.Failed("That picture doesn't move. Pick a GIF or a video.")
-            return checked(GifClip(animation))
+            return checked(GifClip(animation, if (data.length.toLong() <= ClipAgain.MAX_BYTES) data.toByteArray() else null))
         }
     }
 }

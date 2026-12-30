@@ -16,6 +16,7 @@ import app.stickerdock.host.ReplyShare
 import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
+import app.stickerdock.create.ClipAgain
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.DraftText
 import app.stickerdock.create.Drafts
@@ -276,7 +277,13 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
     override fun editSticker(stickerId: String) {
         scope.launch {
             val file = withContext(Dispatchers.Default) { library.edit(stickerId) }
-            if (file == null) showMessage(CreateText.CANT_EDIT) else StickerCreator.again(presenter, file, drafts(resumed = false), ::saveCreated)
+            if (file == null) showMessage(CreateText.CANT_EDIT)
+            else if (file.edit.moving) {
+                val sound = withContext(Dispatchers.Default) { library.sound(stickerId) }
+                StickerCreator.clipAgain(presenter, file, sound != null) { bytes, caption, edit ->
+                    saveCreated(bytes, caption, edit, fromDraft = false, sound?.let { ClipAgain.sound(it, file.edit, edit?.edit ?: file.edit) })
+                }
+            } else StickerCreator.again(presenter, file, drafts(resumed = false), ::saveCreated)
         }
     }
 
@@ -294,9 +301,9 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
     /** Adds a finished sticker to the library and to the user's pack of creations, exactly as Android's creators do. */
     private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?) = saveCreated(bytes, caption, edit, fromDraft = false)
 
-    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?, fromDraft: Boolean) {
+    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?, fromDraft: Boolean, sound: ByteArray? = null) {
         scope.launch {
-            val message = withContext(Dispatchers.Default) { runCatching { storeCreated(bytes, caption, edit) } }.getOrElse {
+            val message = withContext(Dispatchers.Default) { runCatching { storeCreated(bytes, caption, edit, sound) } }.getOrElse {
                 graph.events.record("create", "couldn't save: ${it.message}")
                 "Couldn't save the sticker. Check your phone has free space and try again."
             }
@@ -305,7 +312,7 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
         }
     }
 
-    private fun storeCreated(bytes: ByteArray, caption: String, edit: EditFile?): String {
+    private fun storeCreated(bytes: ByteArray, caption: String, edit: EditFile?, sound: ByteArray?): String {
         val tags = caption.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
         val id = when (val r = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = caption, tags = tags,
             dhash = Images.dhash(bytes))) {
@@ -314,6 +321,7 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
             is AddResult.Rejected -> return r.reason
         }
         if (edit != null) runCatching { library.saveEdit(id, edit) } // the sticker is saved either way
+        if (sound != null) library.setSound(id, sound)
         val kind = library.sticker(id)?.kind ?: StickerKind.STATIC
         val pack = library.packs(includeAdult = prefs.getBoolean(AppModel.KEY_ADULT))
             .firstOrNull { it.origin == "CREATED" && it.kind == kind && it.count < StickerRules.MAX_PACK }?.id

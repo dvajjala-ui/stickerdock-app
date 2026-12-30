@@ -38,6 +38,10 @@ data class SavedEdit(
     val photo: PlacedPhoto? = null,
     /** How many bytes the first picture takes when a second one follows it; 0 without a second. */
     val firstPicture: Int = 0,
+    /** A moving sticker: the picture is a clip, and the sticker shows the part of it between these two moments. */
+    val moving: Boolean = false,
+    val fromMs: Long = 0,
+    val toMs: Long = 0,
 )
 
 /**
@@ -86,13 +90,16 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?, val second: ByteArr
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second, photo)
 
+private const val HOUR_MS = 3_600_000L
+
 /** Settings from a file, inside what the maker itself can set. */
 fun SavedEdit.checked(): SavedEdit {
     fun Float.within(low: Float, high: Float, usual: Float) = if (isNaN()) usual else coerceIn(low, high)
     return copy(caption = caption.take(80), captionScale = captionScale.within(0.6f, 1.6f, 1f), zoom = zoom.within(0.5f, 3f, 1f),
         offsetX = offsetX.within(-0.5f, 0.5f, 0f), offsetY = offsetY.within(-0.5f, 0.5f, 0f), stamp = stamp.take(16),
         captionX = captionX.within(-1f, 1f, 0f), captionY = captionY.within(-1f, 1f, 0f),
-        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis), second = second.checked(), photo = photo?.checked())
+        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis), second = second.checked(), photo = photo?.checked(),
+        fromMs = fromMs.coerceIn(0, HOUR_MS), toMs = toMs.coerceIn(0, HOUR_MS))
 }
 
 internal fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,

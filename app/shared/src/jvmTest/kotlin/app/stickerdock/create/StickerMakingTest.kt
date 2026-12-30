@@ -295,7 +295,7 @@ class StickerMakingTest {
             emojis = listOf(PlacedEmoji("😂", 0.3f, 0.4f)), second = SecondLine("Ji", 0.8f, 0.1f, -0.1f)))
         edit.drawing = true
         edit.draw(DrawnLine(2, 0.05f, listOf(0.1f, 0.2f, 0.3f, 0.4f)))
-        val back = with(ClipEdit.Saver) { restore(assertNotNull(SaverScope { true }.save(edit)))!! }
+        val back = with(ClipEdit.saver()) { restore(assertNotNull(SaverScope { true }.save(edit)))!! }
         assertEquals(edit.recipe, back.recipe)
         assertTrue(back.drawing && back.changed && !back.canUndo)
         edit.undo()

@@ -58,6 +58,7 @@ object CreateText {
     const val CANT_OPEN_CLIP = "This video couldn't be opened. Try another one."
     const val EDIT = "Edit sticker"
     const val CANT_EDIT = "This sticker can't be opened for editing. The sticker itself is fine."
+    const val SOUND_STAYS = "Its sound goes along to the new sticker."
     const val FAILED = "Couldn't make the sticker. Try again."
 }
 

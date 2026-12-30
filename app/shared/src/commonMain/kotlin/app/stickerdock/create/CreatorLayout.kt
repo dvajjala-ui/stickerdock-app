@@ -88,7 +88,7 @@ fun CreatorLayout(
             }
         } else Column(Modifier.widthIn(max = ScreenWidth)) {
             topBar()
-            BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            BoxWithConstraints(Modifier.weight(1f)) {
                 val side = maxHeight * PictureShare
                 val stays = side >= SmallestPicture
                 val scroll = rememberScrollState()
@@ -104,9 +104,10 @@ fun CreatorLayout(
                     scroll.scrollTo(if (stays) from - above else from + above)
                 }
                 Column(Modifier.fillMaxSize()) {
-                    if (stays) Box(Modifier.fillMaxWidth().heightIn(max = side), contentAlignment = Alignment.TopCenter) { picture() }
+                    if (stays) Box(Modifier.fillMaxWidth().heightIn(max = side).padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) { picture() }
                     // The controls are the same ones either way, so a field keeps its cursor when the keyboard opens.
-                    Column(Modifier.weight(1f).verticalScroll(scroll).padding(top = if (stays) 12.dp else 0.dp, bottom = 12.dp),
+                    // The space at the sides scrolls too: that is where a thumb often is.
+                    Column(Modifier.weight(1f).verticalScroll(scroll).padding(16.dp, if (stays) 12.dp else 0.dp, 16.dp, 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (!stays) Box(Modifier.fillMaxWidth().onSizeChanged { above = it.height }, contentAlignment = Alignment.TopCenter) { picture() }
                         controls()

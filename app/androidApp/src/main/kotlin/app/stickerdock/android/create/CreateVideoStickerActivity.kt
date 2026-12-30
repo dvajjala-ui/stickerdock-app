@@ -69,17 +69,22 @@ import app.stickerdock.android.sound.SoundMade
 import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.ClipAgain
 import app.stickerdock.create.ClipControls
 import app.stickerdock.create.CreateRecipe
+import app.stickerdock.create.CreateText
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.DrawingArea
+import app.stickerdock.create.EditFile
 import app.stickerdock.create.LeaveDialog
+import app.stickerdock.create.SavedEdit
 import app.stickerdock.create.SecondLine
 import app.stickerdock.create.movesOnClip
 import app.stickerdock.create.previewSquare
 import app.stickerdock.create.rememberClipEdit
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
+import app.stickerdock.library.StickerSound
 import app.stickerdock.ui.StickerDockTheme
 import coil3.compose.AsyncImage
 import java.util.concurrent.atomic.AtomicBoolean
@@ -109,8 +114,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // After process death the system brings this activity back with the same intent, so the clip is still known.
-        val uri = intent.data ?: run { finish(); return }
-        setContent { StickerDockTheme { ThemedSystemBars(); Screen(uri) } }
+        val editId = intent.getStringExtra(EXTRA_EDIT)
+        val uri = intent.data ?: if (editId != null) Uri.EMPTY else { finish(); return }
+        setContent { StickerDockTheme { ThemedSystemBars(); Screen(uri, editId) } }
     }
 
     override fun onDestroy() {
@@ -122,18 +128,23 @@ class CreateVideoStickerActivity : ComponentActivity() {
     private sealed interface Clip {
         data object Opening : Clip
         /** [picture] is set for a GIF or moving WebP, whose frames don't come from the video decoder. */
-        data class Ready(val durationMs: Long, val hasSound: Boolean, val picture: MovingPicture? = null) : Clip
+        data class Ready(val durationMs: Long, val hasSound: Boolean, val picture: MovingPicture? = null, val again: Again? = null) : Clip
         /** Can't be made into a sticker; [message] says why in plain words. */
         data class Broken(val message: String) : Clip
     }
 
+    /** A sticker made here, opened again: its settings and the sound it has. Its clip is then the picture. */
+    private class Again(val edit: SavedEdit, val sound: StickerSound?)
+
     /** The inputs one encode was made from. */
-    private data class Inputs(val startMs: Long, val lengthMs: Long, val recipe: CreateRecipe)
+    private data class Inputs(val startMs: Long, val lengthMs: Long, val recipe: CreateRecipe) {
+        val window get() = TrimMath.Window(startMs, startMs + lengthMs)
+    }
 
     @Composable
-    private fun Screen(uri: Uri) {
+    private fun Screen(uri: Uri, editId: String?) {
         var clip by remember { mutableStateOf<Clip>(Clip.Opening) }
-        LaunchedEffect(uri) { clip = withContext(Dispatchers.IO) { open(uri) } }
+        LaunchedEffect(uri) { clip = withContext(Dispatchers.IO) { if (editId == null) open(uri) else openAgain(editId) } }
         DisposableEffect(clip) { val picture = (clip as? Clip.Ready)?.picture; onDispose { picture?.close() } }
 
         Surface(Modifier.fillMaxSize()) {
@@ -147,27 +158,29 @@ class CreateVideoStickerActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(c.message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                        Button({
+                        if (editId == null) Button({
                             runCatching { picker.launch(PickedMedia.PickClip.ANY) }
                                 .onFailure { finish() }
                         }, Modifier.heightIn(min = 48.dp)) { Text("Choose another one") }
                         OutlinedButton(::finish, Modifier.heightIn(min = 48.dp)) { Text("Go back") }
                     }
                 }
-                is Clip.Ready -> Editor(uri, c.durationMs, c.hasSound && SoundMaker.available, c.picture)
+                is Clip.Ready -> Editor(uri, c.durationMs, c.hasSound && (c.again != null || SoundMaker.available), c.picture, c.again)
             }
         }
     }
 
     @Composable
-    private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean, picture: MovingPicture?) {
+    private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean, picture: MovingPicture?, again: Again?) {
         val scope = rememberCoroutineScope()
         // The trim and what was put on the clip survive process death; -1 means "not chosen yet".
         var startMs by rememberSaveable { mutableLongStateOf(-1L) }
         var endMs by rememberSaveable { mutableLongStateOf(-1L) }
-        val edit = rememberClipEdit()
+        val edit = rememberClipEdit(remember { again?.let { ClipAgain.recipe(it.edit) } ?: CreateRecipe() })
         var keepSound by rememberSaveable { mutableStateOf(true) }
-        val fresh = remember(durationMs) { TrimMath.initial(durationMs) }
+        val fresh = remember(durationMs) {
+            again?.edit?.let { TrimMath.clamp(TrimMath.Window(it.fromMs, it.toMs), durationMs) } ?: TrimMath.initial(durationMs)
+        }
         val window = if (startMs < 0) fresh else TrimMath.clamp(TrimMath.Window(startMs, endMs), durationMs)
         var grabbed by remember { mutableStateOf(Grab.NONE) }
         val setWindow: (TrimMath.Window, Grab) -> Unit = { w, edge -> startMs = w.startMs; endMs = w.endMs; grabbed = edge }
@@ -175,6 +188,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
         // An encode is tagged with the inputs it was made from, so a clip finished after the user moved on is never
         // shown or saved for the new inputs (review A15).
         var encoded by remember { mutableStateOf<Pair<Inputs, VideoResult.Success>?>(null) }
+        // What the sticker can be opened from again. A small GIF is kept itself; of anything else a copy of the chosen part, made once for it.
+        val file = picture?.bytes?.takeIf { it.size <= ClipAgain.MAX_BYTES }
+        var plain by remember { mutableStateOf<Pair<TrimMath.Window, ByteArray>?>(null) }
+        fun keeps(made: Inputs) = file == null && plain?.first != made.window
         var making by remember { mutableStateOf(false) }
         var saving by remember { mutableStateOf(false) }
         var framesRead by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -227,12 +244,13 @@ class CreateVideoStickerActivity : ComponentActivity() {
             making = true; framesRead = null; stop.set(false)
             val made = inputs
             scope.launch {
-                val outcome = encode(uri, picture, made) { done, of -> framesRead = done to of }
+                val outcome = encode(uri, picture, made, keeps(made)) { done, of -> framesRead = done to of }
                 making = false
                 when (outcome) {
                     is VideoResult.Success -> {
                         encoded = made to outcome
-                        if (hasSound && keepSound) (sound(uri, made) as? SoundMade.Ready)?.let { hear(it.bytes) }
+                        outcome.plain?.let { plain = made.window to it }
+                        if (hasSound && keepSound) (sound(uri, made, again) as? SoundMade.Ready)?.let { hear(it.bytes) }
                     }
                     VideoResult.Cancelled -> Unit
                     else -> toast(failureMessage(outcome))
@@ -246,7 +264,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
             making = ready == null; saving = ready != null; framesRead = null; stop.set(false)
             // The activity's scope, not the screen's: once the sticker is made, writing it must not be cut short.
             lifecycleScope.launch {
-                val outcome = ready ?: encode(uri, picture, made) { done, of -> framesRead = done to of }
+                val outcome = ready ?: encode(uri, picture, made, keeps(made)) { done, of -> framesRead = done to of }
                 if (outcome !is VideoResult.Success) {
                     making = false
                     if (outcome != VideoResult.Cancelled) toast(failureMessage(outcome))
@@ -255,10 +273,15 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 // "Stop and leave" can land in the instant the encode finishes; leaving still means nothing is kept.
                 if (stop.get()) { making = false; return@launch }
                 encoded = made to outcome
+                outcome.plain?.let { plain = made.window to it }
                 making = false; saving = true
+                val copy = plain?.takeIf { it.first == made.window }?.second
                 // Sticker file and library rows are written as one step that leaving the screen can't interrupt.
                 val saved = withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { store(outcome.bytes, SecondLine.both(made.recipe.caption, made.recipe.second), if (hasSound && keepSound) sound(uri, made) else null) }
+                    runCatching {
+                        store(outcome.bytes, SecondLine.both(made.recipe.caption, made.recipe.second), if (hasSound && keepSound) sound(uri, made, again) else null,
+                            ClipAgain.file(made.recipe, made.window.startMs, made.window.endMs, file, copy))
+                    }
                 }
                 saving = false
                 val message = saved.getOrElse {
@@ -307,7 +330,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
             if (hasSound) Row(Modifier.fillMaxWidth().toggleable(keepSound, enabled = !busy, role = Role.Switch) { keepSound = it },
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Keep the video's sound", style = MaterialTheme.typography.bodyLarge)
+                    Text(if (again == null) "Keep the video's sound" else "Keep its sound", style = MaterialTheme.typography.bodyLarge)
                     Text("It plays in WhatsApp when someone taps the sticker. Use only sounds you made or may use.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -354,6 +377,17 @@ class CreateVideoStickerActivity : ComponentActivity() {
         // Unsupported file, missing codec, a picker grant that is gone (SecurityException), even out of memory.
         AppGraph.get(this).events.record("create", "couldn't open video: ${t.javaClass.simpleName}")
         Clip.Broken(if (t is SecurityException) "StickerDock can't open this any more. Choose it again." else CANT_OPEN)
+    }
+
+    /** The clip kept beside a sticker made here. */
+    private fun openAgain(stickerId: String): Clip = try {
+        val library = AppGraph.get(this).library
+        val kept = library.edit(stickerId)?.takeIf { it.edit.moving }
+        val picture = kept?.picture?.let(MovingPicture::open)
+        if (kept == null || picture == null) Clip.Broken(CreateText.CANT_EDIT)
+        else library.sound(stickerId).let { Clip.Ready(picture.durationMs, it != null, picture, Again(kept.edit, it)) }
+    } catch (_: OutOfMemoryError) {
+        Clip.Broken(CreateText.CANT_EDIT)
     }
 
     /** A GIF or animated WebP. The picker can't tell a WebP that moves from one that doesn't, so that is said here. */
@@ -405,14 +439,14 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     /** Encodes off the main thread; stops early when the caller is cancelled or "Stop and leave" was chosen. */
-    private suspend fun encode(uri: Uri, picture: MovingPicture?, inputs: Inputs, progress: (Int, Int) -> Unit): VideoResult =
+    private suspend fun encode(uri: Uri, picture: MovingPicture?, inputs: Inputs, keep: Boolean, progress: (Int, Int) -> Unit): VideoResult =
         withContext(Dispatchers.Default) {
             val job = coroutineContext.job
             val over = ClipLayers(inputs.recipe).picture()
             val cancelled = { stop.get() || !job.isActive }
-            if (picture != null) AnimatedReencoder.fromPicture(picture, inputs.startMs, inputs.lengthMs, over,
+            if (picture != null) AnimatedReencoder.fromPicture(picture, inputs.startMs, inputs.lengthMs, over, keep,
                 cancelled = cancelled, progress = progress)
-            else AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, over,
+            else AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, over, keep,
                 cancelled = cancelled, progress = progress)
         }
 
@@ -436,8 +470,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun sound(uri: Uri, inputs: Inputs): SoundMade =
-        withContext(Dispatchers.IO) { SoundMaker.fromMedia(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs) }
+    private suspend fun sound(uri: Uri, inputs: Inputs, again: Again?): SoundMade =
+        if (again?.sound != null) ClipAgain.sound(again.sound, again.edit, again.edit.copy(fromMs = inputs.window.startMs, toMs = inputs.window.endMs))
+            ?.let(SoundMade::Ready) ?: SoundMade.Silent
+        else withContext(Dispatchers.IO) { SoundMaker.fromMedia(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs) }
 
     private var player: MediaPlayer? = null
 
@@ -455,7 +491,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); quiet() }
 
     /** Adds the finished sticker to the library and to the user's pack of moving creations. */
-    private fun store(bytes: ByteArray, caption: String, sound: SoundMade?): String {
+    private fun store(bytes: ByteArray, caption: String, sound: SoundMade?, edit: EditFile?): String {
         val library = AppGraph.get(this).library
         val tags = caption.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
         val id = when (val r = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = caption, tags = tags,
@@ -465,6 +501,8 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 "Saved the sound to the sticker you already have" else "You already have this sticker"
             is AddResult.Rejected -> return r.reason
         }
+        // Best effort: a sticker that can't be opened again is still a sticker.
+        if (edit != null) runCatching { library.saveEdit(id, edit) }
         val pack = library.packs(includeAdult = app.stickerdock.android.keyboard.KeyboardData.adultEnabled(this)).firstOrNull { it.origin == "CREATED" && it.kind == StickerKind.ANIMATED && it.count < 30 }?.id
             ?: library.createPack("My moving creations", StickerKind.ANIMATED, origin = "CREATED")
         // The sound first: the pack then goes to WhatsApp once, with it.
@@ -487,6 +525,13 @@ class CreateVideoStickerActivity : ComponentActivity() {
 
         /** Filmstrip frames are fitted inside this square: sharp enough for a 56 dp cell, a few hundred KB in all. */
         private const val STRIP_FRAME_PX = 256
+
+        private const val EXTRA_EDIT = "edit_sticker"
+
+        /** The creator with what the sticker was made from. Saving makes a new sticker and leaves this one as it is. */
+        fun startEdit(context: Context, stickerId: String) {
+            context.startActivity(Intent(context, CreateVideoStickerActivity::class.java).putExtra(EXTRA_EDIT, stickerId))
+        }
 
         fun start(context: Context, video: Uri) {
             PickedMedia.keep(context, video)

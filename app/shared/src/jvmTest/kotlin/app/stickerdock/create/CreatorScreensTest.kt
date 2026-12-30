@@ -573,6 +573,17 @@ class CreatorScreensTest {
         }
     }
 
+    @Test fun theControlsScrollAtTheVeryEdgeToo() = screen({
+        PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ })
+    }) {
+        until("the editor") { has("Remove background") }
+        fun top() = onAllNodes(hasText("Remove background")).onFirst().fetchSemanticsNode().positionInRoot.y
+        val before = top()
+        onAllNodes(isRoot()).onFirst().performTouchInput { swipe(Offset(6f, height * 0.8f), Offset(6f, height * 0.65f), 300) }
+        mainClock.advanceTimeBy(1_000)
+        assertTrue(top() < before - 100f, "a thumb at the edge scrolls: $before to ${top()}")
+    }
+
     @Test fun aClipIsDrawnOnAndGetsEmojiAndASecondLine() = screen({
         VideoCreatorScreen(SkiaTools(), { ClipLoad.Ready(TalkingClip) }, { b, c -> saved = b to c }, { closed++ })
     }) {
@@ -609,6 +620,53 @@ class CreatorScreensTest {
         until("the save") { saved != null }
         assertNull(problem(StickerKind.ANIMATED))
         assertEquals("Pehle Baad mein", saved!!.second)
+    }
+
+    @Test fun aSavedMovingStickerOpensAgainWithItsClipAndWords() {
+        val tools = SkiaTools()
+        var kept: EditFile? = null
+        screen({
+            VideoCreatorScreen(tools, { ClipLoad.Ready(TalkingClip) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has("0.0 to 2.0 s · 2.0 s") }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Pehle")
+            tap("Preview")
+            until("the sticker") { onAllNodes(hasContentDescription("Moving sticker preview")).fetchSemanticsNodes().isNotEmpty() }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("!")
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val file = EditFile.decode(kept!!.encode())!!
+        assertEquals(listOf("Pehle!", true, 0L, 2_000L), file.edit.run { listOf(caption, moving, fromMs, toMs) })
+        val first = saved!!.first
+        fun again(edit: SavedEdit, script: ComposeUiTest.() -> Unit) {
+            saved = null; kept = null
+            screen({
+                VideoCreatorScreen(tools, { ClipLoad.Ready(WebpClip(file.picture!!, file.picture)) }, { b, c -> saved = b to c }, { closed++ }, edit, sound = true) { kept = it }
+            }, script = script)
+        }
+        again(file.edit) {
+            until("the words from before") { has("Pehle!") && has("0.0 to 2.0 s · 2.0 s") }
+            assertTrue(has(CreateText.SOUND_STAYS))
+            show(onAllNodes(hasContentDescription("Start 0.1 seconds later")).onFirst()).performClick()
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextReplacement("Baad mein")
+            mainClock.advanceTimeBy(300)
+            shot("5-video-again")
+            tap("Save sticker")
+            until("the second save") { saved != null }
+        }
+        assertEquals("Baad mein", saved?.second)
+        assertNull(problem(StickerKind.ANIMATED))
+        assertTrue(!first.contentEquals(saved!!.first), "a new sticker, so the first one stays")
+        assertTrue(file.picture!!.contentEquals(kept!!.picture!!), "the copy is used as it is, however often it is edited")
+        assertEquals(100L to 2_000L, kept!!.edit.fromMs to kept!!.edit.toMs)
+        val trimmed = kept!!.edit
+        again(trimmed) {
+            until("the part from before") { has("0.1 to 2.0 s · 1.9 s") }
+            onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+            mainClock.advanceTimeBy(300)
+            assertEquals(1, closed, "nothing was changed, so nothing is asked")
+        }
     }
 
     @Test fun aClipThatCantBeOpenedSaysWhy() = screen({

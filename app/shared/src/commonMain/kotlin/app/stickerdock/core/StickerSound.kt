@@ -149,6 +149,27 @@ object OggOpus {
         return if (granule <= preSkip) null else ((granule - preSkip) * 1000 / SoundRules.RATE).toInt()
     }
 
+    /** The packets of a mono file, so that part of it can be taken; null for any other or a damaged one. */
+    fun packets(bytes: ByteArray): OpusPackets? {
+        if (durationMs(bytes) == null || bytes.u8(37) != 1 || bytes.u8(46) != 0) return null
+        val found = mutableListOf<ByteArray>()
+        var open = ByteArray(0)
+        var at = 0
+        var pageNumber = 0
+        while (at < bytes.size) {
+            val segments = bytes.u8(at + 26)
+            var body = at + 27 + segments
+            for (i in 0 until segments) {
+                val size = bytes.u8(at + 27 + i)
+                if (pageNumber >= 2) open += bytes.copyOfRange(body, body + size)
+                body += size
+                if (size < 255 && pageNumber >= 2) { found += open; open = ByteArray(0) }
+            }
+            at = body; pageNumber++
+        }
+        return OpusPackets(found, bytes.u8(38) or (bytes.u8(39) shl 8))
+    }
+
     private fun ByteWriter.page(packets: List<ByteArray>, granule: Long, flags: Int, serial: Int, sequence: Int) {
         val page = ByteWriter(limit = 70_000)
         val lacing = packets.flatMap { p -> List(p.size / 255) { 255 } + p.size % 255 }
@@ -174,6 +195,34 @@ object OggOpus {
     }
 
     private fun ByteArray.le32(at: Int) = u8(at) or (u8(at + 1) shl 8) or (u8(at + 2) shl 16) or (u8(at + 3) shl 24)
+}
+
+/** The sound of a file as its packets. The first [preSkip] samples are not heard. */
+class OpusPackets(private val packets: List<ByteArray>, private val preSkip: Int) {
+    /**
+     * A file with [lengthMs] of the sound from [fromMs] on; it may end up to a packet later. A little of what comes before goes
+     * along unheard, because an Opus decoder needs that to find its feet. Null when there is nothing to hear in that part.
+     */
+    fun cut(fromMs: Int, lengthMs: Int): ByteArray? {
+        val from = preSkip + fromMs.coerceAtLeast(0) * PER_MS
+        val to = from + lengthMs * PER_MS
+        var at = 0
+        var first = 0
+        var firstAt = 0
+        val kept = mutableListOf<ByteArray>()
+        packets.forEachIndexed { i, packet ->
+            if (at <= from - RUN_IN) { first = i; firstAt = at; kept.clear() }
+            if (i >= first && at < to) kept += packet
+            at += OggOpus.samples(packet)
+        }
+        return if (at - from < SHORTEST_MS * PER_MS) null else OggOpus.write(kept, from - firstAt)
+    }
+
+    private companion object {
+        const val PER_MS = SoundRules.RATE / 1000
+        const val RUN_IN = 80 * PER_MS
+        const val SHORTEST_MS = 50
+    }
 }
 
 /** `.m4a` files: only checked, never made here. One with an edit list is refused, because WhatsApp refuses it. */

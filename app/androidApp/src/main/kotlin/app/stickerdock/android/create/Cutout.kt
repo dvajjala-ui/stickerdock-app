@@ -5,6 +5,7 @@ import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -18,7 +19,7 @@ object Cutout {
         data class Found(val bitmap: Bitmap) : Result
         /** The photo has no clear subject to lift out. */
         data object NoSubject : Result
-        /** The on-device model is still downloading; trying again shortly works. */
+        /** The on-device model is still downloading, also after [subject] waited for it; trying again later works. */
         data object ModelDownloading : Result
     }
 
@@ -26,7 +27,22 @@ object Cutout {
         SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
     }
 
+    /**
+     * Lifts the subject out. Right after the app is installed or updated, Play services needs some seconds to have the model
+     * ready, so this waits for it instead of asking the person to try again.
+     */
     suspend fun subject(source: Bitmap): Result {
+        repeat(WAITS) {
+            attempt(source).let { if (it != Result.ModelDownloading) return it }
+            delay(WAIT_MS)
+        }
+        return attempt(source)
+    }
+
+    private const val WAITS = 8
+    private const val WAIT_MS = 2_000L
+
+    private suspend fun attempt(source: Bitmap): Result {
         val foreground = try {
             suspendCancellableCoroutine<Bitmap?> { cont ->
                 segmenter.process(InputImage.fromBitmap(source, 0))

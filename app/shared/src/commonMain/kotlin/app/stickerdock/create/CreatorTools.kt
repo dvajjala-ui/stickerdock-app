@@ -7,7 +7,9 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import app.stickerdock.core.AnimationEncoder
 import app.stickerdock.core.AnimationLimits
+import app.stickerdock.core.AnimationResult
 import app.stickerdock.core.FrameRect
 import app.stickerdock.core.StickerFrames
 import app.stickerdock.core.StickerRules
@@ -39,6 +41,9 @@ sealed interface PhotoLoad {
 /** A video or an animated picture. Called off the main thread, one call at a time, except [close]. */
 interface MovingClip {
     val durationMs: Long
+
+    /** The picked file itself, when it is a moving picture small enough to keep beside the sticker ([ClipAgain]). */
+    val file: ByteArray? get() = null
 
     /** The picture at [ms], fitted inside [side] pixels; null when that moment can't be decoded. [exact] costs more. */
     fun frame(ms: Long, side: Int, exact: Boolean): ImageBitmap?
@@ -80,15 +85,15 @@ object StickerMaking {
 
     /**
      * A section of [clip] as a moving sticker with [recipe]'s words, emoji and lines on every frame. [step] is called before each
-     * frame is read (done, of); throw from it to stop.
+     * frame is read (done, of); throw from it to stop. With [keep] the result also holds the section without [recipe].
      */
-    fun moving(tools: CreatorTools, clip: MovingClip, startMs: Long, lengthMs: Long, recipe: CreateRecipe,
+    fun moving(tools: CreatorTools, clip: MovingClip, startMs: Long, lengthMs: Long, recipe: CreateRecipe, keep: Boolean = false,
                step: (done: Int, of: Int) -> Unit = { _, _ -> }): StickerFit.Moving {
         val over = StickerPainter.over(recipe, StickerPainter.Words(tools.measurer, recipe))?.let(tools::seal)
         val count = ClipMath.frameCount(lengthMs)
         val pictures = arrayOfNulls<ImageBitmap>(count)
         var last: ImageBitmap? = null
-        return StickerFit.moving(DrawnFrames(tools, count, { ClipMath.FRAME_MS }, ClipMath.VIDEO_MARGIN, over) { i ->
+        val read = { i: Int ->
             val kept = pictures[i]
             step(if (kept != null) count else i, count)
             // A damaged moment repeats the picture before it rather than failing the whole clip.
@@ -97,7 +102,16 @@ object StickerMaking {
             pictures[i] = picture
             last = picture
             picture
-        }, StickerFit.videoLimits())
+        }
+        val made = StickerFit.moving(DrawnFrames(tools, count, { ClipMath.FRAME_MS }, ClipMath.VIDEO_MARGIN, over, read), StickerFit.videoLimits())
+        if (!keep || made !is StickerFit.Moving.Made) return made
+        // No margin: the maker adds it when the clip is opened again.
+        val plain = try {
+            AnimationEncoder.encode(DrawnFrames(tools, count, { ClipMath.FRAME_MS }, margin = 0, over = null, read), StickerFit.videoLimits(), ClipAgain.MAX_BYTES)
+        } catch (_: NoEncoderException) {
+            null
+        }
+        return StickerFit.Moving.Made(made.bytes, made.lengthMs, made.fps, made.note, (plain as? AnimationResult.Made)?.bytes)
     }
 
     /** A whole animated picture (GIF, animated WebP) as a moving sticker, with its own timing and no margin. */

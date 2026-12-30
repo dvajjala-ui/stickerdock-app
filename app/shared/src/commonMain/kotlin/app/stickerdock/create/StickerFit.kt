@@ -33,9 +33,9 @@ object StickerFit {
     sealed interface Moving {
         /**
          * [lengthMs] and [fps] are what the search for 500 KB settled on; [note] says what that cost, or is null when
-         * nothing visible was given up.
+         * nothing visible was given up. [plain] is the same part without words, when it was asked for ([ClipAgain]).
          */
-        class Made(val bytes: ByteArray, val lengthMs: Long, val fps: Int, val note: String?) : Moving
+        class Made(val bytes: ByteArray, val lengthMs: Long, val fps: Int, val note: String?, val plain: ByteArray? = null) : Moving
         data object CantRead : Moving
         data object NoMotion : Moving
         data object TooHeavy : Moving

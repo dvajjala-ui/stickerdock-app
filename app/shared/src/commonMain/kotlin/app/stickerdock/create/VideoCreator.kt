@@ -55,16 +55,18 @@ import kotlinx.coroutines.withContext
 /**
  * A section of a video or GIF → moving sticker: a filmstrip trimmer picks up to 3 s, words, emoji and drawing go on every
  * frame, and the encoder lowers frame rate or length when that is what it takes to fit WhatsApp's 500 KB. [onDone]
- * gets a finished, checked sticker and its words.
+ * gets a finished, checked sticker and its words, and [onKeep] just before it what is needed to open that sticker again.
+ * [again] is a sticker being opened again; [sound] says that it has a sound, which goes along.
  */
 @Composable
-internal fun VideoCreatorScreen(tools: CreatorTools, load: suspend () -> ClipLoad, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit) {
+internal fun VideoCreatorScreen(tools: CreatorTools, load: suspend () -> ClipLoad, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit,
+                                again: SavedEdit? = null, sound: Boolean = false, onKeep: (EditFile) -> Unit = {}) {
     var loaded by remember { mutableStateOf<ClipLoad?>(null) }
     LaunchedEffect(Unit) { loaded = load() }
     val state = loaded
     if (state is ClipLoad.Ready) DisposableEffect(state) { onDispose { state.clip.close() } }
     Surface(Modifier.fillMaxSize()) {
-        if (state is ClipLoad.Ready) Editor(tools, state.clip, onDone, onClose)
+        if (state is ClipLoad.Ready) Editor(tools, state.clip, onDone, onClose, again, sound, onKeep)
         else Column(Modifier.safeDrawingPadding()) {
             CreatorTopBar("Make a moving sticker", onClose)
             if (state is ClipLoad.Failed) CantOpenScreen(state.message, onClose) else OpeningScreen()
@@ -76,15 +78,18 @@ internal fun VideoCreatorScreen(tools: CreatorTools, load: suspend () -> ClipLoa
 private data class Inputs(val window: TrimMath.Window, val recipe: CreateRecipe)
 
 @Composable
-private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit) {
+private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit, again: SavedEdit?,
+                   sound: Boolean, onKeep: (EditFile) -> Unit) {
     val scope = rememberCoroutineScope()
     val durationMs = clip.durationMs
-    val fresh = remember { TrimMath.initial(durationMs) }
+    val fresh = remember { again?.let { TrimMath.clamp(TrimMath.Window(it.fromMs, it.toMs), durationMs) } ?: TrimMath.initial(durationMs) }
     var window by remember { mutableStateOf(fresh) }
-    val edit = rememberClipEdit()
+    val edit = rememberClipEdit(remember { again?.toRecipe() ?: CreateRecipe() })
     val recipe = edit.recipe
     var grabbed by remember { mutableStateOf(Grab.NONE) }
     var made by remember { mutableStateOf<Pair<Inputs, StickerFit.Moving.Made>?>(null) }
+    // The chosen part without words, made once for each part.
+    var plain by remember { mutableStateOf<Pair<TrimMath.Window, ByteArray>?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var finished by remember { mutableStateOf(false) }
     var framesRead by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -136,13 +141,18 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
             try {
                 val result = withContext(StickerWork) {
                     val work = coroutineContext.job
-                    StickerMaking.moving(tools, clip, chosen.window.startMs, chosen.window.lengthMs, chosen.recipe) { done, of ->
+                    val keep = clip.file == null && plain?.first != chosen.window
+                    StickerMaking.moving(tools, clip, chosen.window.startMs, chosen.window.lengthMs, chosen.recipe, keep) { done, of ->
                         work.ensureActive()
                         framesRead = done to of
                     }
                 }
                 when (result) {
-                    is StickerFit.Moving.Made -> { made = chosen to result; then(chosen, result) }
+                    is StickerFit.Moving.Made -> {
+                        made = chosen to result
+                        result.plain?.let { plain = chosen.window to it }
+                        then(chosen, result)
+                    }
                     StickerFit.Moving.CantRead -> problem = CreateText.CANT_OPEN_CLIP
                     StickerFit.Moving.NoMotion -> problem = CreateText.NO_MOTION
                     StickerFit.Moving.TooHeavy -> problem = CreateText.TOO_HEAVY
@@ -163,11 +173,18 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
         actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ make { _, _ -> } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy && ready == null) { Text("Preview") }
-                Button({ make { from, sticker -> finished = true; onDone(sticker.bytes, SecondLine.both(from.recipe.caption, from.recipe.second)) } },
+                Button({
+                    make { from, sticker ->
+                        finished = true
+                        val copy = plain?.takeIf { it.first == from.window }?.second
+                        ClipAgain.file(from.recipe, from.window.startMs, from.window.endMs, clip.file, copy)?.let(onKeep)
+                        onDone(sticker.bytes, SecondLine.both(from.recipe.caption, from.recipe.second))
+                    }
+                },
                     Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (finished) "Saving…" else "Save sticker") }
             }
         }) {
-        Text("This sticker will have no sound.", style = MaterialTheme.typography.bodySmall,
+        Text(if (sound) CreateText.SOUND_STAYS else "This sticker will have no sound.", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         ready?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
         problem?.let { Problem(it) }

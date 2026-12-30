@@ -16,6 +16,7 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
 import app.stickerdock.core.WebmVideo
 import app.stickerdock.core.YuvToArgb
+import app.stickerdock.create.ClipAgain
 import app.stickerdock.create.ClipMath
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
@@ -100,7 +101,7 @@ object AnimatedReencoder {
     }
 
     /** A section of a [picture] → animated sticker, with its own frame times. Otherwise the same as [fromVideo]. */
-    fun fromPicture(picture: MovingPicture, startMs: Long, lengthMs: Long, over: Bitmap? = null,
+    fun fromPicture(picture: MovingPicture, startMs: Long, lengthMs: Long, over: Bitmap? = null, keep: Boolean = false,
                     maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES, cancelled: () -> Boolean = { false },
                     progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult = try {
         val shown = VideoStickerMath.section(picture.durations, startMs, VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE))
@@ -111,7 +112,7 @@ object AnimatedReencoder {
             source == null -> VideoResult.CantRead
             else -> SectionSource(source, shown, cancelled, progress).use {
                 encodeClip(it, AnimationEncoder.limitsFor(shown.map { s -> s.ms }, FRESCO_TOLERANCE)
-                    .copy(mayShorten = true, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over) { made, limits ->
+                    .copy(mayShorten = true, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over, keep) { made, limits ->
                     // Its own frame rate is what was asked for; only thinning it is worth a sentence.
                     if (made.step <= limits.firstStep) VideoStickerMath.FPS else made.framesPerSecond.roundToInt().coerceIn(1, VideoStickerMath.FPS)
                 }
@@ -180,9 +181,10 @@ object AnimatedReencoder {
     sealed interface VideoResult {
         /**
          * [fps] and [lengthMs] are what the size ladder ended on; [shortened] is true when it had to drop the end
-         * of the chosen section. The creator turns these into a sentence ([VideoStickerMath.fitNote]).
+         * of the chosen section. The creator turns these into a sentence ([VideoStickerMath.fitNote]). [plain] is the
+         * same section without anything over it, when it was asked for ([ClipAgain]).
          */
-        class Success(val bytes: ByteArray, val fps: Int, val lengthMs: Long, val shortened: Boolean) : VideoResult
+        class Success(val bytes: ByteArray, val fps: Int, val lengthMs: Long, val shortened: Boolean, val plain: ByteArray? = null) : VideoResult
         /** The video couldn't be opened or decoded (unsupported format, missing codec, revoked access). */
         data object CantRead : VideoResult
         /** The chosen section doesn't move, so it would be a still, not an animation. */
@@ -199,10 +201,11 @@ object AnimatedReencoder {
      * loop lowers quality to a floor that still looks good, then frame rate (to 5 fps), then quality further,
      * then length until the result fits [maxBytes], and [VideoResult.Success] says what it settled on. Returns a
      * typed [VideoResult] so the creator never shows a raw exception. [cancelled] is polled before every frame so
-     * leaving the creator stops the work; [progress] reports frames read (done, of) during the first pass.
+     * leaving the creator stops the work; [progress] reports frames read (done, of) during the first pass. With [keep]
+     * the result also holds the section without [over].
      */
     fun fromVideo(context: android.content.Context, uri: android.net.Uri, startMs: Long, lengthMs: Long,
-                  over: Bitmap? = null, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
+                  over: Bitmap? = null, keep: Boolean = false, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
                   cancelled: () -> Boolean = { false }, progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult {
         val length = VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE)
         return try {
@@ -211,7 +214,7 @@ object AnimatedReencoder {
                 .getOrNull() ?: return VideoResult.CantRead
             source.use {
                 encodeClip(source, AnimationLimits(source.firstStep, VideoStickerMath.SLOWEST_STEP, mayShorten = true,
-                    tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over) { made, _ ->
+                    tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over, keep) { made, _ ->
                     VideoStickerMath.fpsFor(made.step)
                 }
             }
@@ -250,7 +253,7 @@ object AnimatedReencoder {
     }
 
     /** Video or GIF → animated sticker; says why it failed so the creator can give a plain next step. */
-    private fun encodeClip(source: FrameSource, limits: AnimationLimits, maxBytes: Int, over: Bitmap?,
+    private fun encodeClip(source: FrameSource, limits: AnimationLimits, maxBytes: Int, over: Bitmap?, keep: Boolean,
                            fps: (AnimationResult.Made, AnimationLimits) -> Int): VideoResult {
         val result = try {
             CanvasFrames(source, VideoStickerMath.VIDEO_MARGIN, over).use { AnimationEncoder.encode(it, limits, maxBytes) }
@@ -261,10 +264,21 @@ object AnimatedReencoder {
         }
         return when (result) {
             is AnimationResult.Made -> VideoResult.Success(result.bytes, fps(result, limits),
-                result.durationMs.toLong(), result.shortened)
+                result.durationMs.toLong(), result.shortened, if (keep) plain(source, limits) else null)
             AnimationResult.Still -> VideoResult.NoMotion
             AnimationResult.TooHeavy -> VideoResult.TooHeavy
         }
+    }
+
+    /** No margin: the creator adds it when the clip is opened again. Null only means that it can't be. */
+    private fun plain(source: FrameSource, limits: AnimationLimits): ByteArray? = try {
+        CanvasFrames(source).use { (AnimationEncoder.encode(it, limits, ClipAgain.MAX_BYTES) as? AnimationResult.Made)?.bytes }
+    } catch (e: StoppedException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
     /** Draws a [FrameSource] on the sticker canvas and encodes parts of it. Holds one canvas, not the frames. */

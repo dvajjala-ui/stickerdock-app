@@ -5,8 +5,10 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 ## Works
 **On the review branch, not released, 30 Dec.** What of it was seen on the owner's phone stands under "Seen on the owner's S24".
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
-- A photo or text sticker made in the maker shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
-  for stickers made before this build or for moving ones, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
+- A sticker made in the maker, still or moving, shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
+  for stickers made before this build, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
+  Of a video only the chosen part is kept, without words and without its sound (at most 1.5 MB); a small GIF is kept whole, so another part of it can be chosen later.
+  A moving sticker's sound goes along to the new one, cut to the new part.
 - A sticker's words can be written in four fonts (Bold, Book, Handwriting, Typewriter). On Android a moving sticker's words can now
   also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
 - A sticker's words can be dragged to any spot and pinched to a size in the photo, text and moving makers, on both phones. A drag moves what it
@@ -77,6 +79,10 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
   opened again; the keyboard staying away after a sort order was picked. GitHub's Android and iPhone runs passed for `36e01de`.
 - 30 Dec, night, same phone: a line drawn on a drawn GIF, an emoji, a caption and a second line, the emoji dragged, and all of it in the same place in
   the finished preview.
+- 31 Dec, same phone: the "New today" row with live stickers; the picture staying in sight while the maker scrolls and getting smaller above the
+  keyboard; a second photo added, dragged and cut out; the cursor going into the new second line by itself; a draft kept with both photos and both
+  lines and carried on with; the still picture of a GIF exactly as large as the finished sticker. Two faults showed and are fixed, not yet seen on the
+  phone again: background removal said "Try again" while Google's part was still loading (it now waits), and the maker didn't scroll at the very edge.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues
@@ -99,8 +105,8 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, the picture that
-  stays in sight in the maker, and the second photo.
+- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, a second photo
+  in a saved sticker, and "Edit sticker" on a moving sticker.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.
@@ -133,7 +139,7 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source (looked at on 30 Dec: about nine in ten stickers come from two sites, so it would only repeat Discover), round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
+- In the maker: editing a sticker again after restoring the online backup. The automatic cut-out is a
   switch that starts off. Only pack codes can be copied,
   not a pack's web link.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
