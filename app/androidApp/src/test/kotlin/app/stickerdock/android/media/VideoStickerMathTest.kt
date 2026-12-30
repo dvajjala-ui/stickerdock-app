@@ -37,6 +37,17 @@ class VideoStickerMathTest {
         assertTrue(VideoStickerMath.frameOffsetMs(VideoStickerMath.frameCount(300) - 1) < 300)
     }
 
+    @Test fun aSectionOfAGifKeepsItsOwnFrameTimes() {
+        val gif = listOf(100, 40, 300, 60)
+        assertEquals(gif, VideoStickerMath.section(gif, 0, 500).map { it.ms })
+        // Cut inside the first and the third frame: those two show only for their part of the section.
+        assertEquals(listOf(VideoStickerMath.Shown(0, 50), VideoStickerMath.Shown(1, 40), VideoStickerMath.Shown(2, 110)),
+            VideoStickerMath.section(gif, 50, 200))
+        // Past the end there is nothing more, and a sliver of a frame is not a frame.
+        assertEquals(listOf(3), VideoStickerMath.section(gif, 440, 1_000).map { it.index })
+        assertEquals(listOf(1, 2), VideoStickerMath.section(gif, 99, 200).map { it.index })
+    }
+
     @Test fun frameOffsetsAreEvenlySpaced() {
         assertEquals(0L, VideoStickerMath.frameOffsetMs(0))
         assertEquals(100L, VideoStickerMath.frameOffsetMs(1))

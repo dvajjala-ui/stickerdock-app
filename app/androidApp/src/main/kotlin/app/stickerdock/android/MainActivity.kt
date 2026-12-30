@@ -27,6 +27,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Some launchers start the app a second time on top of what is open. Closing that one shows what was there.
+        if (!isTaskRoot && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         val graph = AppGraph.get(this)
         host = AndroidHost(this, graph)
@@ -99,5 +104,10 @@ class MainActivity : ComponentActivity() {
         if (archives.isNotEmpty()) ImportWorker.archives(this, archives)
         if (images.isNotEmpty()) ImportWorker.shared(this, images)
         host.showMessage("Adding ${uris.size} item(s) to your library")
+    }
+
+    companion object {
+        /** For opening the main screen from outside it: the one that is open is used, and what lies on top of it closes. */
+        const val IN_OWN_TASK = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }
 }

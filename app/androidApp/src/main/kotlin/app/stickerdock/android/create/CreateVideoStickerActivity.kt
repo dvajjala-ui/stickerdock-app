@@ -12,8 +12,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -60,7 +59,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.stickerdock.android.AppGraph
+import app.stickerdock.android.imports.readBounded
 import app.stickerdock.android.media.AnimatedReencoder
+import app.stickerdock.android.media.AnimatedReencoder.MovingPicture
 import app.stickerdock.android.media.AnimatedReencoder.VideoResult
 import app.stickerdock.android.media.StickerNormalizer
 import app.stickerdock.android.media.TrimMath
@@ -94,15 +95,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A part of a video → moving sticker: a filmstrip trimmer picks 0.5–5 s, an optional caption goes on every frame,
+ * A part of a video or GIF → moving sticker: a filmstrip trimmer picks 0.5–5 s, an optional caption goes on every frame,
  * and the encoder (10 fps) lowers frame rate or length when that is what it takes to fit WhatsApp's 500 KB.
  */
 class CreateVideoStickerActivity : ComponentActivity() {
     /** Raised by "Stop and leave"; the encoder checks it before every frame. */
     private val stop = AtomicBoolean(false)
 
-    /** "Choose another video" on the couldn't-open screen: one video, then this creator again with it. */
-    private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    /** "Choose another one" on the couldn't-open screen: one video or GIF, then this creator again with it. */
+    private val picker = registerForActivityResult(PickedMedia.PickClip()) { uri ->
         if (uri != null) { start(this, uri); finish() }
     }
 
@@ -122,7 +123,8 @@ class CreateVideoStickerActivity : ComponentActivity() {
     /** What is known about the picked clip. */
     private sealed interface Clip {
         data object Opening : Clip
-        data class Ready(val durationMs: Long, val hasSound: Boolean) : Clip
+        /** [picture] is set for a GIF or moving WebP, whose frames don't come from the video decoder. */
+        data class Ready(val durationMs: Long, val hasSound: Boolean, val picture: MovingPicture? = null) : Clip
         /** Can't be made into a sticker; [message] says why in plain words. */
         data class Broken(val message: String) : Clip
     }
@@ -134,6 +136,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     private fun Screen(uri: Uri) {
         var clip by remember { mutableStateOf<Clip>(Clip.Opening) }
         LaunchedEffect(uri) { clip = withContext(Dispatchers.IO) { open(uri) } }
+        DisposableEffect(clip) { val picture = (clip as? Clip.Ready)?.picture; onDispose { picture?.close() } }
 
         Surface(Modifier.fillMaxSize()) {
             when (val c = clip) {
@@ -147,19 +150,19 @@ class CreateVideoStickerActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(c.message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                         Button({
-                            runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+                            runCatching { picker.launch(PickedMedia.PickClip.ANY) }
                                 .onFailure { finish() }
-                        }, Modifier.heightIn(min = 48.dp)) { Text("Choose another video") }
+                        }, Modifier.heightIn(min = 48.dp)) { Text("Choose another one") }
                         OutlinedButton(::finish, Modifier.heightIn(min = 48.dp)) { Text("Go back") }
                     }
                 }
-                is Clip.Ready -> Editor(uri, c.durationMs, c.hasSound && SoundMaker.available)
+                is Clip.Ready -> Editor(uri, c.durationMs, c.hasSound && SoundMaker.available, c.picture)
             }
         }
     }
 
     @Composable
-    private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean) {
+    private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean, picture: MovingPicture?) {
         val scope = rememberCoroutineScope()
         // The trim and the caption survive process death; -1 means "not chosen yet".
         var startMs by rememberSaveable { mutableLongStateOf(-1L) }
@@ -198,7 +201,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
         // Filmstrip: 8–10 small frames, read off the main thread and dropped if the screen closes first.
         val stripCount = rememberStripFrames()
         val strip = remember(uri, durationMs, stripCount) { mutableStateListOf<Bitmap?>().apply { repeat(stripCount) { add(null) } } }
-        LaunchedEffect(strip) { loadStrip(uri, durationMs, strip) }
+        LaunchedEffect(strip) { loadStrip(uri, picture, durationMs, strip) }
 
         // The big picture follows the handle being dragged (the end handle shows the last frame), else the start.
         var poster by remember { mutableStateOf<Bitmap?>(null) }
@@ -207,7 +210,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
         LaunchedEffect(posterMs) {
             delay(120)
             val frame = withContext(Dispatchers.IO) {
-                runCatching {
+                if (picture != null) picture.frame(posterMs, 512) else runCatching {
                     retrieve(uri) { r ->
                         r.getScaledFrameAtTime(posterMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512)
                             // A moment that won't decode exactly still has a key frame nearby: better than no picture.
@@ -226,7 +229,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
             making = true; framesRead = null; stop.set(false)
             val made = inputs
             scope.launch {
-                val outcome = encode(uri, made) { done, of -> framesRead = done to of }
+                val outcome = encode(uri, picture, made) { done, of -> framesRead = done to of }
                 making = false
                 when (outcome) {
                     is VideoResult.Success -> {
@@ -245,7 +248,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
             making = ready == null; saving = ready != null; framesRead = null; stop.set(false)
             // The activity's scope, not the screen's: once the sticker is made, writing it must not be cut short.
             lifecycleScope.launch {
-                val outcome = ready ?: encode(uri, made) { done, of -> framesRead = done to of }
+                val outcome = ready ?: encode(uri, picture, made) { done, of -> framesRead = done to of }
                 if (outcome !is VideoResult.Success) {
                     making = false
                     if (outcome != VideoResult.Cancelled) toast(failureMessage(outcome))
@@ -349,11 +352,11 @@ class CreateVideoStickerActivity : ComponentActivity() {
 
     /** Reads the clip's length and checks that a frame really decodes, so a bad file is caught before the editor. */
     private fun open(uri: Uri): Clip = try {
-        retrieve(uri) { r ->
+        if (contentResolver.getType(uri)?.startsWith("image/") == true) openPicture(uri) else retrieve(uri) { r ->
             val duration = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             when {
                 duration <= 0 -> Clip.Broken(CANT_OPEN)
-                duration < VideoStickerMath.MIN_CLIP_MS -> Clip.Broken("This clip is too short for a moving sticker. Try a longer one.")
+                duration < VideoStickerMath.MIN_CLIP_MS -> Clip.Broken(TOO_SHORT)
                 r.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 64, 64) == null -> Clip.Broken(CANT_OPEN)
                 else -> Clip.Ready(duration, r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
             }
@@ -361,16 +364,39 @@ class CreateVideoStickerActivity : ComponentActivity() {
     } catch (t: Throwable) {
         // Unsupported file, missing codec, a picker grant that is gone (SecurityException), even out of memory.
         AppGraph.get(this).events.record("create", "couldn't open video: ${t.javaClass.simpleName}")
-        Clip.Broken(if (t is SecurityException) "StickerDock can't open this video any more. Choose it again." else CANT_OPEN)
+        Clip.Broken(if (t is SecurityException) "StickerDock can't open this any more. Choose it again." else CANT_OPEN)
+    }
+
+    /** A GIF or animated WebP. The picker can't tell a WebP that moves from one that doesn't, so that is said here. */
+    private fun openPicture(uri: Uri): Clip {
+        val stream = contentResolver.openInputStream(uri) ?: return Clip.Broken(CANT_OPEN)
+        val bytes = stream.use { readBounded(it, StickerNormalizer.MAX_INPUT_BYTES) }
+            ?: return Clip.Broken("That picture is larger than 20 MB. Choose a smaller one.")
+        val picture = MovingPicture.open(bytes) ?: return Clip.Broken("That picture doesn't move. Pick a GIF or a video.")
+        val problem = when {
+            picture.durationMs < VideoStickerMath.MIN_CLIP_MS -> TOO_SHORT
+            picture.frame(0, 64) == null -> CANT_OPEN
+            else -> return Clip.Ready(picture.durationMs, hasSound = false, picture)
+        }
+        picture.close()
+        return Clip.Broken(problem)
     }
 
     /** Fills [into] one frame at a time on a background thread; cancelling the caller stops it and frees the decoder. */
-    private suspend fun loadStrip(uri: Uri, durationMs: Long, into: MutableList<Bitmap?>) {
+    private suspend fun loadStrip(uri: Uri, picture: MovingPicture?, durationMs: Long, into: MutableList<Bitmap?>) {
         val times = TrimMath.stripTimes(durationMs, into.size)
         // Exact frames for a short clip (its few key frames would repeat across the strip); key frames, which are
         // much quicker to reach, for a long one.
         val option = if (durationMs <= 15_000) MediaMetadataRetriever.OPTION_CLOSEST else MediaMetadataRetriever.OPTION_CLOSEST_SYNC
         withContext(Dispatchers.IO) {
+            if (picture != null) {
+                times.forEachIndexed { i, ms ->
+                    coroutineContext.ensureActive()
+                    val frame = picture.frame(ms, STRIP_FRAME_PX)
+                    withContext(Dispatchers.Main) { if (i < into.size) into[i] = frame }
+                }
+                return@withContext
+            }
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(this@CreateVideoStickerActivity, uri)
@@ -390,18 +416,21 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     /** Encodes off the main thread; stops early when the caller is cancelled or "Stop and leave" was chosen. */
-    private suspend fun encode(uri: Uri, inputs: Inputs, progress: (Int, Int) -> Unit): VideoResult =
+    private suspend fun encode(uri: Uri, picture: MovingPicture?, inputs: Inputs, progress: (Int, Int) -> Unit): VideoResult =
         withContext(Dispatchers.Default) {
             val job = coroutineContext.job
-            AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
-                cancelled = { stop.get() || !job.isActive }, progress = progress)
+            val cancelled = { stop.get() || !job.isActive }
+            if (picture != null) AnimatedReencoder.fromPicture(picture, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
+                cancelled = cancelled, progress = progress)
+            else AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
+                cancelled = cancelled, progress = progress)
         }
 
     /** A plain next step for each way a video can fail to become a sticker. */
     private fun failureMessage(result: VideoResult): String = when (result) {
         is VideoResult.Success -> "Saved"
         VideoResult.CantRead -> CANT_OPEN
-        VideoResult.NoMotion -> "Pick a part of the video where something moves."
+        VideoResult.NoMotion -> "Pick a part where something moves."
         VideoResult.TooHeavy -> "This part is too busy to shrink. Try a shorter section."
         VideoResult.Cancelled -> "Stopped"
     }
@@ -468,7 +497,8 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 captionX = it.getOrNull(5) as? Float ?: 0f, captionY = it.getOrNull(6) as? Float ?: 0f) },
         )
 
-        private const val CANT_OPEN = "This video couldn't be opened. Try another one."
+        private const val CANT_OPEN = "This couldn't be opened. Try another one."
+        private const val TOO_SHORT = "This clip is too short for a moving sticker. Try a longer one."
 
         /** Filmstrip frames are fitted inside this square: sharp enough for a 56 dp cell, a few hundred KB in all. */
         private const val STRIP_FRAME_PX = 256

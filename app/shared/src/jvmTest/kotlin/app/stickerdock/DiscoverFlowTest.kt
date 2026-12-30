@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -717,6 +718,7 @@ class DiscoverFlowTest {
         }
         choose("Best match", "Newest")
         await("the newest first") { order() == listOf("Chai new", "Chai big", "Chai old") }
+        searchField().assertIsNotFocused() // or the keyboard would come back over the sorted packs
         choose("Newest", "Most stickers")
         await("the biggest first") { order() == listOf("Chai big", "Chai old", "Chai new") }
     }

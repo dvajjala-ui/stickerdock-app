@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import app.stickerdock.android.imports.readBounded
 import app.stickerdock.android.media.StickerNormalizer
 
@@ -21,6 +23,14 @@ object PickedMedia {
 
     fun release(context: Context, uri: Uri) {
         runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    /** Picks what the video maker can use: a video, or a picture that can move (as on iPhone). Launch it with [ANY]. */
+    class PickClip : ActivityResultContracts.PickVisualMedia() {
+        override fun createIntent(context: Context, input: PickVisualMediaRequest): Intent =
+            super.createIntent(context, input).putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/gif", "image/webp"))
+
+        companion object { val ANY = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo) }
     }
 
     /** A picked picture, decoded — or the plain reason it can't be used ([log] is the short form for the event log). */

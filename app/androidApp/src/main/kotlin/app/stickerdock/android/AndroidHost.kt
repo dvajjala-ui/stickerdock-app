@@ -270,11 +270,11 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
     private suspend fun readReplyImage(uri: Uri): ReplyScreenshot =
         withContext(Dispatchers.IO) { ScreenshotText.read(activity.contentResolver, uri) }
 
-    private val videoLauncher = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    private val videoLauncher = activity.registerForActivityResult(app.stickerdock.android.create.PickedMedia.PickClip()) { uri ->
         if (uri != null) app.stickerdock.android.create.CreateVideoStickerActivity.start(activity, uri)
     }
 
-    override fun createFromVideo() = launchPicker(videoLauncher, ActivityResultContracts.PickVisualMedia.VideoOnly)
+    override fun createFromVideo() = launchPicker(videoLauncher, ActivityResultContracts.PickVisualMedia.ImageAndVideo)
 
     override fun createTextSticker() = app.stickerdock.android.create.CreateStickerActivity.startText(activity)
     override fun editSticker(stickerId: String) = app.stickerdock.android.create.CreateStickerActivity.startEdit(activity, stickerId)

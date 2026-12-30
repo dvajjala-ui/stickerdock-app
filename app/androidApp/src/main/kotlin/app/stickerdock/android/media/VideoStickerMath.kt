@@ -50,6 +50,22 @@ object VideoStickerMath {
     /** Time offset (ms) of sampled frame [index] within the span. */
     fun frameOffsetMs(index: Int, fps: Int = FPS): Long = index * 1000L / fps
 
+    /** Frame [index] of a GIF, and for how long it shows inside the chosen section. */
+    data class Shown(val index: Int, val ms: Int)
+
+    /**
+     * The frames of a GIF or moving WebP that show between [startMs] and [startMs] + [lengthMs], with their own timing.
+     * The first and last are cut where the section is; a sliver too short to be a frame is left out.
+     */
+    fun section(durations: List<Int>, startMs: Long, lengthMs: Long): List<Shown> = buildList {
+        var from = 0L
+        durations.forEachIndexed { i, d ->
+            val shown = min(from + d, startMs + lengthMs) - max(from, startMs)
+            if (shown >= StickerRules.MIN_FRAME_MS) add(Shown(i, shown.toInt()))
+            from += d
+        }
+    }
+
     /** A video never drops below 5 frames a second; past that quality drops and then the clip gets shorter. */
     const val VIDEO_MIN_FPS = 5
     const val SLOWEST_STEP = GRID_FPS / VIDEO_MIN_FPS

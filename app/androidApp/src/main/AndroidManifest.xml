@@ -55,15 +55,24 @@
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="subject_segment,ocr,ocr_devanagari,ica" />
 
+        <!-- Not singleTask: with that, a tap on the app's icon closes an open maker and loses the sticker in it. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- Shares, files and pack links from other apps, handed to the main screen in StickerDock's own task. -->
+        <activity
+            android:name=".ReceiveActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

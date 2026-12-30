@@ -9,7 +9,7 @@ import androidx.core.content.IntentCompat
 import app.stickerdock.android.dual.Dual
 import app.stickerdock.host.ReplyShare
 
-/** The Android Sharesheet destination for chat content. MainActivity keeps the standard import target. */
+/** The Android Sharesheet destination for chat content. [ReceiveActivity] is the one for adding files to the library. */
 class ReplyShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,7 +22,7 @@ class ReplyShareActivity : Activity() {
     private fun forward(incoming: Intent) {
         if (incoming.action != Intent.ACTION_SEND) return
         val mime = incoming.type.orEmpty()
-        val target = Intent(this, MainActivity::class.java).setAction(ACTION_REPLY_SHARE)
+        val target = Intent(this, MainActivity::class.java).setAction(ACTION_REPLY_SHARE).addFlags(MainActivity.IN_OWN_TASK)
         val clipItem = incoming.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)
         when {
             mime == "text/plain" -> {

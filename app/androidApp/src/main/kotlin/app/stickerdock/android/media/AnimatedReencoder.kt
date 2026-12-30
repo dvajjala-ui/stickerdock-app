@@ -17,6 +17,7 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
 import app.stickerdock.core.WebmVideo
 import app.stickerdock.core.YuvToArgb
+import app.stickerdock.create.ClipMath
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.LottieDrawable
@@ -33,6 +34,7 @@ import java.util.zip.ZipInputStream
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Re-encodes animations into WhatsApp animated stickers: frames come from a [FrameSource] (Fresco for animated
@@ -48,6 +50,10 @@ object AnimatedReencoder {
 
     /** Animated WebP or GIF bytes → sticker, or null. */
     fun reencode(input: ByteArray, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES): ByteArray? = runCatching {
+        frames(input)?.use { encode(it, maxBytes, FRESCO_TOLERANCE) }
+    }.getOrNull()
+
+    private fun frames(input: ByteArray): FrescoSource? {
         check(nativeReady)
         val image: AnimatedImage = when {
             Webp.isWebp(input) -> WebPImage.createFromByteArray(input, ImageDecodeOptions.defaults())
@@ -57,8 +63,66 @@ object AnimatedReencoder {
         // Compositing keeps up to three full-size buffers; a canvas beyond 2048² (16 MB each) is no sticker and
         // could exhaust memory, so it is refused here and the importer falls back or reports it.
         if (image.width.toLong() * image.height > MAX_SOURCE_PIXELS) { image.dispose(); return null }
-        FrescoSource(image).use { encode(it, maxBytes, FRESCO_TOLERANCE) }
-    }.getOrNull()
+        return FrescoSource(image)
+    }
+
+    /**
+     * A GIF or animated WebP open in the video maker: shows its picture for any moment. Its frames build on each other,
+     * so going back starts again from the first. Safe to call from several threads, also after [close].
+     */
+    class MovingPicture private constructor(internal val bytes: ByteArray, private val source: FrescoSource) : AutoCloseable {
+        internal val durations = List(source.count, source::duration)
+        val durationMs = durations.sumOf { it.toLong() }
+        private var at = -1
+        private var closed = false
+
+        /** The picture at [ms], fitted inside [side] pixels, or null when it can't be drawn. */
+        @Synchronized fun frame(ms: Long, side: Int): Bitmap? = if (closed) null else runCatching {
+            val target = ClipMath.frameAt(ms, durations)
+            if (target <= at) { source.reset(); at = -1 }
+            while (at < target - 1) source.skip(++at)
+            val whole = source.render(++at)
+            val scale = min(1f, side / max(whole.width, whole.height).toFloat())
+            val small = Bitmap.createScaledBitmap(whole, max(1, (whole.width * scale).toInt()), max(1, (whole.height * scale).toInt()), true)
+            // The canvas is drawn over again for the next frame, so it is never handed out itself.
+            if (small === whole) whole.copy(Bitmap.Config.ARGB_8888, false) else small
+        }.getOrNull()
+
+        @Synchronized override fun close() { if (!closed) { closed = true; source.close() } }
+
+        companion object {
+            /** Null when [input] is no GIF or WebP, doesn't move, or is too large to open. */
+            fun open(input: ByteArray): MovingPicture? {
+                val source = runCatching { frames(input) }.getOrNull() ?: return null
+                if (source.count < 2) { source.close(); return null }
+                return MovingPicture(input, source)
+            }
+        }
+    }
+
+    /** A section of a [picture] → animated sticker, with its own frame times. Otherwise the same as [fromVideo]. */
+    fun fromPicture(picture: MovingPicture, startMs: Long, lengthMs: Long, caption: CaptionLayer? = null,
+                    maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES, cancelled: () -> Boolean = { false },
+                    progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult = try {
+        val shown = VideoStickerMath.section(picture.durations, startMs, VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE))
+        // Its own copy of the frames: the screen may still be reading the other one.
+        val source = if (shown.size < 2) null else runCatching { frames(picture.bytes) }.getOrNull()
+        when {
+            shown.size < 2 -> VideoResult.NoMotion
+            source == null -> VideoResult.CantRead
+            else -> SectionSource(source, shown, cancelled, progress).use {
+                encodeClip(it, AnimationEncoder.limitsFor(shown.map { s -> s.ms }, FRESCO_TOLERANCE)
+                    .copy(mayShorten = true, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, caption) { made, limits ->
+                    // Its own frame rate is what was asked for; only thinning it is worth a sentence.
+                    if (made.step <= limits.firstStep) VideoStickerMath.FPS else made.framesPerSecond.roundToInt().coerceIn(1, VideoStickerMath.FPS)
+                }
+            }
+        }
+    } catch (_: StoppedException) {
+        VideoResult.Cancelled
+    } catch (_: OutOfMemoryError) {
+        VideoResult.TooHeavy
+    }
 
     private const val MAX_SOURCE_PIXELS = 2048L * 2048L
 
@@ -147,7 +211,10 @@ object AnimatedReencoder {
             val source = runCatching { VideoSource(context, uri, startMs, length, keepFrames = !lowRam, cancelled, progress) }
                 .getOrNull() ?: return VideoResult.CantRead
             source.use {
-                encodeVideo(source, maxBytes, caption?.let { layer -> { canvas: Canvas -> layer.draw(canvas) } })
+                encodeClip(source, AnimationLimits(source.firstStep, VideoStickerMath.SLOWEST_STEP, mayShorten = true,
+                    tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, caption) { made, _ ->
+                    VideoStickerMath.fpsFor(made.step)
+                }
             }
         } catch (_: StoppedException) {
             VideoResult.Cancelled
@@ -183,10 +250,10 @@ object AnimatedReencoder {
         return CanvasFrames(source).use { (AnimationEncoder.encode(it, limits, maxBytes) as? AnimationResult.Made)?.bytes }
     }
 
-    /** Video → animated sticker; says why it failed so the creator can give a plain next step. */
-    private fun encodeVideo(source: VideoSource, maxBytes: Int, overlay: ((Canvas) -> Unit)?): VideoResult {
-        val limits = AnimationLimits(source.firstStep, VideoStickerMath.SLOWEST_STEP, mayShorten = true,
-            tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES)
+    /** Video or GIF → animated sticker; says why it failed so the creator can give a plain next step. */
+    private fun encodeClip(source: FrameSource, limits: AnimationLimits, maxBytes: Int, caption: CaptionLayer?,
+                           fps: (AnimationResult.Made, AnimationLimits) -> Int): VideoResult {
+        val overlay = caption?.let { layer -> { canvas: Canvas -> layer.draw(canvas) } }
         val result = try {
             CanvasFrames(source, VideoStickerMath.VIDEO_MARGIN, overlay).use { AnimationEncoder.encode(it, limits, maxBytes) }
         } catch (e: StoppedException) {
@@ -195,7 +262,7 @@ object AnimatedReencoder {
             return VideoResult.CantRead
         }
         return when (result) {
-            is AnimationResult.Made -> VideoResult.Success(result.bytes, VideoStickerMath.fpsFor(result.step),
+            is AnimationResult.Made -> VideoResult.Success(result.bytes, fps(result, limits),
                 result.durationMs.toLong(), result.shortened)
             AnimationResult.Still -> VideoResult.NoMotion
             AnimationResult.TooHeavy -> VideoResult.TooHeavy
@@ -298,6 +365,32 @@ object AnimatedReencoder {
         override fun close() {
             canvasBitmap.recycle(); previous?.recycle(); image.dispose()
         }
+    }
+
+    /** The [shown] frames of a GIF. The ones before the section are drawn too, since the later ones build on them. */
+    private class SectionSource(private val whole: FrescoSource, private val shown: List<VideoStickerMath.Shown>,
+                                private val cancelled: () -> Boolean, private val progress: (Int, Int) -> Unit) : FrameSource {
+        override val width = whole.width
+        override val height = whole.height
+        override val count = shown.size
+        private var firstPass = true
+
+        override fun duration(index: Int) = shown[index].ms
+
+        override fun reset() {
+            whole.reset()
+            for (i in 0 until shown.first().index) { if (cancelled()) throw StoppedException(); whole.skip(i) }
+        }
+
+        override fun skip(index: Int) { render(index) }
+
+        override fun render(index: Int): Bitmap {
+            if (cancelled()) throw StoppedException()
+            if (firstPass) { progress(index + 1, count); firstPass = index + 1 < count }
+            return whole.render(shown[index].index)
+        }
+
+        override fun close() = whole.close()
     }
 
     /**

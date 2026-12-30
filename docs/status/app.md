@@ -3,8 +3,7 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
-**On the review branch, not released, 30 Dec.** Only tested on a computer
-([App CI](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52634240499) for `03fed8c`); the build is on the owner's S24 but nobody has looked at it there yet.
+**On the review branch, not released, 30 Dec.** What of it was seen on the owner's phone stands under "Seen on the owner's S24".
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
 - A photo or text sticker made in the maker shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
   for stickers made before this build or for moving ones, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
@@ -15,6 +14,8 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - Draw in the photo and text makers, on both phones: eight colours, a thickness, one line per Undo, kept for "Edit sticker".
 - "Cut out by hand" in the photo maker, on both phones: a line drawn around part of the photo, for when the automatic cut-out misses.
 - Emoji in the photo and text makers, on both phones: up to 12, each dragged and pinched by itself, kept for "Edit sticker".
+- "Video / GIF" on Android takes a GIF or a moving WebP too, as on iPhone, and keeps its own frame times. Before, it offered only videos.
+- Leaving a half-made sticker for another app and tapping StickerDock's icon goes back to it (Android). Before, the sticker was lost.
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
@@ -59,6 +60,11 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 **Seen on the owner's S24:**
 - 24 Dec: the new Home and Discover with the live catalogue. Big stickers play; of 880 frames drawn while scrolling, 9.6% came late. A hold opens the
   preview with Send, Save, Like, More like this and Report.
+- 30 Dec (S24 Ultra, unreleased build): a text sticker with emoji was made, saved, and opened again with "Edit sticker"; the changed copy was saved and
+  the first one stayed. Dragging words and emoji, one Undo for one drag, the red brush and the handwriting font. Discover loads with the small marks.
+- 30 Dec, same phone, with drawn test pictures: a face cut out by hand, saved with its white outline and opened again with "Edit sticker"; a caption
+  dragged on a video and in the same place in the finished preview; "Not for me" and its Undo; a search's packs in all three orders; the app's icon going
+  back to an open maker with the sticker still there; a pack link from outside opening the app once.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues
@@ -81,8 +87,7 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers (the phone was locked):** "Edit sticker", fonts, dragging words, drawing, emoji, cutting out by hand, caption choices on a moving
-  sticker, "Not for me", sorting a search's packs, a backup that keeps edits.
+- **New on 30 Dec, tested only on computers so far:** a GIF in the video maker, the keyboard staying away after a sort order is picked, a backup that keeps edits, and a sticker saved with only emoji on it.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.

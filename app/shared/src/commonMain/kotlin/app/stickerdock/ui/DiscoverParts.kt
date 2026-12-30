@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -486,13 +487,15 @@ internal fun PackSortChip(selected: PackSort, onSelect: (PackSort) -> Unit, modi
 private fun <T> MenuChip(options: List<T>, selected: T, label: (T) -> String, shown: String, spoken: String, action: String,
                          onSelect: (T) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     val narrowed = selected != options.first()
     val fg = if (narrowed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Box(modifier) {
         Row(
             Modifier.minimumInteractiveComponentSize().height(34.dp).clip(RoundedCornerShape(Radius.pill))
                 .background(if (narrowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
-                .clickable(role = Role.DropdownList, onClickLabel = action) { open = true }
+                // The search field lets go first, or closing the menu brings the keyboard back over the results.
+                .clickable(role = Role.DropdownList, onClickLabel = action) { focus.clearFocus(); open = true }
                 .semantics(mergeDescendants = true) { contentDescription = "$spoken: ${label(selected)}" }
                 .padding(start = Spacing.md, end = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
@@ -726,11 +729,12 @@ internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineSc
                 .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.md, bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            if (onHide != null) DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(HidePackText.HIDE) }, { menu = false; onHide() })
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
+                    // Here and not beside the row, where the open menu would take a gap and push the rows below down.
+                    if (onHide != null) DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text(HidePackText.HIDE) }, { menu = false; onHide() })
+                    }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(pack.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)

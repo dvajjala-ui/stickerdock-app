@@ -85,7 +85,7 @@ class DualSetupService : Service() {
         .setContentTitle(title(state.step))
         .setContentText(state.message ?: text(state.step))
         .setStyle(NotificationCompat.BigTextStyle().bigText(state.message ?: text(state.step)))
-        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(MainActivity.IN_OWN_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .setOnlyAlertOnce(state.step != DualSetupStep.READY_FOR_CODE)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
