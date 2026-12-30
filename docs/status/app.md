@@ -10,6 +10,8 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
   for stickers made before this build or for moving ones, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
 - A sticker's words can be written in four fonts (Bold, Book, Handwriting, Typewriter). On Android a moving sticker's words can now
   also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
+- "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
+  A search still finds it, and its page offers "Show this pack again".
 
 **Review branch, tasks 38, 36 and 37, 29 Dec.** The Android debug build was installed over the existing app on the owner's S24.
 In landscape, live Discover showed a With sound strip near the top. Its stickers showed separate motion and speaker badges.
@@ -103,7 +105,7 @@ been seen on a real iPhone.
 ## Wanted, not built
 - New-pack notifications: the switch exists, nothing is sent. Hindi as the app's language.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
-- Short pack codes, "Not for me" on a pack, sorting in search, a page per source, round category pictures, a tab that keeps its place,
+- Short pack codes, sorting in search, a page per source, round category pictures, a tab that keeps its place,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
 - In the maker: layers, a free brush, editing a moving sticker again, and editing any sticker again after restoring the online backup. The cut-out is a
   switch that starts off, with no lasso. Only pack codes can be copied,

@@ -57,6 +57,7 @@ import app.stickerdock.ui.DiscoverPackPage
 import app.stickerdock.ui.DiscoverStickerPage
 import app.stickerdock.ui.ListenText
 import app.stickerdock.ui.SoundText
+import app.stickerdock.ui.HidePackText
 import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerDockTheme
 import app.stickerdock.ui.StickerGestures
@@ -697,6 +698,37 @@ class DiscoverFlowTest {
         }
         tapDescribed("Back")                // and one more Back reaches Discover
         await("Discover again") { shows(TypeChipText.TYPE, substring = false) }
+    }
+
+    /** "Not for me" hides a pack from the lists on this phone, can be undone at once, and leaves a way back. */
+    @Test fun aPackThatIsNotForMeLeavesDiscoverAndCanComeBack() = flow { _, host, _ ->
+        openDiscover()
+        onAllNodes(hasText("Big feelings") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
+        await("the menu") { inMenu(HidePackText.HIDE).fetchSemanticsNodes().isNotEmpty() }
+        inMenu(HidePackText.HIDE).onFirst().performClick()
+        await("the pack to go") { !shows("Big feelings") }
+        assertTrue(shows("Office hours"), "the other packs stay")
+        waitFor(HidePackText.HIDDEN)
+        tap("Undo", substring = false)
+        waitFor("Big feelings")
+
+        openPack("Big feelings")
+        tapDescribed("More")
+        await("the page's menu") { inMenu(HidePackText.HIDE).fetchSemanticsNodes().isNotEmpty() }
+        inMenu(HidePackText.HIDE).onFirst().performClick()
+        waitFor(TypeChipText.TYPE, substring = false)   // back on Discover
+        await("the pack to go") { !shows("Big feelings") }
+        assertTrue(!host.prefs.getString("hidden_packs").isNullOrBlank(), "it is remembered on the phone")
+
+        // Its page, reached another way, offers it back.
+        DeepLinkInbox.post("stickerdock://pack/${host.prefs.getString("hidden_packs")}")
+        waitFor("Save only", substring = false)
+        tapDescribed("More")
+        await("the way back") { inMenu(HidePackText.SHOW).fetchSemanticsNodes().isNotEmpty() }
+        inMenu(HidePackText.SHOW).onFirst().performClick()
+        tapDescribed("Back")
+        waitFor("Big feelings")
+        assertEquals("", host.prefs.getString("hidden_packs"))
     }
 
     @Test fun likingADiscoverStickerShowsItInMineWithoutSavingIt() = flow { _, _, library ->

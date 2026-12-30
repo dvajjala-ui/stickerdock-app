@@ -133,6 +133,16 @@ class AppModel(val host: HostActions, val library: Library, val discover: Discov
         host.prefs.putString("liked_packs", likedPackIds.joinToString(","))
     }
 
+    /** Discover packs the person said "Not for me" to. They leave Discover's lists on this phone; a search still finds them. */
+    var hiddenPackIds by mutableStateOf(host.prefs.getString("hidden_packs").orEmpty().split(',').filter(StickerRules::validIdentifier))
+        private set
+
+    fun setPackHidden(id: String, hidden: Boolean) {
+        if (!StickerRules.validIdentifier(id)) return
+        hiddenPackIds = if (hidden) (listOf(id) + (hiddenPackIds - id)).take(MAX_HIDDEN_PACKS) else hiddenPackIds - id
+        host.prefs.putString("hidden_packs", hiddenPackIds.joinToString(","))
+    }
+
     var defaultAvatar by mutableStateOf(profilePortrait(host.prefs))
         private set
 
@@ -185,6 +195,23 @@ val LocalSnackbar = staticCompositionLocalOf { SnackbarHostState() }
 
 /** The whole app's scope, for work that must outlive the page that started it; null where a screen is drawn alone. */
 val LocalAppScope = staticCompositionLocalOf<CoroutineScope?> { null }
+
+/** The oldest go first past this many, so the list never grows without end. */
+private const val MAX_HIDDEN_PACKS = 1_000
+
+/** The words of "Not for me" on a Discover pack. */
+object HidePackText {
+    const val HIDE = "Not for me"
+    const val SHOW = "Show this pack again"
+    const val HIDDEN = "Hidden. You'll only see this pack if you search for it."
+    const val SHOWN = "This pack is back in Discover."
+}
+
+/** Hides [id] from Discover's lists and offers Undo. [CoroutineScope] must outlive the page that asks. */
+internal fun CoroutineScope.hidePack(app: AppModel, snackbar: SnackbarHostState, id: String) {
+    app.setPackHidden(id, true)
+    notify(snackbar, HidePackText.HIDDEN) { app.setPackHidden(id, false) }
+}
 
 /** Shows [message]; when [undo] is given, offers an Undo action. */
 fun CoroutineScope.notify(snackbar: SnackbarHostState, message: String, undo: (() -> Unit)? = null) =

@@ -217,15 +217,19 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         if (!reduceMotion) list.animateScrollToItem(0)
         if (!pulling) { pulling = true; refreshKey++ }
     }
+    // Packs the person hid stay out of the lists, but a search still finds them.
+    val packs = remember(packFeed.items, searching, app.hiddenPackIds) {
+        if (searching) packFeed.items else packFeed.items.filter { it.id !in app.hiddenPackIds }
+    }
     val nearEnd by remember(list) { derivedStateOf {
         val info = list.layoutInfo
         (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_AHEAD
     } }
-    LaunchedEffect(pager, packPager, tab, nearEnd, feed.items.size, packFeed.items.size) {
+    LaunchedEffect(pager, packPager, tab, nearEnd, feed.items.size, packFeed.items.size, packs.size) {
         if (!nearEnd) return@LaunchedEffect
         // The wall shows one pack in every strip, so a long scroll needs more packs as well.
         val strips = feed.items.size / (WALL_COLUMNS * BANDS_PER_STRIP)
-        if (tab == DiscoverTab.PACKS || strips >= packFeed.items.size) packPager.loadMore()
+        if (tab == DiscoverTab.PACKS || strips >= packs.size) packPager.loadMore()
         if (tab == DiscoverTab.BROWSE) pager.loadMore()
     }
 
@@ -255,6 +259,8 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     fun save(sticker: RemoteSticker) = gated(sticker) { noteUse(); SendFirst.saveRemote(app, sticker, scope, snackbar) }
     /** Opens [sticker]; its page swipes on through [row], the wall or strip it stands in, in the order shown there. */
     fun open(sticker: RemoteSticker, row: List<RemoteSticker>) = gated(sticker) { noteUse(); ui.keep(sticker, row); onOpenSticker(sticker) }
+    /** "Not for me" on a row; null in a search, where hiding changes nothing. */
+    fun hide(pack: RemotePack): (() -> Unit)? = if (searching) null else { { scope.hidePack(app, snackbar, pack.id) } }
     fun openPack(pack: RemotePack) { noteUse(); ui.keep(pack); onOpenPack(pack) }
     @Composable
     fun WallTile(sticker: RemoteSticker, size: Modifier, row: List<RemoteSticker>, big: Boolean = false) = Box(size) {
@@ -277,21 +283,23 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     }
 
     // Chosen once per list, so a pack does not leave its place at the head of the strip while it is being added.
-    val featured = remember(packPager, packFeed.items.firstOrNull()?.id, category) {
-        featuredPack(packFeed.items, category) { app.library.packByRemote(it.id) != null }
+    val featured = remember(packPager, packs.firstOrNull()?.id, category, app.hiddenPackIds) {
+        featuredPack(packs, category) { app.library.packByRemote(it.id) != null }
     }
     val forYou = ui.forYou
     // Filtered again when drawn: turning 18+ off must clear the row before the new one arrives.
     val mine = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(forYou?.stickers.orEmpty(), false) else emptyList()
     val top = ui.top?.takeIf { category == null && motion == MotionFilter.ALL }
     val topStickers = DiscoverRules.stickers(top?.stickers?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty()
-    val topPacks = remember(top) { DiscoverRules.packs(top?.packs?.rows.orEmpty(), false).takeIf { it.size >= TOP_MIN }.orEmpty() }
+    val topPacks = remember(top, app.hiddenPackIds) {
+        DiscoverRules.packs(top?.packs?.rows.orEmpty(), false).filter { it.id !in app.hiddenPackIds }.takeIf { it.size >= TOP_MIN }.orEmpty()
+    }
     val withSound = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(ui.sounds, false, motion = MotionFilter.SOUND) else emptyList()
     val columns = wallColumns(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth).value)
     // Shown until the first quick look; it stays for this visit, so nothing moves under the finger that is holding.
     val hint = remember { !ui.peeked }
-    val browse = remember(packFeed.items, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns, withSound.isEmpty()) {
-        discoverItems(packFeed.items, feed.items, searching, featured, forYou = mine.isNotEmpty(),
+    val browse = remember(packs, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns, withSound.isEmpty()) {
+        discoverItems(packs, feed.items, searching, featured, forYou = mine.isNotEmpty(),
             topStickers = topStickers.isNotEmpty(), topPacks = topPacks, hint = hint, columns = columns, more = !feed.end,
             sounds = withSound.isNotEmpty())
     }
@@ -373,8 +381,8 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         if (tab == DiscoverTab.PACKS) {
             // Placeholder rows while the first page is on its way.
             if (packsWaiting) items(3, key = { "pack-wait-$it" }) { PackRowPlaceholder() }
-            items(packFeed.items, key = { "pack-${it.id}" }) { pack ->
-                DiscoverPackRow(app, pack, scope, blurred = pack.adult && !adult, divider = true) { openPack(pack) }
+            items(packs, key = { "pack-${it.id}" }) { pack ->
+                DiscoverPackRow(app, pack, scope, blurred = pack.adult && !adult, divider = true, onHide = hide(pack)) { openPack(pack) }
             }
             if (packFeed.items.isNotEmpty()) item(key = "pack-footer") {
                 ListFooter(packFeed, onRetry = { scope.launch { packPager.retry() } },
@@ -393,7 +401,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                     DiscoverItem.Sounds -> SoundStrip(withSound, onSeeAll = { motion = MotionFilter.SOUND }) { sticker, size -> WallTile(sticker, size, withSound) }
                     is DiscoverItem.Pack -> {
                         val place = topPacks.indexOfFirst { it.id == item.pack.id } + 1
-                        DiscoverPackRow(app, item.pack, scope, blurred = item.pack.adult && !adult, note = when {
+                        DiscoverPackRow(app, item.pack, scope, blurred = item.pack.adult && !adult, onHide = hide(item.pack), note = when {
                             searching -> null
                             item.pack.id == featured?.id -> WallText.FRESH
                             place > 0 -> TopText.pack(place, top?.packs?.days ?: 7)

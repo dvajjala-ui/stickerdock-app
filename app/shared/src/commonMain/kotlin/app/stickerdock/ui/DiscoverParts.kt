@@ -2,6 +2,7 @@ package app.stickerdock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -695,20 +696,27 @@ internal fun addSpoken(add: PackAdd, pack: RemotePack) = when (add.state) {
 /**
  * A Discover pack as a store-style row, for the full list of packs: title and age, a meta line, a quiet Add pill and
  * five thumbnails. The whole row opens the pack; Add saves it and hands it to every WhatsApp in one go. Between bands of the
- * wall it is a strip, where [note] says why this pack is here ("Fresh pack", its place in the ranking).
+ * wall it is a strip, where [note] says why this pack is here ("Fresh pack", its place in the ranking). With [onHide] a
+ * long press offers "Not for me".
  */
 @Composable
 internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineScope, modifier: Modifier = Modifier,
-                             blurred: Boolean = false, divider: Boolean = false, note: String? = null, onOpen: () -> Unit) {
+                             blurred: Boolean = false, divider: Boolean = false, note: String? = null, onHide: (() -> Unit)? = null,
+                             onOpen: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
     val thumbs = packThumbs(app, pack)
     val add = rememberPackAdd(app, pack, scope, onOpen)
     val age = remember(pack.updatedAt) { Formats.ago(pack.updatedAt, app.library.nowMillis()) }
     Column(modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = PackGestures.OPEN, onClick = onOpen)
+            Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClickLabel = PackGestures.OPEN,
+                onLongClickLabel = onHide?.let { HidePackText.HIDE }, onLongClick = onHide?.let { { menu = true } }, onClick = onOpen)
                 .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.md, bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
+            if (onHide != null) DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text(HidePackText.HIDE) }, { menu = false; onHide() })
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.Bottom) {

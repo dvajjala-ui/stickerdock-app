@@ -156,7 +156,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
         ui.loadPreviews(found, adult)
     }
     // Filtered again when drawn: turning 18+ off must clear an 18+ row before the new list arrives.
-    val related = DiscoverRules.packs(relatedRows, adult)
+    val related = DiscoverRules.packs(relatedRows, adult).filter { it.id !in app.hiddenPackIds }
 
     val whatsApp by app.host.whatsApp.collectAsState()
     val ready = whatsApp.targets.filter { it.ready }
@@ -212,6 +212,12 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                     menu = false
                     clipboard.setText(AnnotatedString(current.id))
                     scope.notify(snackbar, "Pack code copied. Anyone can paste it into Discover search.")
+                })
+                val hidden = packId in app.hiddenPackIds
+                DropdownMenuItem({ Text(if (hidden) HidePackText.SHOW else HidePackText.HIDE) }, {
+                    menu = false
+                    if (hidden) { app.setPackHidden(packId, false); scope.notify(snackbar, HidePackText.SHOWN) }
+                    else { work.hidePack(app, snackbar, packId); onBack() }
                 })
                 DropdownMenuItem({ Text("Report") }, { menu = false; report = true })
             }
@@ -273,7 +279,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                 }
                 items(related, key = { "pack-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { other ->
                     DiscoverPackRow(app, other, scope, Modifier.bleed(Spacing.lg), blurred = other.adult && !adult,
-                        divider = other != related.last()) { ui.keep(other); onOpenPack(other) }
+                        divider = other != related.last(), onHide = { work.hidePack(app, snackbar, other.id) }) { ui.keep(other); onOpenPack(other) }
                 }
             }
             current.category?.let { category ->
