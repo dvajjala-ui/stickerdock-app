@@ -2,7 +2,7 @@ package app.stickerdock.create
 
 import androidx.compose.runtime.mutableStateListOf
 
-enum class StickerEditGroup { CAPTION, TEXT_SIZE, PHOTO_POSITION }
+enum class StickerEditGroup { CAPTION, TEXT_SIZE, PHOTO_POSITION, TEXT_POSITION }
 
 /** Undo the recipe of the current sticker. Consecutive typing or drag updates take one history entry. */
 class StickerEditHistory<T : Any> {

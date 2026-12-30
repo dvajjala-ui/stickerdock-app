@@ -20,6 +20,9 @@ data class CreateRecipe(
     val frame: PhotoFrame = PhotoFrame.NONE,
     /** A [CaptionFont] number. */
     val captionFont: Int = CaptionFont.BOLD,
+    /** How far the words were dragged from their usual place, as a fraction of the canvas. */
+    val captionX: Float = 0f,
+    val captionY: Float = 0f,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -77,6 +80,9 @@ data class Look(
     fun applyTo(recipe: CreateRecipe): CreateRecipe = recipe.copy(
         outline = outline, backdrop = backdrop, captionStyle = captionStyle, stamp = stamp, captionAtTop = captionAtTop,
         caption = recipe.caption.ifBlank { sample }, frame = frame,
+        // Words that go from bottom to top start from their usual place there.
+        captionX = if (captionAtTop == recipe.captionAtTop) recipe.captionX else 0f,
+        captionY = if (captionAtTop == recipe.captionAtTop) recipe.captionY else 0f,
     )
 
     fun matches(recipe: CreateRecipe): Boolean = recipe.outline == outline && recipe.backdrop == backdrop &&

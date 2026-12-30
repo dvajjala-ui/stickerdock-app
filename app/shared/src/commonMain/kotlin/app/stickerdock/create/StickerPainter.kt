@@ -61,6 +61,8 @@ class CaptionLayer(
     private val look: Int = CaptionLook.CLASSIC,
     private val band: ClosedFloatingPointRange<Float>? = null,
     font: Int = CaptionFont.BOLD,
+    private val x: Float = 0f,
+    private val y: Float = 0f,
 ) {
     private val text = caption.trim().take(80)
     private val family = when (font) {
@@ -71,6 +73,10 @@ class CaptionLayer(
     }
     private val layout: TextLayoutResult
     private val stroke: Float
+    private val top: Float
+    /** Half the width of the words with their outline or label box. */
+    private val half: Float
+    val box: WordsBox
 
     init {
         var size = (if (band != null) 112f else 64f) * scale.coerceIn(0.6f, 1.6f)
@@ -82,25 +88,32 @@ class CaptionLayer(
         }
         layout = tried
         stroke = strokeFor(size)
-    }
-
-    fun draw(scope: DrawScope) = with(scope) {
-        if (text.isEmpty()) return@with
         // The label's box reaches PAD / 2 past the text and the letters' outline half its width, so the text moves in by
         // that much to keep both inside the margin.
-        val inset = if (look == CaptionLook.LABEL) PAD / 2f else stroke / 2f
+        val label = look == CaptionLook.LABEL
+        val inset = if (label) PAD / 2f else stroke / 2f
         val height = layout.size.height.toFloat()
-        val top = when {
+        top = when {
             band != null -> band.start + (band.endInclusive - band.start - height) / 2f
             atTop -> MARGIN + inset
             else -> StickerRules.PIXELS - MARGIN - inset - height
         }
-        val at = Offset((StickerRules.PIXELS - layout.size.width) / 2f, top)
+        val safe = StickerPlacement.SAFE
+        val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+        half = if (label) minOf(safe.width / 2f, widest / 2f + PAD) else widest / 2f + inset
+        box = WordsBox(safe.centerX - half, top - inset, safe.centerX + half, top + height + inset)
+    }
+
+    /** Whether a finger at [at], a fraction of the canvas, is on the words. */
+    fun holds(at: Offset): Boolean = text.isNotEmpty() && box.holds(at, x, y)
+
+    fun draw(scope: DrawScope) = with(scope) {
+        if (text.isEmpty()) return@with
+        val moved = Offset(box.shiftX(x), box.shiftY(y))
+        val at = Offset((StickerRules.PIXELS - layout.size.width) / 2f, top) + moved
         if (look == CaptionLook.LABEL) {
-            val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
-            val safe = StickerPlacement.SAFE
-            val left = max(safe.left, safe.centerX - widest / 2f - PAD)
-            drawRoundRect(Color(0xE6121212), Offset(left, top - PAD / 2f), Size(2 * (safe.centerX - left), height + PAD), CornerRadius(22f))
+            drawRoundRect(Color(0xE6121212), Offset(StickerPlacement.SAFE.centerX - half, top - PAD / 2f) + moved,
+                Size(2 * half, layout.size.height + PAD), CornerRadius(22f))
         } else {
             drawText(layout, INK, at, drawStyle = Stroke(stroke, join = StrokeJoin.Round))
         }
@@ -153,8 +166,9 @@ object StickerPainter {
             caption = when {
                 recipe.caption.isBlank() -> null
                 recipe.textOnly -> CaptionLayer(measurer, recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle,
-                    band = top..(safe.bottom - TEXT_PAD), font = recipe.captionFont)
-                else -> CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont)
+                    band = top..(safe.bottom - TEXT_PAD), font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
+                else -> CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont,
+                    x = recipe.captionX, y = recipe.captionY)
             }
         }
     }

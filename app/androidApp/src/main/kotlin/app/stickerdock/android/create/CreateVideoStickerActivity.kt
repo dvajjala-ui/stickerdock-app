@@ -73,6 +73,9 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CaptionControls
 import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.CreateRecipe as CaptionRecipe
+import app.stickerdock.create.MoveText
+import app.stickerdock.create.movesParts
+import app.stickerdock.create.wordsMoved
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.previewSquare
 import app.stickerdock.library.AddResult
@@ -267,8 +270,12 @@ class CreateVideoStickerActivity : ComponentActivity() {
         }
 
         CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) }, picture = {
+            val layer = remember(words) { words.layer() }
             Box(Modifier.previewSquare()
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .movesParts(!busy && layer != null, { layer?.holds(it) == true }) { onWords, pan, zoom ->
+                    if (onWords && layer != null) words = words.wordsMoved(layer.box, pan, zoom)
+                }, contentAlignment = Alignment.Center) {
                 val still = poster
                 when {
                     result != null -> AsyncImage(result.bytes, "Moving sticker preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -280,7 +287,6 @@ class CreateVideoStickerActivity : ComponentActivity() {
                     else -> CircularProgressIndicator()
                 }
                 // The words as they will look; a finished sticker already has them on every frame.
-                val layer = remember(words) { words.layer() }
                 if (result == null && still != null && layer != null) Canvas(Modifier.fillMaxSize()) {
                     drawIntoCanvas {
                         val canvas = it.nativeCanvas
@@ -326,12 +332,15 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(words.caption, { words = words.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
                 label = { Text("Caption (optional)") }, maxLines = 3)
-            if (words.caption.isNotBlank()) CaptionControls(words, enabled = !busy) { words = it }
+            if (words.caption.isNotBlank()) {
+                Text(MoveText.WORDS, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CaptionControls(words, enabled = !busy) { words = it }
+            }
         }
     }
 
     private fun CaptionRecipe.layer(): CaptionLayer? =
-        if (caption.isBlank()) null else CaptionLayer(caption, captionAtTop, captionScale, captionStyle, font = captionFont)
+        if (caption.isBlank()) null else CaptionLayer(caption, captionAtTop, captionScale, captionStyle, font = captionFont, x = captionX, y = captionY)
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -452,9 +461,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
     companion object {
         /** The caption and how it looks, kept when Android closes the screen in the background. */
         private val WordsSaver = listSaver<CaptionRecipe, Any>(
-            save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.captionStyle, it.captionFont) },
+            save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.captionStyle, it.captionFont, it.captionX, it.captionY) },
             restore = { CaptionRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, captionStyle = it[3] as Int,
-                captionFont = it.getOrNull(4) as? Int ?: CaptionFont.BOLD) },
+                captionFont = it.getOrNull(4) as? Int ?: CaptionFont.BOLD,
+                captionX = it.getOrNull(5) as? Float ?: 0f, captionY = it.getOrNull(6) as? Float ?: 0f) },
         )
 
         private const val CANT_OPEN = "This video couldn't be opened. Try another one."

@@ -10,6 +10,8 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
   for stickers made before this build or for moving ones, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
 - A sticker's words can be written in four fonts (Bold, Book, Handwriting, Typewriter). On Android a moving sticker's words can now
   also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
+- A sticker's words can be dragged to any spot and pinched to a size in the photo, text and moving makers, on both phones. A drag moves what it
+  starts on, the words or the photo; Top and Bottom put the words back. The words stop at WhatsApp's margin.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
 

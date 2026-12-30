@@ -121,6 +121,34 @@ class StickerMakingTest {
         for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
     }
 
+    /** Words dragged as far as they go in every look: they move, and WhatsApp's 16 px margin stays clear. */
+    @Test fun draggedWordsStopAtTheMargin() {
+        for (style in CaptionLook.labels.indices) for (textOnly in listOf(false, true)) {
+            val usual = CreateRecipe("Haan ji", captionStyle = style, textOnly = textOnly, captionScale = 0.7f)
+            fun drawn(recipe: CreateRecipe) = pixels(StickerPainter.render(null, recipe, StickerPainter.Words(tools.measurer, recipe), 512))
+            val before = drawn(usual)
+            for ((x, y) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)) {
+                val moved = drawn(usual.copy(captionX = x, captionY = y))
+                val inked = moved.indices.filter { moved[it] ushr 24 > 8 }
+                val where = "style $style, text only $textOnly, to $x $y"
+                assertTrue(inked.isNotEmpty() && !moved.contentEquals(before), where)
+                assertTrue(inked.all { it % 512 in 15..496 && it / 512 in 15..496 }, "$where stays inside the margin")
+                assertTrue(if (x < 0) inked.minOf { it % 512 } < 40 else inked.maxOf { it % 512 } > 472, "$where reaches the side")
+            }
+        }
+    }
+
+    /** A drag past the edge isn't remembered, so dragging back moves the words at once. */
+    @Test fun aDragBackFromTheEdgeAnswersAtOnce() {
+        val box = WordsBox(156f, 400f, 356f, 480f)
+        val atEdge = box.movedX(0f, 3f)
+        assertEquals((496f - 356f) / 512f, atEdge, 0.001f)
+        assertEquals(atEdge - 0.1f, box.movedX(atEdge, -0.1f), 0.001f)
+        assertTrue(box.holds(Offset(0.5f, 0.86f), 0f, 0f))
+        assertFalse(box.holds(Offset(0.5f, 0.4f), 0f, 0f), "the photo above the words")
+        assertTrue(box.holds(Offset(0.5f, 0.36f), 0f, -0.5f), "where the words were dragged to")
+    }
+
     /** A talking face, 100 ms per frame unless [still]. */
     private class FakeClip(override val durationMs: Long = 2_000, private val still: Boolean = false, private val damagedAfter: Long = Long.MAX_VALUE) : MovingClip {
         var closed = false

@@ -27,6 +27,9 @@ data class SavedEdit(
     val seeThrough: Boolean = false,
     /** A [CaptionFont] number. */
     val captionFont: Int = 0,
+    /** How far the words were dragged from their usual place, as a fraction of the canvas. */
+    val captionX: Float = 0f,
+    val captionY: Float = 0f,
 )
 
 /** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
@@ -66,10 +69,10 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
 }
 
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont)
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY)
 
 internal fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-    captionFont.coerceIn(CaptionFont.labels.indices))
+    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY)
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

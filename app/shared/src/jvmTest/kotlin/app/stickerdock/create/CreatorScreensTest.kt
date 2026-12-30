@@ -112,6 +112,33 @@ class CreatorScreensTest {
         assertTrue(!first.contentEquals(saved!!.first), "a new sticker, so the first one stays")
     }
 
+    /** A drag that starts on the words moves the words; one that starts on the photo moves the photo. */
+    @Test fun aDragMovesTheWordsOrThePhotoItStartsOn() {
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has("Remove background") }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Haan ji")
+            until("the hint") { has(MoveText.PHOTO_AND_WORDS) }
+            fun drag(fromY: Float, toY: Float) {
+                onAllNodes(hasContentDescription("Sticker preview")).onFirst().performTouchInput {
+                    swipe(center.copy(y = height * fromY), center.copy(y = height * toY), 300)
+                }
+                mainClock.advanceTimeBy(300)
+            }
+            drag(0.88f, 0.5f)
+            shot("words-dragged")
+            drag(0.2f, 0.3f)
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val edit = kept!!.edit
+        assertTrue(edit.captionY < -0.25f, "the words went up: ${edit.captionY}")
+        assertTrue(edit.offsetY in 0.02f..0.15f, "the photo went down a little: ${edit.offsetY}")
+        assertNull(problem(StickerKind.STATIC))
+    }
+
     @Test fun aPhotoIsCutOutTouchedUpAndSaved() = screen({
         PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ })
     }) {

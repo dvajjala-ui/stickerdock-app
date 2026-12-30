@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -169,11 +167,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 
     CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
-            StickerPreview(subject, recipe, movable = !textOnly && !saving) { change ->
-                val raw = change(recipe)
-                val minZoom = if (raw.frame != PhotoFrame.NONE) 1f else 0.5f
-                edit(raw.copy(zoom = raw.zoom.coerceIn(minZoom, 3f)), StickerEditGroup.PHOTO_POSITION)
-            }
+            StickerPreview(subject, recipe, movable = !saving) { group, change -> edit(change(recipe), group) }
         },
         actions = {
             Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -181,8 +175,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
                 Text(if (saving) "Saving…" else "Save sticker")
             }
         }) {
-        if (!textOnly) Text("Pinch to zoom, drag to move", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        MoveHint(recipe)
         problem?.let { Problem(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ history.undo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canUndo) { Text("Undo") }
@@ -222,24 +215,35 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 
 /** The sticker exactly as it will be saved, drawn live while it is pinched, dragged or typed on. */
 @Composable
-private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onChange: ((CreateRecipe) -> CreateRecipe) -> Unit) {
+private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
-    val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont) {
+    val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont,
+        recipe.captionX, recipe.captionY) {
         StickerPainter.Words(measurer, recipe)
     }
     Canvas(Modifier.previewSquare()
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .semantics { contentDescription = "Sticker preview" }
-        .pointerInput(movable) {
-            if (!movable) return@pointerInput
-            detectTransformGestures { _, pan, zoom, _ ->
-                onChange {
-                    it.copy(zoom = (it.zoom * zoom).coerceIn(0.5f, 3f),
-                        offsetX = (it.offsetX + pan.x / size.width).coerceIn(-0.5f, 0.5f),
-                        offsetY = (it.offsetY + pan.y / size.height).coerceIn(-0.5f, 0.5f))
-                }
-            }
+        .movesParts(movable, { recipe.textOnly || words.caption?.holds(it) == true }) { onWords, pan, zoom ->
+            val caption = words.caption
+            // Changes what is there now, not what was drawn last: two moves can come before the next drawing.
+            if (!onWords) onChange(StickerEditGroup.PHOTO_POSITION) {
+                it.copy(zoom = (it.zoom * zoom).coerceIn(if (it.frame != PhotoFrame.NONE) 1f else 0.5f, 3f),
+                    offsetX = (it.offsetX + pan.x).coerceIn(-0.5f, 0.5f),
+                    offsetY = (it.offsetY + pan.y).coerceIn(-0.5f, 0.5f))
+            } else if (caption != null) onChange(StickerEditGroup.TEXT_POSITION) { it.wordsMoved(caption.box, pan, zoom) }
         }) { StickerPainter.draw(this, subject, recipe, words) }
+}
+
+/** What can be dragged on the picture above it; nothing while a text sticker has no words. */
+@Composable
+private fun MoveHint(recipe: CreateRecipe) {
+    if (recipe.textOnly && recipe.caption.isBlank()) return
+    Text(when {
+        recipe.textOnly -> MoveText.WORDS
+        recipe.caption.isBlank() -> MoveText.PHOTO
+        else -> MoveText.PHOTO_AND_WORDS
+    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -250,13 +254,13 @@ private fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, onCha
     }
 }
 
-/** Where the caption goes, how big it is, how it looks and its font. */
+/** Where the caption goes (Top and Bottom also put back words that were dragged away), how big it is, how it looks and its font. */
 @Composable
 fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Boolean = true, onChange: (CreateRecipe) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!textOnly) {
-            FilterChip(recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = true)) }, { Text("Top") }, enabled = enabled)
-            FilterChip(!recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = false)) }, { Text("Bottom") }, enabled = enabled)
+            FilterChip(recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = true, captionX = 0f, captionY = 0f)) }, { Text("Top") }, enabled = enabled)
+            FilterChip(!recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = false, captionX = 0f, captionY = 0f)) }, { Text("Bottom") }, enabled = enabled)
         } else Text("Size")
         Slider(recipe.captionScale, { onChange(recipe.copy(captionScale = it)) },
             Modifier.weight(1f).semantics { contentDescription = "Text size" }, enabled = enabled, valueRange = 0.6f..1.6f)

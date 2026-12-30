@@ -38,6 +38,9 @@ data class CreateRecipe(
     val frame: PhotoFrame = PhotoFrame.NONE,
     /** A [CaptionFont] number. */
     val captionFont: Int = CaptionFont.BOLD,
+    /** How far the words were dragged from their usual place, as a fraction of the canvas. */
+    val captionX: Float = 0f,
+    val captionY: Float = 0f,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -83,9 +86,20 @@ object StickerComposer {
             drawFramedPhoto(canvas, subject, recipe, paint)
         }
         canvas.restore()
-        if (recipe.caption.isNotBlank()) CaptionLayer(recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
-            font = recipe.captionFont).draw(canvas)
+        words(recipe)?.draw(canvas)
         return out
+    }
+
+    /** The words of [recipe] at the place they are drawn; null without any. */
+    fun words(recipe: CreateRecipe): CaptionLayer? = when {
+        recipe.caption.isBlank() -> null
+        recipe.textOnly -> StickerPlacement.SAFE.let { safe ->
+            val top = safe.top + TEXT_PAD + if (recipe.stamp.isNotBlank()) TEXT_STAMP else 0f
+            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle, band = top..(safe.bottom - TEXT_PAD),
+                font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
+        }
+        else -> CaptionLayer(recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
+            font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
     }
 
     private fun drawFramedPhoto(canvas: Canvas, subject: Bitmap, recipe: CreateRecipe, paint: Paint) {
@@ -166,16 +180,8 @@ object StickerComposer {
     private fun drawText(canvas: Canvas, recipe: CreateRecipe) {
         drawBackdrop(canvas, recipe.backdrop)
         val safe = StickerPlacement.SAFE
-        var top = safe.top + TEXT_PAD
-        if (recipe.stamp.isNotBlank()) {
-            drawEmoji(canvas, recipe.stamp, safe.centerX, top + TEXT_STAMP / 2f, TEXT_STAMP * 0.8f)
-            top += TEXT_STAMP
-        }
-        if (recipe.caption.isNotBlank()) {
-            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle, band = top..(safe.bottom - TEXT_PAD),
-                font = recipe.captionFont)
-                .draw(canvas)
-        }
+        if (recipe.stamp.isNotBlank()) drawEmoji(canvas, recipe.stamp, safe.centerX, safe.top + TEXT_PAD + TEXT_STAMP / 2f, TEXT_STAMP * 0.8f)
+        words(recipe)?.draw(canvas)
     }
 
     private const val TEXT_PAD = 12f

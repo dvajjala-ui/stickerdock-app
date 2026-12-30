@@ -160,7 +160,7 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
     }
 
     CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) },
-        picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready) },
+        picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready, movable = !busy) { recipe = it(recipe) } },
         actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ make { _, _ -> } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy && ready == null) { Text("Preview") }
@@ -187,7 +187,10 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(recipe.caption, { recipe = recipe.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
             label = { Text("Caption (optional)") }, maxLines = 3)
-        if (recipe.caption.isNotBlank()) CaptionControls(recipe, enabled = !busy) { recipe = it }
+        if (recipe.caption.isNotBlank()) {
+            Text(MoveText.WORDS, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CaptionControls(recipe, enabled = !busy) { recipe = it }
+        }
     }
 }
 
@@ -197,11 +200,13 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
  */
 @Composable
 private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Boolean, recipe: CreateRecipe, clip: MovingClip,
-                        startMs: Long, made: StickerFit.Moving.Made?) {
+                        startMs: Long, made: StickerFit.Moving.Made?, movable: Boolean,
+                        onChange: ((CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
     val caption = remember(measurer, recipe) {
         if (recipe.caption.isBlank()) null
-        else CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont)
+        else CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont,
+            x = recipe.captionX, y = recipe.captionY)
     }
     val moving = remember { mutableStateListOf<ImageBitmap>() }
     var shown by remember { mutableIntStateOf(0) }
@@ -215,7 +220,10 @@ private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Bool
         }
         while (moving.isNotEmpty()) { delay(frameMs); shown = (shown + 1) % moving.size }
     }
-    Box(Modifier.previewSquare().background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+    Box(Modifier.previewSquare().background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .movesParts(movable && caption != null, { caption?.holds(it) == true }) { onWords, pan, zoom ->
+            if (onWords && caption != null) onChange { it.wordsMoved(caption.box, pan, zoom) }
+        }, contentAlignment = Alignment.Center) {
         val still = moving.getOrNull(shown) ?: poster
         when {
             still != null -> Canvas(Modifier.fillMaxSize().semantics {

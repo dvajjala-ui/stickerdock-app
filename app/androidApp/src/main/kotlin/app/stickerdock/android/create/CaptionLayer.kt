@@ -7,8 +7,10 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.compose.ui.geometry.Offset
 import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CaptionFont
+import app.stickerdock.create.WordsBox
 import kotlin.math.max
 
 /**
@@ -23,12 +25,18 @@ class CaptionLayer(
     private val look: Int = CLASSIC,
     private val band: ClosedFloatingPointRange<Float>? = null,
     font: Int = CaptionFont.BOLD,
+    private val x: Float = 0f,
+    private val y: Float = 0f,
 ) {
     private val text = caption.trim().take(80)
     private val width = (StickerRules.PIXELS - 2 * MARGIN).toInt()
     private val maxLines = if (band != null) 5 else 3
     private val fill: StaticLayout
     private val stroke: StaticLayout
+    private val top: Float
+    /** Half the width of the words with their outline or label box. */
+    private val half: Float
+    val box: WordsBox
 
     init {
         var size = (if (band != null) 112f else 64f) * scale.coerceIn(0.6f, 1.6f)
@@ -47,26 +55,32 @@ class CaptionLayer(
             style = Paint.Style.STROKE; strokeWidth = strokeFor(size); color = Color.parseColor("#12130F")
             strokeJoin = Paint.Join.ROUND
         })
+        // The label's box reaches PAD / 2 past the text, so the text moves in by that much to keep the box inside the margin.
+        val label = look == LABEL
+        val inset = if (label) PAD / 2f else 0f
+        top = when {
+            band != null -> band.start + (band.endInclusive - band.start - fill.height) / 2f
+            atTop -> MARGIN + inset
+            else -> StickerRules.PIXELS - MARGIN - inset - fill.height
+        }
+        val widest = (0 until fill.lineCount).maxOf { fill.getLineWidth(it) }
+        half = if (label) minOf(CENTER - SAFE, widest / 2f + PAD) else (widest + strokeFor(size)) / 2f
+        val reach = if (label) inset else strokeFor(size) / 2f
+        box = WordsBox(CENTER - half, top - reach, CENTER + half, top + fill.height + reach)
     }
+
+    /** Whether a finger at [at], a fraction of the canvas, is on the words. */
+    fun holds(at: Offset): Boolean = text.isNotEmpty() && box.holds(at, x, y)
 
     val height: Int get() = fill.height
 
     fun draw(canvas: Canvas) {
         if (text.isEmpty()) return
-        // The label's box reaches PAD / 2 past the text, so the text moves in by that much to keep the box inside the margin.
-        val inset = if (look == LABEL) PAD / 2f else 0f
-        val top = when {
-            band != null -> band.start + (band.endInclusive - band.start - fill.height) / 2f
-            atTop -> MARGIN + inset
-            else -> StickerRules.PIXELS - MARGIN - inset - fill.height
-        }
         canvas.save()
-        canvas.translate(MARGIN, top)
+        canvas.translate(MARGIN + box.shiftX(x), top + box.shiftY(y))
         if (look == LABEL) {
             // A dark rounded box hugging the widest line, white text on it, never past WhatsApp's 16 px margin.
-            val widest = (0 until fill.lineCount).maxOf { fill.getLineWidth(it) }
-            val edge = SAFE - MARGIN
-            canvas.drawRoundRect(maxOf(edge, (width - widest) / 2f - PAD), -PAD / 2f, minOf(width - edge, (width + widest) / 2f + PAD),
+            canvas.drawRoundRect(width / 2f - half, -PAD / 2f, width / 2f + half,
                 fill.height + PAD / 2f, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E6121212") })
         } else stroke.draw(canvas)
         fill.draw(canvas)
@@ -90,6 +104,7 @@ class CaptionLayer(
 
         const val MARGIN = 18f
         private const val PAD = 14f
+        private const val CENTER = StickerRules.PIXELS / 2f
         /** WhatsApp's transparent margin, as in [StickerPlacement.SAFE_MARGIN]. */
         private const val SAFE = StickerPlacement.SAFE_MARGIN
         /** White with a dark outline, the classic WhatsApp look. */

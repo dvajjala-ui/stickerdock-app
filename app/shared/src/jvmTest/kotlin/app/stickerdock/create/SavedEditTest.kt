@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 class SavedEditTest {
     private val recipe = CreateRecipe("Kya scene hai 😂", captionAtTop = true, captionScale = 1.3f, outline = false, zoom = 1.7f, offsetX = -0.2f,
         offsetY = 0.1f, captionStyle = CaptionLook.LABEL, backdrop = Backdrop.NIGHT, stamp = "🔥", frame = PhotoFrame.ROUND,
-        captionFont = CaptionFont.TYPEWRITER)
+        captionFont = CaptionFont.TYPEWRITER, captionX = 0.1f, captionY = -0.3f)
 
     @Test fun everySettingAndThePictureComeBack() {
         val picture = ByteArray(300) { it.toByte() }
