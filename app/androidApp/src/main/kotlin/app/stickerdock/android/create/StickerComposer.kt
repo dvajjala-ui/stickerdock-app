@@ -14,7 +14,9 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.stickerdock.core.StickerRules
@@ -23,7 +25,9 @@ import app.stickerdock.create.DrawnLine
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.PhotoFramePlacement
 import app.stickerdock.create.PlacedEmoji
+import app.stickerdock.create.PlacedPhoto
 import app.stickerdock.create.SecondLine
+import app.stickerdock.create.StickerPainter
 import app.stickerdock.create.drawLines
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 
@@ -55,6 +59,8 @@ data class CreateRecipe(
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
     val second: SecondLine = SecondLine(),
+    /** The second photo's place; the picture itself is kept beside the recipe, like the first one. */
+    val photo: PlacedPhoto? = null,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -80,7 +86,7 @@ object StickerComposer {
         return Bitmap.createScaledBitmap(full, size, size, true).also { if (it !== full) full.recycle() }
     }
 
-    fun render(subject: Bitmap, recipe: CreateRecipe): Bitmap {
+    fun render(subject: Bitmap, recipe: CreateRecipe, second: ImageBitmap? = null): Bitmap {
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         if (recipe.textOnly) return out.also { drawText(canvas, recipe); secondWords(recipe)?.draw(canvas); drawByHand(canvas, recipe.emojis, recipe.lines) }
@@ -100,6 +106,7 @@ object StickerComposer {
             drawFramedPhoto(canvas, subject, recipe, paint)
         }
         canvas.restore()
+        if (second != null) recipe.photo?.let { onCompose(canvas) { StickerPainter.drawSecondPhoto(this, second, it, recipe.outline) } }
         words(recipe)?.draw(canvas)
         secondWords(recipe)?.draw(canvas)
         drawByHand(canvas, recipe.emojis, recipe.lines)
@@ -115,8 +122,12 @@ object StickerComposer {
             canvas.restore()
         }
         if (lines.isEmpty()) return
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat())) { drawLines(lines) }
+        onCompose(canvas) { drawLines(lines) }
     }
+
+    /** For what both phones draw with the same code. */
+    private fun onCompose(canvas: Canvas, block: DrawScope.() -> Unit) =
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat()), block)
 
     /** The words of [recipe] at the place they are drawn; null without any. */
     fun words(recipe: CreateRecipe): CaptionLayer? = when {

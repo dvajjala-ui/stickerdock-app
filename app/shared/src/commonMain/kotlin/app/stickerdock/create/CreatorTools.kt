@@ -57,17 +57,18 @@ object StickerMaking {
     private val WHOLE = FrameRect(0, 0, SIZE, SIZE)
 
     /** The creator's sticker as WhatsApp-ready WebP, or null when it can't be brought under 100 KB. */
-    fun still(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe): ByteArray? {
-        val picture = StickerPainter.render(subject, recipe, StickerPainter.Words(tools.measurer, recipe))
+    fun still(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe, second: ImageBitmap? = null): ByteArray? {
+        val picture = StickerPainter.render(subject, recipe, StickerPainter.Words(tools.measurer, recipe), second = second)
         return StickerFit.still { quality -> tools.encode(picture, WHOLE, quality) }
     }
 
     /** What to keep beside the sticker so it can be edited again; null when the picture can't be kept. */
-    fun editFile(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe): EditFile? {
+    fun editFile(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe, second: ImageBitmap? = null): EditFile? {
         if (subject == null) return EditFile(recipe.toSaved(seeThrough = false), null)
         val image = subject.image
         val picture = tools.encode(image, FrameRect(0, 0, image.width, image.height), EditFile.QUALITY) ?: return null
-        return EditFile(recipe.toSaved(subject.seeThrough), picture)
+        val other = second?.takeIf { recipe.photo != null }?.let { tools.encode(it, FrameRect(0, 0, it.width, it.height), EditFile.QUALITY) ?: return null }
+        return EditFile(recipe.toSaved(subject.seeThrough), picture, other)
     }
 
     /** Any picture, fitted and centred on the clear canvas. */

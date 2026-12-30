@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.util.AtomicFile
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -56,6 +58,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
@@ -88,7 +91,10 @@ import app.stickerdock.create.MoveText
 import app.stickerdock.create.Pen
 import app.stickerdock.create.PlacedEmoji
 import app.stickerdock.create.SecondLine
+import app.stickerdock.create.PlacedPhoto
 import app.stickerdock.create.SecondLineControls
+import app.stickerdock.create.SecondPhoto
+import app.stickerdock.create.SecondPhotoControls
 import app.stickerdock.create.StickerPart
 import app.stickerdock.create.moved
 import app.stickerdock.create.touched
@@ -115,6 +121,9 @@ import java.util.UUID
  */
 class CreateStickerActivity : ComponentActivity() {
     private lateinit var checkpointId: String
+    /** The second photo just chosen, until the screen has read it. */
+    private var chosenPhoto by mutableStateOf<Uri?>(null)
+    private val photoPicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) chosenPhoto = it }
     private fun checkpoint(stage: String) = AtomicFile(File(cacheDir, "cutout-$checkpointId-$stage.png"))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,13 +163,16 @@ class CreateStickerActivity : ComponentActivity() {
             intent.data?.let { PickedMedia.release(this, it) }
             checkpoint("brush").delete()
             checkpoint("applied").delete()
+            checkpoint("second").delete()
+            checkpoint("second-cut").delete()
         }
     }
 
-    private fun readCheckpoint(stage: String, photo: Bitmap): Bitmap? = runCatching {
-        checkpoint(stage).openRead().use { BitmapFactory.decodeStream(it) }
-            ?.takeIf { it.width == photo.width && it.height == photo.height }
-    }.getOrNull()
+    private fun readCheckpoint(stage: String, photo: Bitmap): Bitmap? =
+        readCheckpoint(stage)?.takeIf { it.width == photo.width && it.height == photo.height }
+
+    private fun readCheckpoint(stage: String): Bitmap? =
+        runCatching { checkpoint(stage).openRead().use { BitmapFactory.decodeStream(it) } }.getOrNull()
 
     private fun writeCheckpoint(stage: String, bitmap: Bitmap): Boolean {
         val file = checkpoint(stage)
@@ -179,6 +191,10 @@ class CreateStickerActivity : ComponentActivity() {
             return false
         }
     }
+
+    private fun noCutout(outcome: Cutout.Result?): String =
+        if (outcome == Cutout.Result.ModelDownloading) "Still setting up background removal. Try again in a moment."
+        else "Couldn't find a subject in this photo. Try another one."
 
     @Composable
     private fun CreateScreen(uri: Uri?, textOnly: Boolean, again: EditFile?) {
@@ -252,13 +268,60 @@ class CreateStickerActivity : ComponentActivity() {
             cutoutBusy = false
             if (cutout == null) {
                 useCutout = false
-                val message = when (outcome) {
-                    Cutout.Result.ModelDownloading -> "Still setting up background removal. Try again in a moment."
-                    else -> "Couldn't find a subject in this photo. Try another one."
-                }
+                val message = noCutout(outcome)
                 touchUp = false
                 graph.events.record("create", "cutout: ${outcome?.let { it::class.simpleName }}")
                 Toast.makeText(this@CreateStickerActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }
+        val second = remember { SecondPhoto() }
+        LaunchedEffect(Unit) {
+            // Opened again, or brought back by Android: the second photo is in the sticker's file or in this screen's own.
+            val placed = recipe.photo ?: return@LaunchedEffect
+            val (whole, cut) = withContext(Dispatchers.IO) {
+                (readCheckpoint("second") ?: again?.second?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }) to readCheckpoint("second-cut")
+            }
+            if (whole == null) { recipe = recipe.copy(photo = null); return@LaunchedEffect }
+            second.set(whole.asImageBitmap(), clear = placed.cut && cut == null)
+            if (cut != null) second.cut = cut.asImageBitmap()
+        }
+        LaunchedEffect(chosenPhoto) {
+            val chosen = chosenPhoto ?: return@LaunchedEffect
+            second.busy = true
+            val read = try {
+                withContext(Dispatchers.IO) { PickedMedia.readImage(this@CreateStickerActivity, chosen) }
+            } finally {
+                second.busy = false
+            }
+            when (read) {
+                is PickedMedia.Image.Ok -> {
+                    val (picture, clear) = withContext(Dispatchers.Default) {
+                        val clear = read.bitmap.hasClearPixels()
+                        (if (clear) Cutout.trim(read.bitmap) else read.bitmap) to clear
+                    }
+                    withContext(Dispatchers.IO) { checkpoint("second-cut").delete(); writeCheckpoint("second", picture) }
+                    second.set(picture.asImageBitmap(), clear)
+                    edit(recipe.copy(photo = PlacedPhoto(cut = clear)))
+                }
+                is PickedMedia.Image.Failed -> Toast.makeText(this@CreateStickerActivity, read.message, Toast.LENGTH_LONG).show()
+            }
+            chosenPhoto = null
+        }
+        val cutSecond: (Boolean) -> Unit = cut@{ on ->
+            val whole = second.whole
+            if (!on || second.cut != null || whole == null) { recipe.photo?.let { edit(recipe.copy(photo = it.copy(cut = on))) }; return@cut }
+            second.busy = true
+            scope.launch {
+                val outcome = withContext(Dispatchers.Default) { Cutout.subject(whole.asAndroidBitmap()) }
+                val found = (outcome as? Cutout.Result.Found)?.let { withContext(Dispatchers.Default) { Cutout.trim(it.bitmap) } }
+                second.busy = false
+                if (found == null) {
+                    Toast.makeText(this@CreateStickerActivity, noCutout(outcome), Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                second.cut = found.asImageBitmap()
+                recipe.photo?.let { edit(recipe.copy(photo = it.copy(cut = true))) }
+                withContext(Dispatchers.IO) { writeCheckpoint("second-cut", found) }
             }
         }
         val subject = if (useCutout) cutout ?: source else source
@@ -276,7 +339,9 @@ class CreateStickerActivity : ComponentActivity() {
         LaunchedEffect(subject) {
             val s = subject ?: return@LaunchedEffect
             // Draws the newest settings as soon as the last picture is done, so a drag is followed while it goes on.
-            snapshotFlow { recipe }.collect { now -> preview = withContext(Dispatchers.Default) { StickerComposer.render(s, now) } }
+            snapshotFlow { recipe to second.shown(recipe.photo) }.collect { (now, other) ->
+                preview = withContext(Dispatchers.Default) { StickerComposer.render(s, now, other) }
+            }
         }
         val words = remember(recipe) { StickerComposer.words(recipe) }
         val secondWords = remember(recipe) { StickerComposer.secondWords(recipe) }
@@ -285,7 +350,7 @@ class CreateStickerActivity : ComponentActivity() {
             recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY, recipe.second) {
             val s = subject ?: return@produceState
             delay(250)
-            val base = recipe.copy(lines = emptyList(), emojis = emptyList()) // the strip shows looks; it isn't redrawn for each of these
+            val base = recipe.copy(lines = emptyList(), emojis = emptyList(), photo = null) // the strip shows looks; it isn't redrawn for each of these
             // Stops between looks once the text or photo has moved on, so an outdated strip doesn't hold a core.
             value = withContext(Dispatchers.Default) {
                 Look.ALL.map { ensureActive(); StickerComposer.thumbnail(s, it.applyTo(base)) }
@@ -348,11 +413,12 @@ class CreateStickerActivity : ComponentActivity() {
             if (saving || picture == null) return@save
             saving = true
             val chosen = recipe
+            val other = second.shown(chosen.photo)
             val pack = targetPack?.id
             val seeThrough = useCutout || again?.edit?.seeThrough == true || picture.hasClearPixels()
             // Leaving the screen must not cut the write short.
             lifecycleScope.launch {
-                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack, seeThrough) } }
+                val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack, seeThrough, other) } }
                 saving = false
                 val message = saved.getOrElse {
                     graph.events.record("create", "save failed: ${it.javaClass.simpleName}")
@@ -368,12 +434,19 @@ class CreateStickerActivity : ComponentActivity() {
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .movesParts(!saving && !drawing, {
                         history.settle()
-                        recipe.emojis.touched(it) ?: if (secondWords?.holds(it) == true) StickerPart.SECOND else if (textOnly || words?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
+                        recipe.emojis.touched(it) ?: when {
+                            secondWords?.holds(it) == true -> StickerPart.SECOND
+                            textOnly || words?.holds(it) == true -> StickerPart.WORDS
+                            second.shown(recipe.photo)?.let { picture -> recipe.photo?.holds(it, picture.width, picture.height) } == true -> StickerPart.SECOND_PHOTO
+                            else -> StickerPart.PHOTO
+                        }
                     }) { part, pan, zoom ->
                         if (part >= 0) {
                             edit(recipe.copy(emojis = recipe.emojis.moved(part, pan, zoom)), StickerEditGroup.EMOJI_POSITION)
                         } else if (part == StickerPart.SECOND) {
                             if (secondWords != null) edit(recipe.copy(second = recipe.second.moved(secondWords.box, pan, zoom)), StickerEditGroup.SECOND_POSITION)
+                        } else if (part == StickerPart.SECOND_PHOTO) {
+                            edit(recipe.copy(photo = recipe.photo?.moved(pan, zoom)), StickerEditGroup.SECOND_PHOTO)
                         } else if (part == StickerPart.PHOTO) {
                             val minZoom = if (recipe.frame != PhotoFrame.NONE) 1f else 0.5f
                             edit(recipe.copy(zoom = (recipe.zoom * zoom).coerceIn(minZoom, 3f),
@@ -392,13 +465,13 @@ class CreateStickerActivity : ComponentActivity() {
                 }
             }, actions = {
                 Button(onClick = saveSticker, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    enabled = preview != null && !saving && !cutoutBusy &&
+                    enabled = preview != null && !saving && !cutoutBusy && !second.waiting(recipe.photo) &&
                         (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                     Text(if (saving) "Saving…" else "Save sticker")
                 }
             }) {
                 if (!drawing && (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty())) Text(when {
-                    recipe.emojis.isNotEmpty() -> MoveText.ANYTHING
+                    recipe.emojis.isNotEmpty() || recipe.photo != null -> MoveText.ANYTHING
                     textOnly -> MoveText.WORDS
                     recipe.caption.isBlank() && recipe.second.text.isBlank() -> MoveText.PHOTO
                     else -> MoveText.PHOTO_AND_WORDS
@@ -422,6 +495,9 @@ class CreateStickerActivity : ComponentActivity() {
                     if (useCutout && rawForeground != null && !cutoutBusy) {
                         OutlinedButton({ touchUp = true }, Modifier.fillMaxWidth()) { Text("Touch up cutout (erase / bring back)") }
                     }
+                    SecondPhotoControls(recipe.photo, second, enabled = !saving, onAdd = {
+                        runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    }, onCut = cutSecond) { edit(recipe.copy(photo = null)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("White outline", Modifier.weight(1f))
                         Switch(recipe.outline, { edit(recipe.copy(outline = it)) })
@@ -468,9 +544,9 @@ class CreateStickerActivity : ComponentActivity() {
         }
     }
 
-    private fun save(subject: Bitmap, recipe: CreateRecipe, packId: String?, seeThrough: Boolean): String {
+    private fun save(subject: Bitmap, recipe: CreateRecipe, packId: String?, seeThrough: Boolean, second: ImageBitmap?): String {
         val library = AppGraph.get(this).library
-        val rendered = StickerComposer.render(subject, recipe)
+        val rendered = StickerComposer.render(subject, recipe, second)
         val bytes = try { StickerNormalizer.encodeStatic(rendered) } finally { rendered.recycle() } ?: return "Couldn't fit the sticker under 100 KB. Try another photo."
         val written = SecondLine.both(recipe.caption, recipe.second)
         val tags = written.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
@@ -482,7 +558,8 @@ class CreateStickerActivity : ComponentActivity() {
             is AddResult.Rejected -> return result.reason
         }
         // Best effort: a sticker that can't be opened again is still a sticker.
-        runCatching { library.saveEdit(id, EditFile(recipe.toSaved(seeThrough), if (recipe.textOnly) null else subject.kept())) }
+        runCatching { library.saveEdit(id, EditFile(recipe.toSaved(seeThrough), if (recipe.textOnly) null else subject.kept(),
+            second?.takeIf { recipe.photo != null }?.asAndroidBitmap()?.kept())) }
         val target = packId ?: library.packs(includeAdult = KeyboardData.adultEnabled(this)).firstOrNull { it.origin == "CREATED" && it.kind == StickerKind.STATIC && it.count < 30 }?.id
             ?: library.createPack("My creations", StickerKind.STATIC, origin = "CREATED")
         library.addToPack(target, listOf(id))
@@ -535,7 +612,7 @@ class CreateStickerActivity : ComponentActivity() {
         private val RecipeSaver = listSaver<CreateRecipe, Any>(
             save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.outline, it.zoom, it.offsetX, it.offsetY,
                 it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name, it.captionFont, it.captionX, it.captionY,
-                Pen.encode(it.lines), PlacedEmoji.encode(it.emojis), SecondLine.encode(it.second)) },
+                Pen.encode(it.lines), PlacedEmoji.encode(it.emojis), SecondLine.encode(it.second), PlacedPhoto.encode(it.photo)) },
             restore = {
                 CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, it[3] as Boolean, it[4] as Float,
                     it[5] as Float, it[6] as Float, it.getOrNull(7) as? Int ?: 0, it.getOrNull(8) as? Int ?: 0,
@@ -544,16 +621,16 @@ class CreateStickerActivity : ComponentActivity() {
                     it.getOrNull(12) as? Int ?: CaptionFont.BOLD,
                     it.getOrNull(13) as? Float ?: 0f, it.getOrNull(14) as? Float ?: 0f,
                     Pen.decode(it.getOrNull(15) as? String), PlacedEmoji.decode(it.getOrNull(16) as? String),
-                    SecondLine.decode(it.getOrNull(17) as? String))
+                    SecondLine.decode(it.getOrNull(17) as? String), PlacedPhoto.decode(it.getOrNull(18) as? String))
             },
         )
 
         private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second)
+            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second, photo)
 
         private fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
             captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second) }
+            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second, photo) }
 
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {

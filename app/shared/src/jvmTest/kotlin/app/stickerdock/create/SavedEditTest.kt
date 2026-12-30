@@ -28,6 +28,30 @@ class SavedEditTest {
         assertNull(back.picture)
     }
 
+    @Test fun theSecondPhotoComesBackBesideTheFirst() {
+        val first = ByteArray(300) { it.toByte() }
+        val other = ByteArray(70) { (it * 3).toByte() }
+        val both = recipe.copy(photo = PlacedPhoto(0.2f, 0.6f, 0.5f, cut = true))
+        val back = assertNotNull(EditFile.decode(EditFile(both.toSaved(false), first, other).encode()))
+        assertEquals(both, back.edit.toRecipe())
+        assertContentEquals(first, back.picture)
+        assertContentEquals(other, back.second)
+        // A place without its picture, or a picture that was cut off, is a sticker with one photo.
+        val alone = assertNotNull(EditFile.decode(EditFile(both.toSaved(false), first).encode()))
+        assertNull(alone.edit.photo)
+        assertContentEquals(first, alone.picture)
+        val short = EditFile(both.toSaved(false), first, other).encode().let { it.copyOf(it.size - other.size) }
+        assertNull(assertNotNull(EditFile.decode(short)).second)
+    }
+
+    @Test fun anOddSecondPhotoIsMadeSafeToDraw() {
+        assertEquals(PlacedPhoto(0.9f, 0.1f, 1f), SavedEdit(photo = PlacedPhoto(40f, -3f, 900f)).toRecipe().photo)
+        assertEquals(PlacedPhoto(cut = true), SavedEdit(photo = PlacedPhoto(Float.NaN, cut = true)).toRecipe().photo)
+        assertNull(PlacedPhoto.decode("not a photo"))
+        assertNull(PlacedPhoto.decode(PlacedPhoto.encode(null)))
+        assertEquals(PlacedPhoto(0.3f), PlacedPhoto.decode(PlacedPhoto.encode(PlacedPhoto(0.3f))))
+    }
+
     @Test fun damagedFilesAreRefused() {
         val good = EditFile(recipe.toSaved(true), byteArrayOf(1, 2, 3)).encode()
         listOf(ByteArray(0), good.copyOf(6), good.copyOf(40), good.copyOf(good.size - 3), "RIFFxxxxWEBP".encodeToByteArray(),

@@ -14,11 +14,13 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
@@ -42,6 +44,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CompletableDeferred
 
 /** The iPhone creator screens, driven as a person would. */
 @OptIn(ExperimentalTestApi::class)
@@ -252,6 +255,84 @@ class CreatorScreensTest {
         assertEquals(listOf(0f, 0f, 0f), listOf(edit.captionY, edit.offsetY, edit.captionX), "the first line and the photo stayed")
         assertEquals("Pehle Baad mein", saved!!.second)
         assertNull(problem(StickerKind.STATIC))
+    }
+
+    /** A second photo is added, dragged by itself, cut out, and is there again when the sticker is opened again. */
+    @Test fun aSecondPhotoIsAddedDraggedAndKept() {
+        val tools = SkiaTools()
+        var kept: EditFile? = null
+        val more = MorePhotos { chosen -> chosen { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) } }
+        screen({
+            PhotoCreatorScreen(tools, { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }, more = more) { kept = it }
+        }) {
+            until("the editor") { has(SecondPhotoText.ADD) }
+            tap(SecondPhotoText.ADD)
+            until("its controls") { has(SecondPhotoText.REMOVE) }
+            assertTrue(has(MoveText.ANYTHING))
+            val at = PlacedPhoto()
+            show(onAllNodes(hasContentDescription("Sticker preview")).onFirst()).performTouchInput {
+                swipe(center.copy(x = width * at.x, y = height * at.y), center.copy(x = width * 0.35f, y = height * 0.6f), 300)
+            }
+            mainClock.advanceTimeBy(300)
+            shot("second-photo")
+            show(onAllNodes(hasContentDescription(SecondPhotoText.CUT)).onFirst()).performClick()
+            until("the cut-out") { has("White outline") }
+            repeat(5) { mainClock.advanceTimeBy(100); Thread.sleep(40) }
+            shot("second-photo-cut")
+            tap(SecondPhotoText.REMOVE)
+            until("the button again") { has(SecondPhotoText.ADD) }
+            tap("Undo")
+            until("the photo again") { has(SecondPhotoText.REMOVE) }
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val file = EditFile.decode(kept!!.encode())!!
+        val placed = assertNotNull(file.edit.photo)
+        assertTrue(placed.cut && placed.x < 0.55f && placed.y > 0.4f, "it went down and left: $placed")
+        assertEquals(listOf(0f, 0f), listOf(file.edit.offsetX, file.edit.offsetY), "the first photo stayed")
+        assertNull(problem(StickerKind.STATIC))
+
+        fun picture(bytes: ByteArray?) = org.jetbrains.skia.Image.makeFromEncoded(bytes!!).toComposeImageBitmap()
+        saved = null
+        val again = MorePhotos({ PhotoLoad.Ready(Subject(picture(file.second), true)) }) {}
+        var second: EditFile? = null
+        screen({
+            PhotoCreatorScreen(tools, { PhotoLoad.Ready(Subject(picture(file.picture), false)) }, { b, c -> saved = b to c }, { closed++ }, file.edit, again) { second = it }
+        }) {
+            until("the second photo") { has(SecondPhotoText.REMOVE) }
+            repeat(5) { mainClock.advanceTimeBy(100); Thread.sleep(40) }
+            assertFalse(has(SecondPhotoText.CUT), "its background is already gone")
+            shot("second-photo-again")
+            tap("Save sticker")
+            until("the second save") { saved != null }
+        }
+        assertEquals(placed, second!!.edit.photo)
+        assertNotNull(second!!.second)
+    }
+
+    /** Save waits for the second photo, so a sticker opened again can't lose it to a quick tap. */
+    @Test fun saveWaitsForTheSecondPhoto() {
+        val slow = CompletableDeferred<PhotoLoad>()
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ },
+                SavedEdit(photo = PlacedPhoto()), MorePhotos({ slow.await() }) {})
+        }) {
+            until("the editor") { has("Save sticker") }
+            onAllNodes(hasText("Save sticker")).onFirst().assertIsNotEnabled()
+            slow.complete(PhotoLoad.Ready(Subject(SkiaTools.photo(), false)))
+            until("the photo") { onAllNodes(hasText("Save sticker") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
+    /** A picture that can't be read leaves the sticker as it was, with a sentence. */
+    @Test fun aSecondPhotoThatCantBeReadIsSaidSo() = screen({
+        PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ },
+            more = MorePhotos { chosen -> chosen { PhotoLoad.Failed("That picture couldn't be read.") } })
+    }) {
+        until("the editor") { has(SecondPhotoText.ADD) }
+        tap(SecondPhotoText.ADD)
+        until("the sentence") { has("That picture couldn't be read.") }
+        assertTrue(has(SecondPhotoText.ADD))
     }
 
     /** Emoji alone make a sticker too: no words are needed. */

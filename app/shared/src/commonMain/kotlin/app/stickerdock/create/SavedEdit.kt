@@ -35,15 +35,22 @@ data class SavedEdit(
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
     val second: SecondLine = SecondLine(),
+    val photo: PlacedPhoto? = null,
+    /** How many bytes the first picture takes when a second one follows it; 0 without a second. */
+    val firstPicture: Int = 0,
 )
 
-/** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
-class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
-    /** Four letters, the length of the settings, the settings, then the picture as it is. */
+/**
+ * [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture; [second]
+ * is the second photo, when there is one.
+ */
+class EditFile(val edit: SavedEdit, val picture: ByteArray?, val second: ByteArray? = null) {
+    /** Four letters, the length of the settings, the settings, then the picture as it is, then the second one. */
     fun encode(): ByteArray {
-        val settings = FORMAT.encodeToString(SavedEdit.serializer(), edit).encodeToByteArray()
+        val both = picture != null && second != null
+        val settings = FORMAT.encodeToString(SavedEdit.serializer(), if (both) edit.copy(firstPicture = picture!!.size) else edit.copy(photo = null, firstPicture = 0)).encodeToByteArray()
         val size = ByteArray(4) { (settings.size ushr (24 - it * 8)).toByte() }
-        return MAGIC + size + settings + (picture ?: ByteArray(0))
+        return MAGIC + size + settings + (picture ?: ByteArray(0)) + (if (both) second!! else ByteArray(0))
     }
 
     companion object {
@@ -68,13 +75,16 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
             if (size <= 0 || size > bytes.size - 8) return null
             val edit = runCatching { FORMAT.decodeFromString(SavedEdit.serializer(), bytes.decodeToString(8, 8 + size)) }.getOrNull() ?: return null
             val picture = bytes.copyOfRange(8 + size, bytes.size).takeIf { it.isNotEmpty() }
-            return if (picture == null && !edit.textOnly) null else EditFile(edit, picture)
+            if (picture == null) return if (edit.textOnly) EditFile(edit, null) else null
+            val first = edit.firstPicture
+            return if (edit.photo == null || first !in 1 until picture.size) EditFile(edit.copy(photo = null), picture)
+                else EditFile(edit, picture.copyOf(first), picture.copyOfRange(first, picture.size))
         }
     }
 }
 
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second)
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second, photo)
 
 /** Settings from a file, inside what the maker itself can set. */
 fun SavedEdit.checked(): SavedEdit {
@@ -82,11 +92,11 @@ fun SavedEdit.checked(): SavedEdit {
     return copy(caption = caption.take(80), captionScale = captionScale.within(0.6f, 1.6f, 1f), zoom = zoom.within(0.5f, 3f, 1f),
         offsetX = offsetX.within(-0.5f, 0.5f, 0f), offsetY = offsetY.within(-0.5f, 0.5f, 0f), stamp = stamp.take(16),
         captionX = captionX.within(-1f, 1f, 0f), captionY = captionY.within(-1f, 1f, 0f),
-        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis), second = second.checked())
+        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis), second = second.checked(), photo = photo?.checked())
 }
 
 internal fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second) }
+    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second, photo) }
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

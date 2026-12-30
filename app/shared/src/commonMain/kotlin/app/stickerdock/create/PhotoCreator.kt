@@ -59,14 +59,14 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit,
-                                again: SavedEdit? = null, onKeep: (EditFile) -> Unit = {}) {
+                                again: SavedEdit? = null, more: MorePhotos? = null, onKeep: (EditFile) -> Unit = {}) {
     var loaded by remember { mutableStateOf<PhotoLoad?>(null) }
     LaunchedEffect(Unit) { if (load != null) loaded = load() }
     Surface(Modifier.fillMaxSize()) {
         val state = loaded
         when {
-            load == null -> Editor(tools, null, onDone, onClose, again, onKeep)
-            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose, again, onKeep)
+            load == null -> Editor(tools, null, onDone, onClose, again, null, onKeep)
+            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose, again, more, onKeep)
             else -> Column(Modifier.safeDrawingPadding()) {
                 CreatorTopBar("Make a sticker", onClose)
                 if (state is PhotoLoad.Failed) CantOpenScreen(state.message, onClose) else OpeningScreen()
@@ -75,12 +75,18 @@ internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoL
     }
 }
 
+/**
+ * The second photo from the phone's own picker: [pick] opens it and calls back with a way to load what was chosen, or not at
+ * all when nothing was. [kept] loads the one that was saved with a sticker opened again.
+ */
+internal class MorePhotos(val kept: (suspend () -> PhotoLoad)? = null, val pick: (chosen: (suspend () -> PhotoLoad) -> Unit) -> Unit)
+
 /** The cut-out at the photo's own size (for the touch-up brush) and trimmed (for the sticker). */
 private class CutOut(val full: ImageBitmap, val trimmed: Subject)
 
 @Composable
 private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit, again: SavedEdit?,
-                   onKeep: (EditFile) -> Unit) {
+                   more: MorePhotos?, onKeep: (EditFile) -> Unit) {
     val scope = rememberCoroutineScope()
     val textOnly = photo == null
     val blank = remember { again?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
@@ -92,6 +98,12 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         if (next == recipe) return
         history.record(recipe, group)
         recipe = next
+    }
+    val second = remember { SecondPhoto() }
+    LaunchedEffect(Unit) {
+        val placed = recipe.photo ?: return@LaunchedEffect
+        val photo = (more?.kept?.invoke() as? PhotoLoad.Ready)?.photo
+        if (photo != null) second.set(photo.image, placed.cut) else recipe = recipe.copy(photo = null)
     }
     var cutOut by remember { mutableStateOf<CutOut?>(null) }
     var useCutOut by remember { mutableStateOf(false) }
@@ -130,6 +142,41 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         if (found == null) { useCutOut = false; problem = CreateText.NO_SUBJECT }
     }
 
+    val addPhoto: () -> Unit = {
+        more?.pick { load -> scope.launch {
+            problem = null; second.busy = true
+            val read = try { load() } finally { second.busy = false }
+            when (read) {
+                is PhotoLoad.Ready -> {
+                    val clear = read.photo.seeThrough
+                    val image = if (clear) withContext(StickerWork) { tools.seal(StickerMaking.trim(read.photo.image)) } else read.photo.image
+                    second.set(image, clear)
+                    edit(recipe.copy(photo = PlacedPhoto(cut = clear)))
+                }
+                is PhotoLoad.Failed -> problem = read.message
+            }
+        } }
+    }
+    val cutSecond: (Boolean) -> Unit = cut@{ on ->
+        val whole = second.whole
+        if (!on || second.cut != null || whole == null) { recipe.photo?.let { edit(recipe.copy(photo = it.copy(cut = on))) }; return@cut }
+        second.busy = true; problem = null
+        scope.launch {
+            val found = try {
+                withContext(StickerWork) { tools.cutOut(whole)?.let { tools.seal(StickerMaking.trim(it)) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            } finally {
+                second.busy = false
+            }
+            if (found == null) { problem = CreateText.NO_SUBJECT; return@launch }
+            second.cut = found
+            recipe.photo?.let { edit(recipe.copy(photo = it.copy(cut = true))) }
+        }
+    }
+
     val full = cutOut?.full
     if (touchUp && full != null && photo != null) {
         TouchUpEditor(photo.image, full, onDone = { edited ->
@@ -156,9 +203,10 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         if (saving) return@save // a second tap before the button greys out must not save twice
         saving = true; problem = null
         val chosen = recipe
+        val other = second.shown(chosen.photo)
         scope.launch {
             val made = try {
-                Result.success(withContext(StickerWork) { StickerMaking.still(tools, subject, chosen) })
+                Result.success(withContext(StickerWork) { StickerMaking.still(tools, subject, chosen, other) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -167,7 +215,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             val sticker = made.getOrNull()
             if (sticker != null) {
                 // Best effort: a sticker that can't be opened again is still a sticker.
-                withContext(StickerWork) { runCatching { StickerMaking.editFile(tools, subject, chosen) }.getOrNull() }?.let(onKeep)
+                withContext(StickerWork) { runCatching { StickerMaking.editFile(tools, subject, chosen, other) }.getOrNull() }?.let(onKeep)
                 onDone(sticker, SecondLine.both(chosen.caption, chosen.second)) // the button stays grey while the screen closes
                 return@launch
             }
@@ -183,7 +231,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
             Box(Modifier.previewSquare()) {
-                StickerPreview(subject, recipe, movable = !saving && !drawing, onTouch = history::settle) { group, change -> edit(change(recipe), group) }
+                StickerPreview(subject, recipe, second.shown(recipe.photo), movable = !saving && !drawing, onTouch = history::settle) { group, change -> edit(change(recipe), group) }
                 if (drawing && !saving) DrawingArea(recipe.lines, pen) { line ->
                     if (recipe.lines.size < Pen.MAX_LINES) edit(recipe.copy(lines = recipe.lines + line))
                 }
@@ -191,7 +239,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         },
         actions = {
             Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
+                enabled = !saving && !cutting && !second.waiting(recipe.photo) && (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                 Text(if (saving) "Saving…" else "Save sticker")
             }
         }) {
@@ -213,8 +261,9 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
                     Text("Touch up cutout (erase / bring back)")
                 }
             }
+            if (more != null) SecondPhotoControls(recipe.photo, second, enabled = !saving, addPhoto, cutSecond) { edit(recipe.copy(photo = null)) }
             // Only a cut-out or a clear picture has a shape to trace.
-            if (subject?.seeThrough == true) SwitchRow("White outline", recipe.outline) { edit(recipe.copy(outline = it)) }
+            if (subject?.seeThrough == true || recipe.photo?.cut == true) SwitchRow("White outline", recipe.outline) { edit(recipe.copy(outline = it)) }
         }
         OutlinedTextField(recipe.caption, { edit(recipe.copy(caption = it.take(80)), StickerEditGroup.CAPTION) }, Modifier.fillMaxWidth(),
             label = { Text(if (textOnly) "Your text (Hinglish welcome)" else "Caption (Hinglish welcome)") },
@@ -239,7 +288,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 
 /** The sticker exactly as it will be saved, drawn live while it is pinched, dragged or typed on. */
 @Composable
-private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onTouch: () -> Unit,
+private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, second: ImageBitmap?, movable: Boolean, onTouch: () -> Unit,
                            onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
     val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont,
@@ -251,20 +300,26 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
         .semantics { contentDescription = "Sticker preview" }
         .movesParts(movable, {
             onTouch()
-            recipe.emojis.touched(it) ?: if (words.second?.holds(it) == true) StickerPart.SECOND else if (recipe.textOnly || words.caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
+            recipe.emojis.touched(it) ?: when {
+                words.second?.holds(it) == true -> StickerPart.SECOND
+                recipe.textOnly || words.caption?.holds(it) == true -> StickerPart.WORDS
+                second != null && recipe.photo?.holds(it, second.width, second.height) == true -> StickerPart.SECOND_PHOTO
+                else -> StickerPart.PHOTO
+            }
         }) { part, pan, zoom ->
             val caption = words.caption
-            val second = words.second
+            val secondWords = words.second
             // Changes what is there now, not what was drawn last: two moves can come before the next drawing.
             if (part >= 0) onChange(StickerEditGroup.EMOJI_POSITION) { it.copy(emojis = it.emojis.moved(part, pan, zoom)) }
             else if (part == StickerPart.SECOND) {
-                if (second != null) onChange(StickerEditGroup.SECOND_POSITION) { it.copy(second = it.second.moved(second.box, pan, zoom)) }
-            } else if (part == StickerPart.PHOTO) onChange(StickerEditGroup.PHOTO_POSITION) {
+                if (secondWords != null) onChange(StickerEditGroup.SECOND_POSITION) { it.copy(second = it.second.moved(secondWords.box, pan, zoom)) }
+            } else if (part == StickerPart.SECOND_PHOTO) onChange(StickerEditGroup.SECOND_PHOTO) { it.copy(photo = it.photo?.moved(pan, zoom)) }
+            else if (part == StickerPart.PHOTO) onChange(StickerEditGroup.PHOTO_POSITION) {
                 it.copy(zoom = (it.zoom * zoom).coerceIn(if (it.frame != PhotoFrame.NONE) 1f else 0.5f, 3f),
                     offsetX = (it.offsetX + pan.x).coerceIn(-0.5f, 0.5f),
                     offsetY = (it.offsetY + pan.y).coerceIn(-0.5f, 0.5f))
             } else if (caption != null) onChange(StickerEditGroup.TEXT_POSITION) { it.wordsMoved(caption.box, pan, zoom) }
-        }) { StickerPainter.draw(this, subject, recipe, words) }
+        }) { StickerPainter.draw(this, subject, recipe, words, second) }
 }
 
 /** What can be dragged on the picture above it; nothing while a text sticker has no words. */
@@ -272,7 +327,7 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
 private fun MoveHint(recipe: CreateRecipe) {
     if (recipe.textOnly && recipe.caption.isBlank() && recipe.second.text.isBlank() && recipe.emojis.isEmpty()) return
     Text(when {
-        recipe.emojis.isNotEmpty() -> MoveText.ANYTHING
+        recipe.emojis.isNotEmpty() || recipe.photo != null -> MoveText.ANYTHING
         recipe.textOnly -> MoveText.WORDS
         recipe.caption.isBlank() && recipe.second.text.isBlank() -> MoveText.PHOTO
         else -> MoveText.PHOTO_AND_WORDS
@@ -316,7 +371,7 @@ private fun LooksRow(tools: CreatorTools, subject: Subject?, recipe: CreateRecip
         val drawn = mutableListOf<ImageBitmap>()
         // One look at a time, so saving never waits behind an outdated strip.
         for (look in Look.ALL) drawn += withContext(StickerWork) {
-            val styled = look.applyTo(recipe).copy(lines = emptyList(), emojis = emptyList()) // not redrawn for each of them, so without
+            val styled = look.applyTo(recipe).copy(lines = emptyList(), emojis = emptyList(), photo = null) // not redrawn for each of them, so without
             tools.seal(StickerPainter.render(subject, styled, StickerPainter.Words(tools.measurer, styled), LOOK_PIXELS))
         }
         value = drawn

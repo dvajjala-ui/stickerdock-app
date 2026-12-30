@@ -28,6 +28,8 @@ data class CreateRecipe(
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
     val second: SecondLine = SecondLine(),
+    /** The second photo's place; the picture itself is kept beside the recipe, like the first one. */
+    val photo: PlacedPhoto? = null,
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */

@@ -8,6 +8,7 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.EditFile
+import app.stickerdock.create.MorePhotos
 import app.stickerdock.create.PhotoLoad
 import app.stickerdock.create.SavedEdit
 import app.stickerdock.create.CreatorTools
@@ -34,7 +35,7 @@ import platform.UIKit.UIViewController
 internal object StickerCreator {
     fun photo(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         MediaPick.photo(presenter) { picked ->
-            open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, { MediaPick.loadPhoto(picked) }, done, close) }
+            open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, { MediaPick.loadPhoto(picked) }, done, close) }
         }
     }
 
@@ -45,20 +46,22 @@ internal object StickerCreator {
     }
 
     fun text(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
-        open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, load = null, done, close) }
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load = null, done, close) }
     }
 
     /** Opens a sticker made here with its picture and settings as they were. */
     fun again(presenter: Presenter, file: EditFile, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
-        val load: (suspend () -> PhotoLoad)? = file.picture?.let { bytes -> { withContext(StickerWork) { Pictures.photo(bytes.toNSData()) } } }
-        open(presenter, onDone) { tools, done, close -> PhotoScreen(tools, load, done, close, file.edit) }
+        fun read(picture: ByteArray?): (suspend () -> PhotoLoad)? = picture?.let { bytes -> { withContext(StickerWork) { Pictures.photo(bytes.toNSData()) } } }
+        val load = read(file.picture)
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load, done, close, file.edit, read(file.second)) }
     }
 
     @Composable
-    private fun PhotoScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, done: (ByteArray, String, EditFile?) -> Unit,
-                            close: () -> Unit, again: SavedEdit? = null) {
+    private fun PhotoScreen(presenter: Presenter, tools: CreatorTools, load: (suspend () -> PhotoLoad)?, done: (ByteArray, String, EditFile?) -> Unit,
+                            close: () -> Unit, again: SavedEdit? = null, second: (suspend () -> PhotoLoad)? = null) {
         val kept = remember { arrayOfNulls<EditFile>(1) }
-        PhotoCreatorScreen(tools, load, { sticker, caption -> done(sticker, caption, kept[0]) }, close, again) { kept[0] = it }
+        val more = remember { MorePhotos(second) { chosen -> MediaPick.photo(presenter) { picked -> chosen { MediaPick.loadPhoto(picked) } } } }
+        PhotoCreatorScreen(tools, load, { sticker, caption -> done(sticker, caption, kept[0]) }, close, again, more) { kept[0] = it }
     }
 
     /**

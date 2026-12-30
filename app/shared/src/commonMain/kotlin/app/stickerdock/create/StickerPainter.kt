@@ -181,7 +181,7 @@ object StickerPainter {
     }
 
     /** Draws onto any square area; everything is worked out for 512 and scaled to it. */
-    fun draw(scope: DrawScope, subject: Subject?, recipe: CreateRecipe, words: Words) = with(scope) {
+    fun draw(scope: DrawScope, subject: Subject?, recipe: CreateRecipe, words: Words, second: ImageBitmap? = null) = with(scope) {
         scale(size.minDimension / StickerRules.PIXELS, pivot = Offset.Zero) {
             drawBackdrop(recipe.backdrop)
             if (recipe.textOnly) {
@@ -205,8 +205,27 @@ object StickerPainter {
                     }
                 }
             }
+            if (second != null) recipe.photo?.let { drawSecondPhoto(this, second, it, recipe.outline) }
         }
         drawOver(this, recipe, words)
+    }
+
+    /** The second photo on a canvas of 512: cut out with a white [outline], or whole with round corners and a white edge. */
+    fun drawSecondPhoto(scope: DrawScope, image: ImageBitmap, placed: PlacedPhoto, outline: Boolean) = with(scope) {
+        val box = placed.box(image.width, image.height)
+        val safe = StickerPlacement.SAFE
+        clipRect(safe.left, safe.top, safe.right, safe.bottom) {
+            if (placed.cut) {
+                if (outline) drawOutline(image, box)
+                drawPicture(image, box)
+            } else {
+                val rect = Rect(box.left, box.top, box.right, box.bottom)
+                val corner = minOf(rect.width, rect.height) * 0.1f
+                drawRoundRect(Color.White, rect.topLeft - Offset(PHOTO_EDGE, PHOTO_EDGE),
+                    Size(rect.width + 2 * PHOTO_EDGE, rect.height + 2 * PHOTO_EDGE), CornerRadius(corner + PHOTO_EDGE))
+                clipPath(Path().apply { addRoundRect(RoundRect(rect, CornerRadius(corner))) }) { drawPicture(image, box) }
+            }
+        }
     }
 
     /** What lies over the picture: the words, the emoji put on by hand and the drawn lines. */
@@ -241,8 +260,8 @@ object StickerPainter {
     }
 
     /** A finished picture of [size] × [size] pixels, clear where nothing is drawn. */
-    fun render(subject: Subject?, recipe: CreateRecipe, words: Words, size: Int = StickerRules.PIXELS): ImageBitmap =
-        ImageBitmap(size, size).also { onto(it) { draw(this, subject, recipe, words) } }
+    fun render(subject: Subject?, recipe: CreateRecipe, words: Words, size: Int = StickerRules.PIXELS, second: ImageBitmap? = null): ImageBitmap =
+        ImageBitmap(size, size).also { onto(it) { draw(this, subject, recipe, words, second) } }
 
     /** One frame of a moving sticker with [over] on it, or a whole picture fitted onto the canvas. Replaces what [target] held. */
     fun frame(target: ImageBitmap, picture: ImageBitmap, margin: Int, over: ImageBitmap?) = onto(target) {
@@ -308,6 +327,7 @@ object StickerPainter {
         }
     }
 
+    private const val PHOTO_EDGE = 6f
     private const val TEXT_PAD = 12f
     private const val TEXT_STAMP = 150f
     private const val STAMP_SIZE = 120f

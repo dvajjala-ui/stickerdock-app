@@ -18,6 +18,9 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - Leaving a half-made sticker for another app and tapping StickerDock's icon goes back to it (Android). Before, the sticker was lost.
 - A second line of words in the photo and text makers, on both phones: across from the first, in the same style and font, dragged and sized by itself.
 - Draw, emoji, a second line, Undo and Redo in the moving sticker maker too, on both phones. What is put on the clip is on every frame.
+- The picture stays in sight above the controls in both makers, and gets smaller on a low screen or with the keyboard open.
+- A second photo on a photo sticker, on both phones: over the first and under the words, dragged and sized by itself, whole with a white edge or
+  without its background. It is kept with the sticker, so "Edit sticker" and a backup file have it too.
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
@@ -69,6 +72,8 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
   back to an open maker with the sticker still there; a pack link from outside opening the app once.
 - 30 Dec, evening, same phone: a drawn GIF picked, previewed and saved as a moving sticker; a second line added to a text sticker, dragged, saved and
   opened again; the keyboard staying away after a sort order was picked. GitHub's Android and iPhone runs passed for `36e01de`.
+- 30 Dec, night, same phone: a line drawn on a drawn GIF, an emoji, a caption and a second line, the emoji dragged, and all of it in the same place in
+  the finished preview.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues
@@ -91,7 +96,8 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, and a sticker saved with only emoji on it.
+- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, the picture that
+  stays in sight in the maker, and the second photo.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.
@@ -124,7 +130,7 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source, round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: a second photo on one sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
+- In the maker: editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
   switch that starts off. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
