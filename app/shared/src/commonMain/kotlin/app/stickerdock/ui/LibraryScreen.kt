@@ -853,10 +853,12 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(200.dp)) {
                     // Already open, so a tap does nothing more; a long press shares it, as on every other screen.
-                    StickerTile(app.model(item), item.spokenName(inPacks.firstOrNull()?.name), Modifier.fillMaxSize(),
-                        animated = item.kind == StickerKind.ANIMATED, onClick = {},
+                    StickerTile(app.model(item), item.spokenName(inPacks.firstOrNull()?.name), Modifier.fillMaxSize(), onClick = {},
                         onLongClickLabel = StickerGestures.SHARE,
                         onLongClick = if (item.vault) null else ({ SendFirst.sendLocal(app, item.id); close() }))
+                    // On the left here: the heart has the corner where the other tiles show it.
+                    KindMark(moving = item.kind == StickerKind.ANIMATED, sound = item.id in LocalSoundMarks.current.stickers,
+                        Modifier.align(Alignment.TopStart).padding(Spacing.xs))
                     // A big, obvious like toggle on the sticker itself (Sticker.ly-style), mirrored by the Like action below.
                     Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(40.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))

@@ -81,8 +81,11 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
   the finished preview.
 - 31 Dec, same phone: the "New today" row with live stickers; the picture staying in sight while the maker scrolls and getting smaller above the
   keyboard; a second photo added, dragged and cut out; the cursor going into the new second line by itself; a draft kept with both photos and both
-  lines and carried on with; the still picture of a GIF exactly as large as the finished sticker. Two faults showed and are fixed, not yet seen on the
-  phone again: background removal said "Try again" while Google's part was still loading (it now waits), and the maker didn't scroll at the very edge.
+  lines and carried on with; the still picture of a GIF exactly as large as the finished sticker. Background removal said "Try again" while Google's part
+  was still loading; it now waits, which is not yet seen on the phone.
+- 31 Dec, later, same phone, build `36ec423`: a moving sticker from a drawn GIF opened again with "Edit sticker", its words and chosen part as they
+  were, and saved with another style beside the first; a drawn video saved with its sound and opened again with "Keep its sound"; the maker
+  scrolling at the very edge. Trimmed from 2.0 to 1.5 s in a second edit, its sound became 1.5 s too.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues
@@ -105,8 +108,8 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, a second photo
-  in a saved sticker, and "Edit sticker" on a moving sticker.
+- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, and a second photo
+  in a saved sticker.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.
