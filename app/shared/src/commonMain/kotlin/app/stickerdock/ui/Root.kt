@@ -72,6 +72,7 @@ import app.stickerdock.core.DeepLink
 import app.stickerdock.core.DeepLinkInbox
 import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerRules
+import app.stickerdock.create.DraftText
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.DiscoverSaver
 import app.stickerdock.discover.RemotePack
@@ -614,6 +615,7 @@ private fun HomeScreen(
     if (createOpen) CreateSheet(
         whatsAppFolder = app.host.canOpenWhatsAppFolder,
         onDismiss = { createOpen = false },
+        onDraft = { createOpen = false; app.host.continueDraft() }.takeIf { remember { app.library.hasDraft() } },
         onPhoto = { createOpen = false; app.host.createFromPhoto() },
         onVideo = { createOpen = false; app.host.createFromVideo() },
         onText = { createOpen = false; app.host.createTextSticker() },
@@ -657,6 +659,7 @@ internal fun AdultSwitch(on: Boolean, onTurnOn: () -> Unit, onTurnOff: () -> Uni
 private fun CreateSheet(
     whatsAppFolder: Boolean,
     onDismiss: () -> Unit,
+    onDraft: (() -> Unit)?,
     onPhoto: () -> Unit,
     onVideo: () -> Unit,
     onText: () -> Unit,
@@ -671,6 +674,7 @@ private fun CreateSheet(
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("Make a sticker", style = MaterialTheme.typography.headlineSmall)
+            if (onDraft != null) CreateRow(DraftText.RESUME, DraftText.RESUME_LINE, DockIcons.Clock, onDraft)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 CreateTile("Photo", "Cut out + caption", sd.volt, sd.onVolt, DockIcons.Cutout, Modifier.weight(1f), onPhoto)
                 // Ink, not the AI violet: making a moving sticker uses no AI (screen review 9 Dec). Volt beside ink is

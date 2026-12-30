@@ -230,6 +230,8 @@ interface HostActions {
     fun createTextSticker() = showMessage("Text stickers aren't available here yet")
     /** Opens the creator with what this sticker was made from ([app.stickerdock.library.Library.edit]); saving makes a new sticker. */
     fun editSticker(stickerId: String) = showMessage("Editing isn't available here yet")
+    /** Opens the creator with the sticker left half-made ([app.stickerdock.library.Library.draft]). */
+    fun continueDraft() = showMessage("Drafts aren't available here yet")
     fun cancelImport()
     /** Continues a paused import where it stopped. */
     fun resumeImport() {}

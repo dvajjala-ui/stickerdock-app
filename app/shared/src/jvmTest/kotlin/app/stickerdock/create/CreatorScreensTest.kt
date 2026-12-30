@@ -468,6 +468,56 @@ class CreatorScreensTest {
         assertEquals(1, closed)
     }
 
+    /** Leaving can keep the sticker half-made; opened again it is as it was, and only Discard throws it away. */
+    @Test fun aHalfMadeStickerIsKeptAsADraftAndCarriedOn() {
+        var draft: EditFile? = null
+        var thrownAway = 0
+        fun drafts(resumed: Boolean) = Drafts(resumed, replaces = false, keep = { draft = it }, discard = { thrownAway++ })
+        fun ComposeUiTest.leave() {
+            onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+            until("the question") { has(DraftText.KEEP) }
+        }
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }, drafts = drafts(false))
+        }) {
+            until("the editor") { has("Remove background") }
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Aadha")
+            leave()
+            shot("draft-question")
+            tap(DraftText.KEEP)
+            until("the draft") { closed == 1 }
+        }
+        val file = EditFile.decode(draft!!.encode())!!
+        assertEquals("Aadha", file.edit.caption)
+        assertNotNull(file.picture)
+        assertNull(saved)
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }, file.edit, drafts = drafts(true))
+        }) {
+            until("the words from before") { has("Aadha") }
+            assertTrue(has("Make a sticker"), "a draft is still being made")
+            leave() // asks although nothing changed
+            assertTrue(has(DraftText.question(replaces = false, resumed = true)))
+            tap("Discard")
+            assertEquals(2, closed)
+        }
+        assertEquals(1, thrownAway)
+    }
+
+    @Test fun aDraftThatCantBeKeptIsSaidSoAndStays() = screen({
+        PhotoCreatorScreen(SkiaTools(), null, { b, c -> saved = b to c }, { closed++ },
+            drafts = Drafts(resumed = false, replaces = true, keep = { error("full") }, discard = {}))
+    }) {
+        mainClock.advanceTimeBy(300)
+        show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Hello ji")
+        onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+        until("the question") { has(DraftText.question(replaces = true, resumed = false)) }
+        tap(DraftText.KEEP)
+        until("the reason") { has(DraftText.FAILED) }
+        assertTrue(has("Hello ji"))
+        assertEquals(0, closed)
+    }
+
     @Test fun aClipIsTrimmedPreviewedAndSaved() = screen({
         VideoCreatorScreen(SkiaTools(), { ClipLoad.Ready(TalkingClip) }, { b, c -> saved = b to c }, { closed++ })
     }) {

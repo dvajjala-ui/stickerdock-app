@@ -78,14 +78,17 @@ internal fun CreatorTopBar(title: String, onBack: () -> Unit) {
     }
 }
 
-/** "Leave without saving?" or, while a sticker is being made, whether to stop making it. */
+/** "Leave without saving?", with the question about a [draft] where one can be kept; or, while a sticker is being made, whether to stop making it. */
 @Composable
-internal fun LeaveDialog(stopping: Boolean, onStay: () -> Unit, onLeave: () -> Unit) {
+fun LeaveDialog(stopping: Boolean, onStay: () -> Unit, onLeave: () -> Unit, draft: String? = null, onDraft: () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onStay,
         title = { Text(if (stopping) "Stop making this sticker?" else "Leave without saving?") },
-        text = { Text(if (stopping) "It isn't saved yet. If you leave now it won't be kept." else "Your sticker won't be kept.") },
-        confirmButton = { TextButton(onLeave) { Text(if (stopping) "Stop and leave" else "Discard") } },
+        text = { Text(if (stopping) "It isn't saved yet. If you leave now it won't be kept." else draft ?: "Your sticker won't be kept.") },
+        confirmButton = {
+            TextButton(onLeave) { Text(if (stopping) "Stop and leave" else "Discard") }
+            if (draft != null) TextButton(onDraft) { Text(DraftText.KEEP) }
+        },
         dismissButton = { TextButton(onStay) { Text(if (stopping) "Keep going" else "Keep editing") } },
     )
 }

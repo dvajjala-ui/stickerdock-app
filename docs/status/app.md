@@ -18,6 +18,9 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - Leaving a half-made sticker for another app and tapping StickerDock's icon goes back to it (Android). Before, the sticker was lost.
 - A second line of words in the photo and text makers, on both phones: across from the first, in the same style and font, dragged and sized by itself.
 - Draw, emoji, a second line, Undo and Redo in the moving sticker maker too, on both phones. What is put on the clip is on every frame.
+- A sticker left half-made can be kept as a draft (photo and text makers, both phones). Make a sticker then offers "Carry on with your draft". There is
+  room for one, it stays on the phone, and it goes once the sticker is saved or the draft is discarded.
+- Discover has a "New today" row: what was published in the last 24 hours, newest first. It is left out while there are fewer than three.
 - The picture stays in sight above the controls in both makers, and gets smaller on a low screen or with the keyboard open.
 - A second photo on a photo sticker, on both phones: over the first and under the words, dragged and sized by itself, whole with a white edge or
   without its background. It is kept with the sticker, so "Edit sticker" and a backup file have it too.
@@ -109,7 +112,7 @@ been seen on a real iPhone.
 
 ## Known faults
 - Android restores touch-up edits if the system restores the open maker screen. The brush's Undo and Redo history starts
-  over after restoration. A draft that can be reopened after leaving the maker is still missing.
+  over after restoration. A moving sticker can't be kept as a draft.
 - iPhone: WebM video stickers are left out (and counted), and links shared from other apps don't arrive.
 - `DiscoverFlowTest.aRelatedPackOpens...` can pass its 60 s limit on a busy computer. Run it alone before believing it.
 - Seen on 8 Dec and not looked at again: an empty fifth thumbnail, a faint outline, a 4 px gap above photo
@@ -128,11 +131,11 @@ been seen on a real iPhone.
 ## Wanted, not built
 - New-pack notifications: the switch exists, nothing is sent. Hindi as the app's language.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
-- Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source, round category pictures,
+- Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source (looked at on 30 Dec: about nine in ten stickers come from two sites, so it would only repeat Discover), round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
 - In the maker: editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
   switch that starts off. Only pack codes can be copied,
-  not a pack's web link, and there is no "New today" row.
+  not a pack's web link.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
 - The owner asked whether the app could support a cause (TODO 18); which cause and partner is open.
 - Reply finder: say if the chat is with friends, family or work.

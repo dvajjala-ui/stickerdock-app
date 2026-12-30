@@ -76,7 +76,9 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.CreateText
 import app.stickerdock.create.CreatorLayout
+import app.stickerdock.create.DraftText
 import app.stickerdock.create.EditFile
+import app.stickerdock.create.LeaveDialog
 import app.stickerdock.create.MoreMakerStyles
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.SavedEdit
@@ -109,6 +111,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -134,19 +137,20 @@ class CreateStickerActivity : ComponentActivity() {
         val textOnly = intent.getBooleanExtra(EXTRA_TEXT, false)
         val uri = intent.data
         val editId = intent.getStringExtra(EXTRA_EDIT)
-        if (uri == null && !textOnly && editId == null) { finish(); return }
+        val draft = intent.getBooleanExtra(EXTRA_DRAFT, false)
+        if (uri == null && !textOnly && editId == null && !draft) { finish(); return }
         setContent {
             StickerDockTheme {
                 ThemedSystemBars()
-                if (editId == null) CreateScreen(uri, textOnly, null) else {
+                if (editId == null && !draft) CreateScreen(uri, textOnly, null, draft = false) else {
                     val again by produceState<EditFile?>(null) {
-                        value = withContext(Dispatchers.IO) { AppGraph.get(this@CreateStickerActivity).library.edit(editId) }
+                        value = withContext(Dispatchers.IO) { AppGraph.get(this@CreateStickerActivity).library.run { if (editId == null) draft() else edit(editId) } }
                         if (value == null) {
-                            Toast.makeText(this@CreateStickerActivity, CreateText.CANT_EDIT, Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@CreateStickerActivity, if (draft) DraftText.DAMAGED else CreateText.CANT_EDIT, Toast.LENGTH_LONG).show()
                             finish()
                         }
                     }
-                    again?.let { CreateScreen(null, it.edit.textOnly, it) } ?: Surface(Modifier.fillMaxSize()) {}
+                    again?.let { CreateScreen(null, it.edit.textOnly, it, draft) } ?: Surface(Modifier.fillMaxSize()) {}
                 }
             }
         }
@@ -197,7 +201,7 @@ class CreateStickerActivity : ComponentActivity() {
         else "Couldn't find a subject in this photo. Try another one."
 
     @Composable
-    private fun CreateScreen(uri: Uri?, textOnly: Boolean, again: EditFile?) {
+    private fun CreateScreen(uri: Uri?, textOnly: Boolean, again: EditFile?, draft: Boolean) {
         val graph = remember { AppGraph.get(this) }
         val scope = rememberCoroutineScope()
         var source by remember { mutableStateOf<Bitmap?>(null) }
@@ -325,7 +329,8 @@ class CreateStickerActivity : ComponentActivity() {
             }
         }
         val subject = if (useCutout) cutout ?: source else source
-        val changed = recipe != blank || useCutout
+        // A draft asks each time: it can only be thrown away here.
+        val changed = recipe != blank || useCutout || draft
         val leave: () -> Unit = {
             when (leaveRule(changed, making = false, saving = saving)) {
                 Leave.NOW -> finish()
@@ -335,7 +340,23 @@ class CreateStickerActivity : ComponentActivity() {
         }
         // Only intercept system back when there is something to ask, so an untouched creator closes as usual.
         BackHandler(enabled = leaveRule(changed, making = false, saving = saving) != Leave.NOW, onBack = leave)
-        if (leaveAsked && !saving) LeaveDialog(stopping = false, onStay = { leaveAsked = false }, onLeave = ::finish)
+        fun Bitmap.isSeeThrough() = useCutout || again?.edit?.seeThrough == true || hasClearPixels()
+        val keepDraft: () -> Unit = {
+            saving = true
+            lifecycleScope.launch {
+                snapshotFlow { cutoutBusy || second.waiting(recipe.photo) }.first { !it }
+                val picture = if (useCutout) cutout ?: source else source
+                val kept = picture != null && withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { graph.library.saveDraft(editFile(picture, recipe, picture.isSeeThrough(), second.shown(recipe.photo))) }.isSuccess
+                }
+                saving = false; leaveAsked = false
+                Toast.makeText(this@CreateStickerActivity, if (kept) DraftText.KEPT else DraftText.FAILED, Toast.LENGTH_LONG).show()
+                if (kept) finish()
+            }
+        }
+        if (leaveAsked && !saving) LeaveDialog(stopping = false, onStay = { leaveAsked = false },
+            onLeave = { if (draft) graph.library.deleteDraft(); finish() },
+            draft = DraftText.question(replaces = remember { graph.library.hasDraft() }, resumed = draft), onDraft = keepDraft)
         LaunchedEffect(subject) {
             val s = subject ?: return@LaunchedEffect
             // Draws the newest settings as soon as the last picture is done, so a drag is followed while it goes on.
@@ -415,7 +436,7 @@ class CreateStickerActivity : ComponentActivity() {
             val chosen = recipe
             val other = second.shown(chosen.photo)
             val pack = targetPack?.id
-            val seeThrough = useCutout || again?.edit?.seeThrough == true || picture.hasClearPixels()
+            val seeThrough = picture.isSeeThrough()
             // Leaving the screen must not cut the write short.
             lifecycleScope.launch {
                 val saved = withContext(NonCancellable + Dispatchers.IO) { runCatching { save(picture, chosen, pack, seeThrough, other) } }
@@ -425,11 +446,14 @@ class CreateStickerActivity : ComponentActivity() {
                     "Couldn't save the sticker. Try again."
                 }
                 Toast.makeText(this@CreateStickerActivity, message, Toast.LENGTH_LONG).show()
-                if (saved.isSuccess && message.startsWith("Saved")) finish()
+                if (saved.isSuccess && message.startsWith("Saved")) {
+                    if (draft) graph.library.deleteDraft()
+                    finish()
+                }
             }
         }
         Surface(Modifier.fillMaxSize()) {
-            CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
+            CreatorLayout(topBar = { CreatorTopBar(if (again != null && !draft) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
                 Box(Modifier.previewSquare()
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .movesParts(!saving && !drawing, {
@@ -558,8 +582,7 @@ class CreateStickerActivity : ComponentActivity() {
             is AddResult.Rejected -> return result.reason
         }
         // Best effort: a sticker that can't be opened again is still a sticker.
-        runCatching { library.saveEdit(id, EditFile(recipe.toSaved(seeThrough), if (recipe.textOnly) null else subject.kept(),
-            second?.takeIf { recipe.photo != null }?.asAndroidBitmap()?.kept())) }
+        runCatching { library.saveEdit(id, editFile(subject, recipe, seeThrough, second)) }
         val target = packId ?: library.packs(includeAdult = KeyboardData.adultEnabled(this)).firstOrNull { it.origin == "CREATED" && it.kind == StickerKind.STATIC && it.count < 30 }?.id
             ?: library.createPack("My creations", StickerKind.STATIC, origin = "CREATED")
         library.addToPack(target, listOf(id))
@@ -632,6 +655,10 @@ class CreateStickerActivity : ComponentActivity() {
             captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
             captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second, photo) }
 
+        private fun editFile(subject: Bitmap, recipe: CreateRecipe, seeThrough: Boolean, second: ImageBitmap?) =
+            EditFile(recipe.toSaved(seeThrough), if (recipe.textOnly) null else subject.kept(),
+                second?.takeIf { recipe.photo != null }?.asAndroidBitmap()?.kept())
+
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {
             @Suppress("DEPRECATION")
@@ -648,6 +675,12 @@ class CreateStickerActivity : ComponentActivity() {
 
         private const val EXTRA_TEXT = "text_sticker"
         private const val EXTRA_EDIT = "edit_sticker"
+        private const val EXTRA_DRAFT = "draft"
+
+        /** The creator with the sticker left half-made. */
+        fun startDraft(context: Context) {
+            context.startActivity(Intent(context, CreateStickerActivity::class.java).putExtra(EXTRA_DRAFT, true))
+        }
 
         /** The creator with what the sticker was made from. Saving makes a new sticker and leaves this one as it is. */
         fun startEdit(context: Context, stickerId: String) {

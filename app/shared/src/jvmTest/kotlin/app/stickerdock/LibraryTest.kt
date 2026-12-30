@@ -64,6 +64,14 @@ class LibraryTest {
         assertEquals(null, lib.edit(addStatic(4)), "a sticker from elsewhere can't be edited")
     }
 
+    @Test fun oneDraftIsKeptAndANewerOneTakesItsPlace() {
+        assertFalse(lib.hasDraft())
+        listOf("pehla", "doosra").forEach { lib.saveDraft(EditFile(SavedEdit(caption = it), byteArrayOf(1, 2, 3))) }
+        assertEquals("doosra", lib.draft()?.edit?.caption)
+        lib.deleteDraft()
+        assertEquals(null, lib.draft())
+    }
+
     @Test fun anEditComesBackFromABackupButNeverOverANewerOne() {
         val (old, restored, changed) = listOf(addStatic(1), addStatic(2), addStatic(3))
         fun made(words: String) = EditFile(SavedEdit(caption = words), byteArrayOf(1, 2, 3))

@@ -48,9 +48,9 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?, val second: ByteArr
     /** Four letters, the length of the settings, the settings, then the picture as it is, then the second one. */
     fun encode(): ByteArray {
         val both = picture != null && second != null
-        val settings = FORMAT.encodeToString(SavedEdit.serializer(), if (both) edit.copy(firstPicture = picture!!.size) else edit.copy(photo = null, firstPicture = 0)).encodeToByteArray()
+        val settings = FORMAT.encodeToString(SavedEdit.serializer(), if (both) edit.copy(firstPicture = picture.size) else edit.copy(photo = null, firstPicture = 0)).encodeToByteArray()
         val size = ByteArray(4) { (settings.size ushr (24 - it * 8)).toByte() }
-        return MAGIC + size + settings + (picture ?: ByteArray(0)) + (if (both) second!! else ByteArray(0))
+        return MAGIC + size + settings + (picture ?: ByteArray(0)) + (if (both) second else ByteArray(0))
     }
 
     companion object {

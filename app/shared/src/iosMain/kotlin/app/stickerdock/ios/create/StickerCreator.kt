@@ -7,6 +7,7 @@ import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
 import app.stickerdock.create.CreateText
+import app.stickerdock.create.Drafts
 import app.stickerdock.create.EditFile
 import app.stickerdock.create.MorePhotos
 import app.stickerdock.create.PhotoLoad
@@ -33,9 +34,9 @@ import platform.UIKit.UIViewController
  * leaving calls nothing. Everything happens on the phone. Call them on the main thread.
  */
 internal object StickerCreator {
-    fun photo(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+    fun photo(presenter: Presenter, drafts: Drafts, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         MediaPick.photo(presenter) { picked ->
-            open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, { MediaPick.loadPhoto(picked) }, done, close) }
+            open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, { MediaPick.loadPhoto(picked) }, done, close, drafts) }
         }
     }
 
@@ -45,23 +46,23 @@ internal object StickerCreator {
         }
     }
 
-    fun text(presenter: Presenter, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
-        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load = null, done, close) }
+    fun text(presenter: Presenter, drafts: Drafts, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load = null, done, close, drafts) }
     }
 
-    /** Opens a sticker made here with its picture and settings as they were. */
-    fun again(presenter: Presenter, file: EditFile, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
+    /** Opens a sticker made here, or a draft of one, with its picture and settings as they were. */
+    fun again(presenter: Presenter, file: EditFile, drafts: Drafts, onDone: (ByteArray, String, EditFile?) -> Unit) = ready(presenter) {
         fun read(picture: ByteArray?): (suspend () -> PhotoLoad)? = picture?.let { bytes -> { withContext(StickerWork) { Pictures.photo(bytes.toNSData()) } } }
         val load = read(file.picture)
-        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load, done, close, file.edit, read(file.second)) }
+        open(presenter, onDone) { tools, done, close -> PhotoScreen(presenter, tools, load, done, close, drafts, file.edit, read(file.second)) }
     }
 
     @Composable
     private fun PhotoScreen(presenter: Presenter, tools: CreatorTools, load: (suspend () -> PhotoLoad)?, done: (ByteArray, String, EditFile?) -> Unit,
-                            close: () -> Unit, again: SavedEdit? = null, second: (suspend () -> PhotoLoad)? = null) {
+                            close: () -> Unit, drafts: Drafts, again: SavedEdit? = null, second: (suspend () -> PhotoLoad)? = null) {
         val kept = remember { arrayOfNulls<EditFile>(1) }
         val more = remember { MorePhotos(second) { chosen -> MediaPick.photo(presenter) { picked -> chosen { MediaPick.loadPhoto(picked) } } } }
-        PhotoCreatorScreen(tools, load, { sticker, caption -> done(sticker, caption, kept[0]) }, close, again, more) { kept[0] = it }
+        PhotoCreatorScreen(tools, load, { sticker, caption -> done(sticker, caption, kept[0]) }, close, again, more, drafts) { kept[0] = it }
     }
 
     /**

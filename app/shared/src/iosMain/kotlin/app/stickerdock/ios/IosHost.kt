@@ -17,6 +17,8 @@ import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
 import app.stickerdock.create.CreateText
+import app.stickerdock.create.DraftText
+import app.stickerdock.create.Drafts
 import app.stickerdock.create.EditFile
 import app.stickerdock.ios.create.StickerCreator
 import app.stickerdock.ios.export.Archives
@@ -268,23 +270,37 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
 
     // ---------------- making stickers ----------------
 
-    override fun createFromPhoto() = StickerCreator.photo(presenter, ::saveCreated)
+    override fun createFromPhoto() = StickerCreator.photo(presenter, drafts(resumed = false), ::saveCreated)
     override fun createFromVideo() = StickerCreator.video(presenter, ::saveCreated)
-    override fun createTextSticker() = StickerCreator.text(presenter, ::saveCreated)
+    override fun createTextSticker() = StickerCreator.text(presenter, drafts(resumed = false), ::saveCreated)
     override fun editSticker(stickerId: String) {
         scope.launch {
             val file = withContext(Dispatchers.Default) { library.edit(stickerId) }
-            if (file == null) showMessage(CreateText.CANT_EDIT) else StickerCreator.again(presenter, file, ::saveCreated)
+            if (file == null) showMessage(CreateText.CANT_EDIT) else StickerCreator.again(presenter, file, drafts(resumed = false), ::saveCreated)
         }
     }
 
+    override fun continueDraft() {
+        scope.launch {
+            val file = withContext(Dispatchers.Default) { library.draft() }
+            if (file == null) showMessage(DraftText.DAMAGED)
+            else StickerCreator.again(presenter, file, drafts(resumed = true)) { bytes, caption, edit -> saveCreated(bytes, caption, edit, fromDraft = true) }
+        }
+    }
+
+    private fun drafts(resumed: Boolean) = Drafts(resumed, replaces = !resumed && library.hasDraft(),
+        keep = { library.saveDraft(it); scope.launch { showMessage(DraftText.KEPT) } }, discard = library::deleteDraft)
+
     /** Adds a finished sticker to the library and to the user's pack of creations, exactly as Android's creators do. */
-    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?) {
+    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?) = saveCreated(bytes, caption, edit, fromDraft = false)
+
+    private fun saveCreated(bytes: ByteArray, caption: String, edit: EditFile?, fromDraft: Boolean) {
         scope.launch {
             val message = withContext(Dispatchers.Default) { runCatching { storeCreated(bytes, caption, edit) } }.getOrElse {
                 graph.events.record("create", "couldn't save: ${it.message}")
                 "Couldn't save the sticker. Check your phone has free space and try again."
             }
+            if (fromDraft && message.startsWith("Saved")) library.deleteDraft()
             showMessage(message)
         }
     }

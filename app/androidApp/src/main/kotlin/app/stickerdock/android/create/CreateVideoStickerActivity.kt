@@ -73,6 +73,7 @@ import app.stickerdock.create.ClipControls
 import app.stickerdock.create.CreateRecipe
 import app.stickerdock.create.CreatorLayout
 import app.stickerdock.create.DrawingArea
+import app.stickerdock.create.LeaveDialog
 import app.stickerdock.create.SecondLine
 import app.stickerdock.create.movesOnClip
 import app.stickerdock.create.previewSquare

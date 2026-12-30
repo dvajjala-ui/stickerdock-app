@@ -205,6 +205,7 @@ class Library(
         /** [addSticker] reason when `undelete = false` meets a sticker the user deleted. */
         const val DELETED_BY_USER = "You deleted this sticker"
         const val DELETED_FOREVER = "You deleted this sticker for good"
+        private const val DRAFT_FILE = "draft"
         private const val RESET_RETENTION = 30L * 24 * 60 * 60 * 1000
 
         /** How many of the newest stickers a search looks through for near-misses (typos). */
@@ -716,6 +717,12 @@ class Library(
     }
 
     private fun editFile(id: String) = "edit-$id"
+
+    /** The one sticker left half-made; a new one takes its place. It stays on this phone and in no backup. */
+    fun saveDraft(edit: EditFile) = files.write(DRAFT_FILE, edit.encode())
+    fun draft(): EditFile? = files.read(DRAFT_FILE)?.let(EditFile::decode)
+    fun hasDraft(): Boolean = draft() != null
+    fun deleteDraft() = files.delete(DRAFT_FILE)
 
     /** Permanently removes stickers soft-deleted before [before] (epoch ms) and their files. */
     fun purgeDeleted(before: Long): Int {

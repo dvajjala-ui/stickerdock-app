@@ -37,6 +37,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -59,14 +61,14 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun PhotoCreatorScreen(tools: CreatorTools, load: (suspend () -> PhotoLoad)?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit,
-                                again: SavedEdit? = null, more: MorePhotos? = null, onKeep: (EditFile) -> Unit = {}) {
+                                again: SavedEdit? = null, more: MorePhotos? = null, drafts: Drafts? = null, onKeep: (EditFile) -> Unit = {}) {
     var loaded by remember { mutableStateOf<PhotoLoad?>(null) }
     LaunchedEffect(Unit) { if (load != null) loaded = load() }
     Surface(Modifier.fillMaxSize()) {
         val state = loaded
         when {
-            load == null -> Editor(tools, null, onDone, onClose, again, null, onKeep)
-            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose, again, more, onKeep)
+            load == null -> Editor(tools, null, onDone, onClose, again, null, drafts, onKeep)
+            state is PhotoLoad.Ready -> Editor(tools, state.photo, onDone, onClose, again, more, drafts, onKeep)
             else -> Column(Modifier.safeDrawingPadding()) {
                 CreatorTopBar("Make a sticker", onClose)
                 if (state is PhotoLoad.Failed) CantOpenScreen(state.message, onClose) else OpeningScreen()
@@ -86,7 +88,7 @@ private class CutOut(val full: ImageBitmap, val trimmed: Subject)
 
 @Composable
 private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit, again: SavedEdit?,
-                   more: MorePhotos?, onKeep: (EditFile) -> Unit) {
+                   more: MorePhotos?, drafts: Drafts?, onKeep: (EditFile) -> Unit) {
     val scope = rememberCoroutineScope()
     val textOnly = photo == null
     val blank = remember { again?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
@@ -115,7 +117,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     var leaveAsked by remember { mutableStateOf(false) }
     val subject = if (useCutOut) cutOut?.trimmed ?: photo else photo
     val leave: () -> Unit = {
-        when (leaveRule(recipe != blank || useCutOut, making = false, saving = saving)) {
+        when (leaveRule(recipe != blank || useCutOut || drafts?.resumed == true, making = false, saving = saving)) {
             Leave.NOW -> onClose()
             Leave.WAIT -> Unit // a moment's work; the screen closes itself when it is done
             else -> leaveAsked = true
@@ -198,7 +200,20 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         return
     }
 
-    if (leaveAsked && !saving) LeaveDialog(stopping = false, onStay = { leaveAsked = false }, onLeave = onClose)
+    val keepDraft: () -> Unit = {
+        saving = true; problem = null
+        scope.launch {
+            snapshotFlow { cutting || second.waiting(recipe.photo) }.first { !it }
+            val picture = if (useCutOut) cutOut?.trimmed ?: photo else photo
+            val kept = withContext(StickerWork) {
+                runCatching { drafts!!.keep(StickerMaking.editFile(tools, picture, recipe, second.shown(recipe.photo))!!) }.isSuccess
+            }
+            if (kept) onClose() else { saving = false; leaveAsked = false; problem = DraftText.FAILED }
+        }
+    }
+    if (leaveAsked && !saving) LeaveDialog(stopping = false, onStay = { leaveAsked = false },
+        onLeave = { if (drafts?.resumed == true) drafts.discard(); onClose() },
+        draft = drafts?.let { DraftText.question(it.replaces, it.resumed) }, onDraft = keepDraft)
     val save: () -> Unit = save@{
         if (saving) return@save // a second tap before the button greys out must not save twice
         saving = true; problem = null
@@ -228,7 +243,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         }
     }
 
-    CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
+    CreatorLayout(topBar = { CreatorTopBar(if (again != null && drafts?.resumed != true) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
             Box(Modifier.previewSquare()) {
                 StickerPreview(subject, recipe, second.shown(recipe.photo), movable = !saving && !drawing, onTouch = history::settle) { group, change -> edit(change(recipe), group) }
