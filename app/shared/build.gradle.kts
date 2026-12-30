@@ -83,6 +83,10 @@ kotlin {
     }
 }
 
+// runDesktopComposeUiTest ignores its testTimeout and stops after this default of one minute, too short for the long
+// screen tests on GitHub's machine. Three minutes is what those tests ask for.
+tasks.withType<Test>().configureEach { systemProperty("kotlinx.coroutines.test.default_timeout", "3m") }
+
 compose.resources {
     packageOfResClass = "app.stickerdock.resources"
 }
