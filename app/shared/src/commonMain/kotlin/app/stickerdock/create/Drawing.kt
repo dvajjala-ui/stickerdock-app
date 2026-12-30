@@ -48,8 +48,6 @@ import app.stickerdock.core.StickerRules
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /** One line drawn with a finger. [points] are x, y, x, y… as fractions of the sticker, so it is the same at any size. */
 @Serializable
@@ -79,9 +77,28 @@ data class Pen(val color: Int = 0, val width: Float = USUAL) {
         /** Three decimals: finer than a pixel of a sticker needs, and short to keep. */
         fun place(at: Float): Float = (at.coerceIn(0f, 1f) * 1000).roundToInt() / 1000f
 
-        private val LINES = ListSerializer(DrawnLine.serializer())
-        fun encode(lines: List<DrawnLine>): String = Json.encodeToString(LINES, lines)
-        fun decode(text: String?): List<DrawnLine> = runCatching { Json.decodeFromString(LINES, text.orEmpty()) }.getOrDefault(emptyList())
+        /**
+         * [lines] for Android's saved screen state, one letter for each number: colour, width, how many numbers follow, those.
+         * Android closes an app that saves too much, and as written-out numbers a full sticker would come close to that.
+         */
+        fun encode(lines: List<DrawnLine>): String = buildString {
+            for (line in lines) {
+                append(line.color.toChar()); append((line.width * 10_000).roundToInt().toChar()); append(line.points.size.toChar())
+                line.points.forEach { append((it * 1000).roundToInt().toChar()) }
+            }
+        }
+
+        fun decode(text: String?): List<DrawnLine> = runCatching {
+            val from = text.orEmpty()
+            var at = 0
+            buildList {
+                while (at < from.length) {
+                    val end = at + 3 + from[at + 2].code
+                    add(DrawnLine(from[at].code, from[at + 1].code / 10_000f, from.substring(at + 3, end).map { it.code / 1000f }))
+                    at = end
+                }
+            }
+        }.getOrDefault(emptyList())
 
         /** Lines from a file, made safe to draw: known colours, sensible widths, whole points. */
         fun checked(lines: List<DrawnLine>): List<DrawnLine> = lines.take(MAX_LINES).map { line ->

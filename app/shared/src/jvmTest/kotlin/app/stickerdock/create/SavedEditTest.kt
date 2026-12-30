@@ -48,6 +48,21 @@ class SavedEditTest {
         assertEquals(emptyList(), Pen.decode("not lines"))
     }
 
+    /** Android closes an app whose saved screen is near half a megabyte; a letter takes two bytes there. */
+    @Test fun aFullDrawingFitsInAndroidsSavedScreen() {
+        val full = List(Pen.MAX_LINES) { DrawnLine(it % 8, 0.0471f, List(2 * Pen.MAX_POINTS) { i -> Pen.place(i / 599f) }) }
+        val text = Pen.encode(full)
+        assertEquals(full, Pen.decode(text))
+        assertEquals(true, text.length * 2 < 100_000, "${text.length} letters")
+        assertEquals(emptyList(), Pen.decode(text.dropLast(5)), "cut short")
+    }
+
+    @Test fun oddPlacesAndSizesAreBroughtBack() {
+        val odd = SavedEdit("x".repeat(500), captionScale = 1e9f, zoom = 0f, offsetX = -40f, offsetY = Float.NaN, captionX = Float.POSITIVE_INFINITY,
+            stamp = "y".repeat(500)).toRecipe()
+        assertEquals(CreateRecipe("x".repeat(80), captionScale = 1.6f, zoom = 0.5f, offsetX = -0.5f, offsetY = 0f, captionX = 1f, stamp = "y".repeat(16)), odd)
+    }
+
     @Test fun styleNumbersThisVersionDoesNotKnowFallBack() {
         val odd = SavedEdit(captionStyle = 99, backdrop = -4, frame = "HEXAGON", captionFont = 40).toRecipe()
         assertEquals(CaptionLook.labels.lastIndex, odd.captionStyle)

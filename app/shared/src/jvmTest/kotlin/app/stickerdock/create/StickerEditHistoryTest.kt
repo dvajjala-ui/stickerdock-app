@@ -19,6 +19,16 @@ class StickerEditHistoryTest {
         assertEquals("Moved twice", history.redo("Hinglish"))
     }
 
+    @Test fun aSecondDragIsAStepOfItsOwn() {
+        val history = StickerEditHistory<String>()
+        history.record("Start", StickerEditGroup.EMOJI_POSITION)
+        history.settle()
+        history.record("First drag", StickerEditGroup.EMOJI_POSITION)
+        history.record("Halfway", StickerEditGroup.EMOJI_POSITION)
+        assertEquals("First drag", history.undo("Second drag"))
+        assertEquals("Start", history.undo("First drag"))
+    }
+
     @Test fun aNewEditAfterUndoDiscardsRedoAndHistoryIsBounded() {
         val history = StickerEditHistory<Int>()
         repeat(25) { history.record(it) }

@@ -75,9 +75,17 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis)
 
-internal fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+/** Settings from a file, inside what the maker itself can set. */
+fun SavedEdit.checked(): SavedEdit {
+    fun Float.within(low: Float, high: Float, usual: Float) = if (isNaN()) usual else coerceIn(low, high)
+    return copy(caption = caption.take(80), captionScale = captionScale.within(0.6f, 1.6f, 1f), zoom = zoom.within(0.5f, 3f, 1f),
+        offsetX = offsetX.within(-0.5f, 0.5f, 0f), offsetY = offsetY.within(-0.5f, 0.5f, 0f), stamp = stamp.take(16),
+        captionX = captionX.within(-1f, 1f, 0f), captionY = captionY.within(-1f, 1f, 0f),
+        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis))
+}
+
+internal fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, Pen.checked(lines),
-    PlacedEmoji.checked(emojis))
+    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis) }
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

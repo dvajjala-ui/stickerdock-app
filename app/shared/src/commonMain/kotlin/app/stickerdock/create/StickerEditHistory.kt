@@ -22,6 +22,9 @@ class StickerEditHistory<T : Any> {
         redo.clear()
     }
 
+    /** What comes next is a step of its own: a finger went down for another drag. */
+    fun settle() { previousGroup = null }
+
     fun undo(current: T): T? {
         val prior = undo.removeLastOrNull() ?: return null
         previousGroup = null

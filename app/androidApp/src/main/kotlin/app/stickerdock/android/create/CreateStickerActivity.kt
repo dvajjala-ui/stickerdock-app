@@ -76,6 +76,7 @@ import app.stickerdock.create.EditFile
 import app.stickerdock.create.MoreMakerStyles
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.SavedEdit
+import app.stickerdock.create.checked
 import app.stickerdock.create.photoFrame
 import app.stickerdock.create.DrawControls
 import app.stickerdock.create.DrawingArea
@@ -339,6 +340,7 @@ class CreateStickerActivity : ComponentActivity() {
                 Box(Modifier.previewSquare()
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .movesParts(!saving && !drawing, {
+                        history.settle()
                         recipe.emojis.touched(it) ?: if (textOnly || words?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
                     }) { part, pan, zoom ->
                         if (part >= 0) {
@@ -361,7 +363,8 @@ class CreateStickerActivity : ComponentActivity() {
                 }
             }, actions = {
                 Button(onClick = saveSticker, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    enabled = preview != null && !saving && !cutoutBusy && (!textOnly || recipe.caption.isNotBlank())) {
+                    enabled = preview != null && !saving && !cutoutBusy &&
+                        (!textOnly || recipe.caption.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                     Text(if (saving) "Saving…" else "Save sticker")
                 }
             }) {
@@ -514,10 +517,9 @@ class CreateStickerActivity : ComponentActivity() {
         private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
             captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis)
 
-        private fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
+        private fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
             captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, Pen.checked(lines),
-            PlacedEmoji.checked(emojis))
+            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis) }
 
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {

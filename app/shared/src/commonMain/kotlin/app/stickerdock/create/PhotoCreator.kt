@@ -170,7 +170,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
             Box(Modifier.previewSquare()) {
-                StickerPreview(subject, recipe, movable = !saving && !drawing) { group, change -> edit(change(recipe), group) }
+                StickerPreview(subject, recipe, movable = !saving && !drawing, onTouch = history::settle) { group, change -> edit(change(recipe), group) }
                 if (drawing && !saving) DrawingArea(recipe.lines, pen) { line ->
                     if (recipe.lines.size < Pen.MAX_LINES) edit(recipe.copy(lines = recipe.lines + line))
                 }
@@ -178,7 +178,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         },
         actions = {
             Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank())) {
+                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                 Text(if (saving) "Saving…" else "Save sticker")
             }
         }) {
@@ -224,7 +224,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 
 /** The sticker exactly as it will be saved, drawn live while it is pinched, dragged or typed on. */
 @Composable
-private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
+private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onTouch: () -> Unit,
+                           onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
     val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont,
         recipe.captionX, recipe.captionY, recipe.emojis.map { it.text }) {
@@ -234,6 +235,7 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .semantics { contentDescription = "Sticker preview" }
         .movesParts(movable, {
+            onTouch()
             recipe.emojis.touched(it) ?: if (recipe.textOnly || words.caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
         }) { part, pan, zoom ->
             val caption = words.caption

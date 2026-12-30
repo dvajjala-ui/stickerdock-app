@@ -192,6 +192,13 @@ class CreatorScreensTest {
             }
             mainClock.advanceTimeBy(300)
             shot("emoji")
+            // The other one is dragged too, and one Undo takes back only that.
+            val second = PlacedEmoji.next("🔥", 1)
+            show(onAllNodes(hasContentDescription("Sticker preview")).onFirst()).performTouchInput {
+                swipe(center.copy(x = width * second.x, y = height * second.y), center.copy(x = width * 0.7f, y = height * 0.5f), 300)
+            }
+            mainClock.advanceTimeBy(300)
+            tap("Undo")
             tap("Save sticker")
             until("the save") { saved != null }
         }
@@ -200,6 +207,21 @@ class CreatorScreensTest {
         assertTrue(edit.emojis[0].y > 0.55f, "the first one went down: ${edit.emojis[0]}")
         assertEquals(PlacedEmoji.next("🔥", 1), edit.emojis[1], "the other stayed")
         assertEquals(0f, edit.offsetY, "so did the photo")
+        assertNull(problem(StickerKind.STATIC))
+    }
+
+    /** Emoji alone make a sticker too: no words are needed. */
+    @Test fun aTextStickerOfOnlyEmojiCanBeSaved() = screen({
+        PhotoCreatorScreen(SkiaTools(), null, { b, c -> saved = b to c }, { closed++ })
+    }) {
+        until("the editor") { has(DrawText.EMOJI) }
+        tap(DrawText.EMOJI)
+        until("the emoji") { has(DrawText.EMOJI_HINT) }
+        tap("😂")
+        until("the hint") { has(MoveText.ANYTHING) }
+        tap("Save sticker")
+        until("the save") { saved != null }
+        assertEquals("", saved!!.second)
         assertNull(problem(StickerKind.STATIC))
     }
 
