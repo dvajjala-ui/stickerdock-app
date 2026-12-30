@@ -66,6 +66,8 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - 30 Dec, same phone, with drawn test pictures: a face cut out by hand, saved with its white outline and opened again with "Edit sticker"; a caption
   dragged on a video and in the same place in the finished preview; "Not for me" and its Undo; a search's packs in all three orders; the app's icon going
   back to an open maker with the sticker still there; a pack link from outside opening the app once.
+- 30 Dec, evening, same phone: a drawn GIF picked, previewed and saved as a moving sticker; a second line added to a text sticker, dragged, saved and
+  opened again; the keyboard staying away after a sort order was picked. GitHub's Android and iPhone runs passed for `36e01de`.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues
@@ -88,7 +90,7 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers so far:** a second line of words, a GIF in the video maker, the keyboard staying away after a sort order is picked, a backup that keeps edits, and a sticker saved with only emoji on it.
+- **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, and a sticker saved with only emoji on it.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.
