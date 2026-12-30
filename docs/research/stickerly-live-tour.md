@@ -1,8 +1,8 @@
 # Sticker.ly live tour: measured UI, feature gaps and build plan
 
 **State, 25 Dec 2026:** most of the "do first" items (P0) and of 6.9 are built, some in another shape; still open are
-the automatic cut-out, lasso and redo in the maker, movable text and more fonts there, "Start from a look" in the Create sheet, short pack codes, "Not for me" on a pack, sorting in search,
-source pages, round category pictures in Discover and tabs that keep their place.
+the automatic cut-out and lasso in the maker, "Start from a look" in the Create sheet, short pack codes, sorting the stickers of a search,
+source pages and round category pictures in Discover. Updated 30 Dec.
 
 This page adds to [competitor-teardown.md](competitor-teardown.md), which covers architecture, monetisation and the
 WhatsApp contract. It records what the running app does on a real phone, corrects the values read from its APK on 4

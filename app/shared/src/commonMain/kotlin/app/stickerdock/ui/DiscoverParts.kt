@@ -75,6 +75,7 @@ import app.stickerdock.discover.DiscoverSearch
 import app.stickerdock.discover.FeedPager
 import app.stickerdock.discover.ForYou
 import app.stickerdock.discover.MotionFilter
+import app.stickerdock.discover.PackSort
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.discover.SearchHistory
@@ -471,26 +472,37 @@ internal object TypeChipText {
  * all, as the Type chip in Sticker.ly's filter band does.
  */
 @Composable
-internal fun TypeChip(selected: MotionFilter, onSelect: (MotionFilter) -> Unit, modifier: Modifier = Modifier) {
+internal fun TypeChip(selected: MotionFilter, onSelect: (MotionFilter) -> Unit, modifier: Modifier = Modifier) =
+    MenuChip(MotionFilter.entries, selected, { it.label }, if (selected == MotionFilter.ALL) TypeChipText.TYPE else selected.label,
+        TypeChipText.SPOKEN, "Choose a sticker type", onSelect, modifier)
+
+/** The order of the packs a search found; it always says which one is on. */
+@Composable
+internal fun PackSortChip(selected: PackSort, onSelect: (PackSort) -> Unit, modifier: Modifier = Modifier) =
+    MenuChip(PackSort.entries, selected, { it.label }, selected.label, "Sort packs", "Choose the order", onSelect, modifier)
+
+/** A chip that shows [shown] and opens a menu of [options]. It is filled when the choice isn't the first one, the usual one. */
+@Composable
+private fun <T> MenuChip(options: List<T>, selected: T, label: (T) -> String, shown: String, spoken: String, action: String,
+                         onSelect: (T) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
-    val narrowed = selected != MotionFilter.ALL
+    val narrowed = selected != options.first()
     val fg = if (narrowed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Box(modifier) {
         Row(
             Modifier.minimumInteractiveComponentSize().height(34.dp).clip(RoundedCornerShape(Radius.pill))
                 .background(if (narrowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
-                .clickable(role = Role.DropdownList, onClickLabel = "Choose a sticker type") { open = true }
-                .semantics(mergeDescendants = true) { contentDescription = "${TypeChipText.SPOKEN}: ${selected.label}" }
+                .clickable(role = Role.DropdownList, onClickLabel = action) { open = true }
+                .semantics(mergeDescendants = true) { contentDescription = "$spoken: ${label(selected)}" }
                 .padding(start = Spacing.md, end = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (narrowed) selected.label else TypeChipText.TYPE, style = MaterialTheme.typography.labelLarge,
-                color = fg, maxLines = 1)
+            Text(shown, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
             Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(20.dp), tint = fg)
         }
         DropdownMenu(open, { open = false }) {
-            MotionFilter.entries.forEach { option ->
-                DropdownMenuItem({ Text(option.label) }, { open = false; onSelect(option) },
+            options.forEach { option ->
+                DropdownMenuItem({ Text(label(option)) }, { open = false; onSelect(option) },
                     trailingIcon = if (option == selected) { { Icon(Icons.Filled.Check, "Chosen") } } else null)
             }
         }

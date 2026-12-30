@@ -37,6 +37,21 @@ enum class MotionFilter(val label: String, val kind: String?) {
     }
 }
 
+/**
+ * The order of the packs a search found. A pack search answers with its whole list at once, so it is sorted on the phone;
+ * stickers come page by page and stay in the backend's order.
+ */
+enum class PackSort(val label: String) {
+    BEST("Best match"), NEWEST("Newest"), MOST("Most stickers");
+
+    fun sort(packs: List<RemotePack>): List<RemotePack> = when (this) {
+        BEST -> packs
+        // The backend writes every date the same way, so later text is a later date; a pack without one goes last.
+        NEWEST -> packs.sortedByDescending { it.updatedAt.orEmpty() }
+        MOST -> packs.sortedByDescending { it.stickerCount }
+    }
+}
+
 /** What the search field may send: one line, single-spaced, at most [MAX] characters. Blank stays blank (never sent). */
 object SearchText {
     const val MAX = 80

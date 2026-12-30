@@ -48,6 +48,7 @@ import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.FeedPager
 import app.stickerdock.discover.ForYou
 import app.stickerdock.discover.MotionFilter
+import app.stickerdock.discover.PackSort
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.discover.SearchText
@@ -97,6 +98,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     var motion by rememberSaveable { mutableStateOf(MotionFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
     var tabChoice by rememberSaveable { mutableStateOf<DiscoverTab?>(null) }
+    var packSort by rememberSaveable { mutableStateOf(PackSort.BEST) }
     var focused by remember { mutableStateOf(false) }
     var askAge by remember { mutableStateOf(false) }
     // What the user was doing when the 18+ gate appeared; it runs once they confirm, so the gate costs no extra tap.
@@ -348,6 +350,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                     })
                 // Browse already mixes packs and stickers, so it needs no tabs; a search and the full pack list do.
                 if (searching || tab == DiscoverTab.PACKS) PillTabs(DiscoverTab.entries, tab, ::tabLabel, { tabChoice = it }, side.padding(top = Spacing.xs, bottom = Spacing.sm))
+                if (searching && tab == DiscoverTab.PACKS && packs.size > 1) PackSortChip(packSort, { packSort = it }, side)
                 val packsFailed = packFeed.error != null && packFeed.items.isEmpty()
                 val stickersFailed = feed.error != null && feed.items.isEmpty()
                 // One tap retries whatever failed, so the other half is not still broken afterwards.
@@ -381,7 +384,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         if (tab == DiscoverTab.PACKS) {
             // Placeholder rows while the first page is on its way.
             if (packsWaiting) items(3, key = { "pack-wait-$it" }) { PackRowPlaceholder() }
-            items(packs, key = { "pack-${it.id}" }) { pack ->
+            items(if (searching) packSort.sort(packs) else packs, key = { "pack-${it.id}" }) { pack ->
                 DiscoverPackRow(app, pack, scope, blurred = pack.adult && !adult, divider = true, onHide = hide(pack)) { openPack(pack) }
             }
             if (packFeed.items.isNotEmpty()) item(key = "pack-footer") {

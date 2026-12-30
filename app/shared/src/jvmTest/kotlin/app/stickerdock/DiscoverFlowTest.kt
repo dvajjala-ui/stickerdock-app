@@ -171,7 +171,7 @@ class DiscoverFlowTest {
         /** The newer functions, when this backend has them. The new search understands one typo ("ofice"). */
         private fun newer(path: String, body: String): String? = if (!modern) null else when (path) {
             "/rest/v1/rpc/search_stickers_v2" -> if ("ofice" in body) stickers else "[]"
-            "/rest/v1/rpc/search_packs" -> if ("ofice" in body) "[${general[1]}]" else "[]"
+            "/rest/v1/rpc/search_packs" -> if ("ofice" in body) "[${general[1]}]" else if ("chai" in body) CHAI_PACKS else "[]"
             "/rest/v1/rpc/related_packs" -> "[${if (PACK in body) general[1] else general[0]}]"
             "/rest/v1/rpc/related_stickers" -> stickers
             "/rest/v1/rpc/pack_previews" -> previews(body)
@@ -700,6 +700,27 @@ class DiscoverFlowTest {
         await("Discover again") { shows(TypeChipText.TYPE, substring = false) }
     }
 
+    /** The packs a search found can be put in another order. */
+    @Test fun packsFromASearchCanBeSorted() = flow(modern = true) { _, _, _ ->
+        openDiscover()
+        assertFalse(shows("Best match"), "browsing has no order to choose")
+        searchField().performTextInput("chai")
+        waitFor("Packs · 3", substring = false)
+        tap("Packs · 3", substring = false)
+        waitFor("Chai old")
+        fun order() = listOf("Chai old", "Chai new", "Chai big").sortedBy { top(it) }
+        assertEquals(listOf("Chai old", "Chai new", "Chai big"), order(), "as the backend ranked them")
+        fun choose(from: String, to: String) {
+            tap(from, substring = false)
+            await("“$to” in the menu") { inMenu(to).fetchSemanticsNodes().isNotEmpty() }
+            inMenu(to).onFirst().performClick()
+        }
+        choose("Best match", "Newest")
+        await("the newest first") { order() == listOf("Chai new", "Chai big", "Chai old") }
+        choose("Newest", "Most stickers")
+        await("the biggest first") { order() == listOf("Chai big", "Chai old", "Chai new") }
+    }
+
     /** "Not for me" hides a pack from the lists on this phone, can be undone at once, and leaves a way back. */
     @Test fun aPackThatIsNotForMeLeavesDiscoverAndCanComeBack() = flow { _, host, _ ->
         openDiscover()
@@ -952,6 +973,9 @@ class DiscoverFlowTest {
         const val THIRD = """{"id":"55555555-5555-4555-8555-555555555555","title":"Chai break","category":"funny","sticker_count":3}"""
         const val PACK = "11111111-1111-4111-8111-111111111111"
         const val SECOND = "22222222-2222-4222-8222-222222222222"
+        const val CHAI_PACKS = """[{"id":"c0000000-0000-4000-8000-000000000001","title":"Chai old","sticker_count":5,"updated_at":"2026-11-01T10:00:00+00:00"},
+            {"id":"c0000000-0000-4000-8000-000000000002","title":"Chai new","sticker_count":3,"updated_at":"2026-12-20T10:00:00+00:00"},
+            {"id":"c0000000-0000-4000-8000-000000000003","title":"Chai big","sticker_count":20,"updated_at":"2026-12-01T10:00:00+00:00"}]"""
         const val ADULT = "44444444-4444-4444-8444-444444444444"
         /** Sticker ids are this with every 0 replaced by the sticker's number. */
         const val STICKER = "a000000a-0000-4000-8000-00000000000a"
