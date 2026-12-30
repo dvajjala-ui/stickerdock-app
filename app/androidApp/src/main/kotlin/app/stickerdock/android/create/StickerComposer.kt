@@ -83,7 +83,7 @@ object StickerComposer {
     fun render(subject: Bitmap, recipe: CreateRecipe): Bitmap {
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        if (recipe.textOnly) return out.also { drawText(canvas, recipe); secondWords(recipe)?.draw(canvas); drawByHand(canvas, recipe) }
+        if (recipe.textOnly) return out.also { drawText(canvas, recipe); secondWords(recipe)?.draw(canvas); drawByHand(canvas, recipe.emojis, recipe.lines) }
         // Placement (the 16 px margin, room for the outline and the caption) is StickerPlacement's, where it is tested.
         val outlined = recipe.outline && subject.hasAlpha()
         val dst = StickerPlacement.place(subject.width, subject.height, recipe, outlined).let { RectF(it.left, it.top, it.right, it.bottom) }
@@ -102,20 +102,20 @@ object StickerComposer {
         canvas.restore()
         words(recipe)?.draw(canvas)
         secondWords(recipe)?.draw(canvas)
-        drawByHand(canvas, recipe)
+        drawByHand(canvas, recipe.emojis, recipe.lines)
         return out
     }
 
     /** The emoji, then the lines drawn with a finger, by the same code as on iPhone and in the live preview. */
-    private fun drawByHand(canvas: Canvas, recipe: CreateRecipe) {
-        if (recipe.emojis.isNotEmpty()) {
+    fun drawByHand(canvas: Canvas, emojis: List<PlacedEmoji>, lines: List<DrawnLine>) {
+        if (emojis.isNotEmpty()) {
             canvas.save()
             StickerPlacement.SAFE.let { canvas.clipRect(it.left, it.top, it.right, it.bottom) }
-            recipe.emojis.forEach { drawEmoji(canvas, it.text, it.x * SIZE, it.y * SIZE, it.textPixels) }
+            emojis.forEach { drawEmoji(canvas, it.text, it.x * SIZE, it.y * SIZE, it.textPixels) }
             canvas.restore()
         }
-        if (recipe.lines.isEmpty()) return
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat())) { drawLines(recipe.lines) }
+        if (lines.isEmpty()) return
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat())) { drawLines(lines) }
     }
 
     /** The words of [recipe] at the place they are drawn; null without any. */

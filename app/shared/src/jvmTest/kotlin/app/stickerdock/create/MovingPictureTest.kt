@@ -54,6 +54,21 @@ class MovingPictureTest {
         assertFalse(image.shareable)
     }
 
+    /** Drawn without a pause, so frames get ready in the middle of a drawing; none of them may be skipped. */
+    @Test fun noFrameIsSkippedWhenOneGetsReadyDuringADrawing() {
+        val image = assertNotNull(MovingImage.open(jumping()))
+        val shot = Bitmap().apply { allocN32Pixels(512, 512) }
+        val canvas = Canvas(shot)
+        val seen = mutableListOf(0)
+        val end = System.nanoTime() + 20_000_000_000
+        while (seen.size < 25 && System.nanoTime() < end) {
+            shot.erase(0)
+            image.draw(canvas)
+            place(shot).let { if (it != seen.last()) seen += it }
+        }
+        assertEquals(List(25) { it % 3 }, seen)
+    }
+
     @Test fun onlyWhatMovesIsPlayed() {
         fun moves(bytes: ByteArray) = MovingPictures.mayMove(Buffer().write(bytes))
         val still = assertNotNull(StickerMaking.still(tools, SkiaTools.photo()))

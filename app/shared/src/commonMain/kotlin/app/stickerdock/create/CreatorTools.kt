@@ -73,23 +73,21 @@ object StickerMaking {
     /** Any picture, fitted and centred on the clear canvas. */
     fun still(tools: CreatorTools, picture: ImageBitmap): ByteArray? {
         val canvas = ImageBitmap(SIZE, SIZE)
-        StickerPainter.frame(canvas, picture, margin = 0, caption = null)
+        StickerPainter.frame(canvas, picture, margin = 0, over = null)
         return StickerFit.still { quality -> tools.encode(canvas, WHOLE, quality) }
     }
 
     /**
-     * A section of [clip] as a moving sticker with [recipe]'s caption on every frame. [step] is called before each
+     * A section of [clip] as a moving sticker with [recipe]'s words, emoji and lines on every frame. [step] is called before each
      * frame is read (done, of); throw from it to stop.
      */
     fun moving(tools: CreatorTools, clip: MovingClip, startMs: Long, lengthMs: Long, recipe: CreateRecipe,
                step: (done: Int, of: Int) -> Unit = { _, _ -> }): StickerFit.Moving {
-        val caption = if (recipe.caption.isBlank()) null
-            else CaptionLayer(tools.measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
-                font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
+        val over = StickerPainter.over(recipe, StickerPainter.Words(tools.measurer, recipe))?.let(tools::seal)
         val count = ClipMath.frameCount(lengthMs)
         val pictures = arrayOfNulls<ImageBitmap>(count)
         var last: ImageBitmap? = null
-        return StickerFit.moving(DrawnFrames(tools, count, { ClipMath.FRAME_MS }, ClipMath.VIDEO_MARGIN, caption) { i ->
+        return StickerFit.moving(DrawnFrames(tools, count, { ClipMath.FRAME_MS }, ClipMath.VIDEO_MARGIN, over) { i ->
             val kept = pictures[i]
             step(if (kept != null) count else i, count)
             // A damaged moment repeats the picture before it rather than failing the whole clip.
@@ -104,7 +102,7 @@ object StickerMaking {
     /** A whole animated picture (GIF, animated WebP) as a moving sticker, with its own timing and no margin. */
     fun animation(tools: CreatorTools, durations: List<Int>, limits: AnimationLimits = StickerFit.importLimits(durations),
                   picture: (Int) -> ImageBitmap?): StickerFit.Moving =
-        StickerFit.moving(DrawnFrames(tools, durations.size, { durations[it] }, margin = 0, caption = null) { i ->
+        StickerFit.moving(DrawnFrames(tools, durations.size, { durations[it] }, margin = 0, over = null) { i ->
             picture(i) ?: throw UnreadableFrameException()
         }, limits)
 
@@ -142,12 +140,12 @@ object StickerMaking {
 
     /** Draws each picture on one reused canvas and hands parts of it to the encoder. */
     private class DrawnFrames(private val tools: CreatorTools, override val count: Int, private val time: (Int) -> Int,
-                              private val margin: Int, private val caption: CaptionLayer?,
+                              private val margin: Int, private val over: ImageBitmap?,
                               private val picture: (Int) -> ImageBitmap) : StickerFrames {
         private val canvas = ImageBitmap(SIZE, SIZE)
         override fun durationMs(index: Int) = time(index)
         override fun draw(index: Int, pixels: IntArray) {
-            StickerPainter.frame(canvas, picture(index), margin, caption)
+            StickerPainter.frame(canvas, picture(index), margin, over)
             canvas.readPixels(pixels)
         }
         override fun encode(rect: FrameRect, quality: Int): ByteArray = tools.encode(canvas, rect, quality) ?: throw NoEncoderException()

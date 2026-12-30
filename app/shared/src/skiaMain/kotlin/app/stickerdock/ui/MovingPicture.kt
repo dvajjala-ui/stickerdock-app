@@ -83,6 +83,8 @@ internal class MovingImage private constructor(private val codec: Codec) : Image
 
     override fun draw(canvas: Canvas) {
         turn.intValue
+        // Asked before [ready]: a frame that gets ready during this drawing is then left for the next one, not written over.
+        val busy = working
         val next = ready
         if (next != null) {
             ready = null
@@ -92,7 +94,7 @@ internal class MovingImage private constructor(private val codec: Codec) : Image
         }
         val area = Rect.makeWH(width.toFloat(), height.toFloat())
         canvas.drawImageRect(shown, area, area, SamplingMode.LINEAR, null, true)
-        if (working || broken) return
+        if (busy || broken) return
         val start = since ?: TimeSource.Monotonic.markNow().also { since = it }
         working = true
         player.launch { prepare(start) }

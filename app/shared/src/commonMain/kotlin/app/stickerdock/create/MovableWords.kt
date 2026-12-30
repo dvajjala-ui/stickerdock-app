@@ -53,6 +53,7 @@ object MoveText {
     const val PHOTO = "Pinch to zoom, drag to move"
     const val PHOTO_AND_WORDS = "Drag the photo or the words to move them. Pinch to resize."
     const val WORDS = "Drag the words to move them. Pinch to resize."
+    const val ON_CLIP = "Drag the emoji or the words to move them. Pinch to resize."
     const val ANYTHING = "Drag anything on the picture to move it. Pinch to resize."
 }
 

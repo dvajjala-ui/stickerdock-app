@@ -16,7 +16,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,9 +53,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A section of a video or GIF → moving sticker: a filmstrip trimmer picks up to 3 s, an optional caption goes on every
+ * A section of a video or GIF → moving sticker: a filmstrip trimmer picks up to 3 s, words, emoji and drawing go on every
  * frame, and the encoder lowers frame rate or length when that is what it takes to fit WhatsApp's 500 KB. [onDone]
- * gets a finished, checked sticker and its caption.
+ * gets a finished, checked sticker and its words.
  */
 @Composable
 internal fun VideoCreatorScreen(tools: CreatorTools, load: suspend () -> ClipLoad, onDone: (ByteArray, String) -> Unit, onClose: () -> Unit) {
@@ -82,8 +81,8 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
     val durationMs = clip.durationMs
     val fresh = remember { TrimMath.initial(durationMs) }
     var window by remember { mutableStateOf(fresh) }
-    val blank = remember { CreateRecipe() }
-    var recipe by remember { mutableStateOf(blank) }
+    val edit = rememberClipEdit()
+    val recipe = edit.recipe
     var grabbed by remember { mutableStateOf(Grab.NONE) }
     var made by remember { mutableStateOf<Pair<Inputs, StickerFit.Moving.Made>?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -97,7 +96,7 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
     val setWindow: (TrimMath.Window, Grab) -> Unit = { w, edge -> window = w; grabbed = edge; problem = null }
 
     val leave: () -> Unit = {
-        when (leaveRule(inputs != Inputs(fresh, blank), making = job != null, saving = finished)) {
+        when (leaveRule(window != fresh || edit.changed, making = job != null, saving = finished)) {
             Leave.NOW -> onClose()
             Leave.WAIT -> Unit
             else -> leaveAsked = true
@@ -160,11 +159,11 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
     }
 
     CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) },
-        picture = { ClipPreview(tools, poster, posterMissing, recipe, clip, window.startMs, ready, movable = !busy) { recipe = it(recipe) } },
+        picture = { ClipPreview(tools, poster, posterMissing, edit, clip, window.startMs, ready, enabled = !busy) },
         actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ make { _, _ -> } }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy && ready == null) { Text("Preview") }
-                Button({ make { from, sticker -> finished = true; onDone(sticker.bytes, from.recipe.caption.trim()) } },
+                Button({ make { from, sticker -> finished = true; onDone(sticker.bytes, SecondLine.both(from.recipe.caption, from.recipe.second)) } },
                     Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(if (finished) "Saving…" else "Save sticker") }
             }
         }) {
@@ -185,29 +184,20 @@ private fun Editor(tools: CreatorTools, clip: MovingClip, onDone: (ByteArray, St
         TrimReadout(durationMs, window, enabled = !busy, onChange = setWindow)
         if (!TrimMath.adjustable(durationMs)) Text("This clip is under half a second, so all of it is used.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(recipe.caption, { recipe = recipe.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
-            label = { Text("Caption (optional)") }, maxLines = 3)
-        if (recipe.caption.isNotBlank()) {
-            Text(MoveText.WORDS, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            CaptionControls(recipe, enabled = !busy) { recipe = it }
-        }
+        ClipControls(edit, enabled = !busy)
     }
 }
 
 /**
- * The frame at the handle with the caption on it, as the sticker will look. Once the sticker is [made] it plays at the
+ * The frame at the handle with the words, emoji and lines on it, as the sticker will look. Once the sticker is [made] it plays at the
  * length and frame rate it was given.
  */
 @Composable
-private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Boolean, recipe: CreateRecipe, clip: MovingClip,
-                        startMs: Long, made: StickerFit.Moving.Made?, movable: Boolean,
-                        onChange: ((CreateRecipe) -> CreateRecipe) -> Unit) {
+private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Boolean, edit: ClipEdit, clip: MovingClip,
+                        startMs: Long, made: StickerFit.Moving.Made?, enabled: Boolean) {
     val measurer = rememberCanvasMeasurer()
-    val caption = remember(measurer, recipe) {
-        if (recipe.caption.isBlank()) null
-        else CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont,
-            x = recipe.captionX, y = recipe.captionY)
-    }
+    val recipe = edit.recipe
+    val words = remember(measurer, recipe) { StickerPainter.Words(measurer, recipe) }
     val moving = remember { mutableStateListOf<ImageBitmap>() }
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(made) {
@@ -221,9 +211,7 @@ private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Bool
         while (moving.isNotEmpty()) { delay(frameMs); shown = (shown + 1) % moving.size }
     }
     Box(Modifier.previewSquare().background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .movesParts(movable && caption != null, { if (caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO }) { part, pan, zoom ->
-            if (part == StickerPart.WORDS && caption != null) onChange { it.wordsMoved(caption.box, pan, zoom) }
-        }, contentAlignment = Alignment.Center) {
+        .movesOnClip(edit, enabled, words.caption?.box, words.second?.box), contentAlignment = Alignment.Center) {
         val still = moving.getOrNull(shown) ?: poster
         when {
             still != null -> Canvas(Modifier.fillMaxSize().semantics {
@@ -233,14 +221,15 @@ private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Bool
                     val box = ClipMath.placement(still.width, still.height, ClipMath.VIDEO_MARGIN)
                     drawImage(still, IntOffset.Zero, IntSize(still.width, still.height), IntOffset(box.left.toInt(), box.top.toInt()),
                         IntSize(box.width.toInt(), box.height.toInt()), filterQuality = FilterQuality.Medium)
-                    caption?.draw(this)
                 }
+                StickerPainter.drawOver(this, recipe, words)
             }
             // Never an endless spinner: say so when this moment of the clip has no picture to show.
             missing -> Text("This moment of the clip can't be shown.", Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             else -> CircularProgressIndicator()
         }
+        if (edit.drawing && enabled && still != null) DrawingArea(recipe.lines, edit.pen, edit::draw)
     }
 }
 

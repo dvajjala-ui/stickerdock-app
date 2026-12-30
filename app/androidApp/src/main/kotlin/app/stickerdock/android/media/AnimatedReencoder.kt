@@ -7,7 +7,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import app.stickerdock.android.create.CaptionLayer
 import app.stickerdock.core.AnimationEncoder
 import app.stickerdock.core.AnimationLimits
 import app.stickerdock.core.AnimationResult
@@ -101,7 +100,7 @@ object AnimatedReencoder {
     }
 
     /** A section of a [picture] → animated sticker, with its own frame times. Otherwise the same as [fromVideo]. */
-    fun fromPicture(picture: MovingPicture, startMs: Long, lengthMs: Long, caption: CaptionLayer? = null,
+    fun fromPicture(picture: MovingPicture, startMs: Long, lengthMs: Long, over: Bitmap? = null,
                     maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES, cancelled: () -> Boolean = { false },
                     progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult = try {
         val shown = VideoStickerMath.section(picture.durations, startMs, VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE))
@@ -112,7 +111,7 @@ object AnimatedReencoder {
             source == null -> VideoResult.CantRead
             else -> SectionSource(source, shown, cancelled, progress).use {
                 encodeClip(it, AnimationEncoder.limitsFor(shown.map { s -> s.ms }, FRESCO_TOLERANCE)
-                    .copy(mayShorten = true, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, caption) { made, limits ->
+                    .copy(mayShorten = true, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over) { made, limits ->
                     // Its own frame rate is what was asked for; only thinning it is worth a sentence.
                     if (made.step <= limits.firstStep) VideoStickerMath.FPS else made.framesPerSecond.roundToInt().coerceIn(1, VideoStickerMath.FPS)
                 }
@@ -195,7 +194,7 @@ object AnimatedReencoder {
     }
 
     /**
-     * A section of a video → animated sticker, with an optional [caption] on every frame. [startMs]/[lengthMs]
+     * A section of a video → animated sticker, with [over] (512 by 512, or nothing) laid on every frame. [startMs]/[lengthMs]
      * pick the section (up to 5 s). A section up to 3 s starts at 15 frames a second and a longer one at 10; the size
      * loop lowers quality to a floor that still looks good, then frame rate (to 5 fps), then quality further,
      * then length until the result fits [maxBytes], and [VideoResult.Success] says what it settled on. Returns a
@@ -203,7 +202,7 @@ object AnimatedReencoder {
      * leaving the creator stops the work; [progress] reports frames read (done, of) during the first pass.
      */
     fun fromVideo(context: android.content.Context, uri: android.net.Uri, startMs: Long, lengthMs: Long,
-                  caption: CaptionLayer? = null, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
+                  over: Bitmap? = null, maxBytes: Int = StickerRules.ANIMATED_MAX_BYTES,
                   cancelled: () -> Boolean = { false }, progress: (done: Int, of: Int) -> Unit = { _, _ -> }): VideoResult {
         val length = VideoStickerMath.clampLength(lengthMs, Long.MAX_VALUE)
         return try {
@@ -212,7 +211,7 @@ object AnimatedReencoder {
                 .getOrNull() ?: return VideoResult.CantRead
             source.use {
                 encodeClip(source, AnimationLimits(source.firstStep, VideoStickerMath.SLOWEST_STEP, mayShorten = true,
-                    tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, caption) { made, _ ->
+                    tolerance = VIDEO_TOLERANCE, passes = VideoStickerMath.VIDEO_PASSES), maxBytes, over) { made, _ ->
                     VideoStickerMath.fpsFor(made.step)
                 }
             }
@@ -251,11 +250,10 @@ object AnimatedReencoder {
     }
 
     /** Video or GIF → animated sticker; says why it failed so the creator can give a plain next step. */
-    private fun encodeClip(source: FrameSource, limits: AnimationLimits, maxBytes: Int, caption: CaptionLayer?,
+    private fun encodeClip(source: FrameSource, limits: AnimationLimits, maxBytes: Int, over: Bitmap?,
                            fps: (AnimationResult.Made, AnimationLimits) -> Int): VideoResult {
-        val overlay = caption?.let { layer -> { canvas: Canvas -> layer.draw(canvas) } }
         val result = try {
-            CanvasFrames(source, VideoStickerMath.VIDEO_MARGIN, overlay).use { AnimationEncoder.encode(it, limits, maxBytes) }
+            CanvasFrames(source, VideoStickerMath.VIDEO_MARGIN, over).use { AnimationEncoder.encode(it, limits, maxBytes) }
         } catch (e: StoppedException) {
             throw e
         } catch (_: Exception) {
@@ -271,7 +269,7 @@ object AnimatedReencoder {
 
     /** Draws a [FrameSource] on the sticker canvas and encodes parts of it. Holds one canvas, not the frames. */
     private class CanvasFrames(private val source: FrameSource, margin: Int = 0,
-                               private val overlay: ((Canvas) -> Unit)? = null) : StickerFrames, AutoCloseable {
+                               private val over: Bitmap? = null) : StickerFrames, AutoCloseable {
         private val bitmap = Bitmap.createBitmap(StickerRules.PIXELS, StickerRules.PIXELS, Bitmap.Config.ARGB_8888)
         private val canvas = Canvas(bitmap)
         private val dst = VideoStickerMath.placement(source.width, source.height, margin).let { RectF(it.left, it.top, it.right, it.bottom) }
@@ -285,7 +283,7 @@ object AnimatedReencoder {
         override fun draw(index: Int, pixels: IntArray) {
             canvas.drawColor(0, PorterDuff.Mode.CLEAR)
             canvas.drawBitmap(source.render(index), null, dst, filter)
-            overlay?.invoke(canvas)
+            over?.let { canvas.drawBitmap(it, 0f, 0f, null) }
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         }
 

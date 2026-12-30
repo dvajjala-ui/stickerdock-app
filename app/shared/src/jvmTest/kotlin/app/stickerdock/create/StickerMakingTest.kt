@@ -1,5 +1,6 @@
 package app.stickerdock.create
 
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -254,6 +255,52 @@ class StickerMakingTest {
         val p = pixels(frame)
         assertTrue((420 until 490).any { y -> (100 until 412).any { x -> p[y * 512 + x] == -1 || (p[y * 512 + x] and 0xF0F0F0) == 0xF0F0F0 } }, "white words")
         println("moving sticker: ${made.bytes.size} bytes, ${info.frames} frames")
+    }
+
+    /** Drawing, emoji and both lines of words are on the first frame and still on the last. */
+    @Test fun whatIsPutOnAClipIsOnEveryFrame() {
+        val recipe = CreateRecipe("Neeche", second = SecondLine("Upar"), emojis = listOf(PlacedEmoji("🔥", 0.2f, 0.5f)),
+            lines = listOf(DrawnLine(2, 0.06f, listOf(0.3f, 0.65f, 0.7f, 0.65f))))
+        val made = assertIs<StickerFit.Moving.Made>(StickerMaking.moving(tools, FakeClip(), 0, 1_000, recipe))
+        val plain = assertIs<StickerFit.Moving.Made>(StickerMaking.moving(tools, FakeClip(), 0, 1_000, CreateRecipe()))
+        assertSticker(StickerKind.ANIMATED, made.bytes)
+        fun frames(sticker: ByteArray): List<IntArray> {
+            val codec = Codec.makeFromData(Data.makeFromBytes(sticker))
+            return listOf(0, codec.frameCount - 1).map { at ->
+                val bitmap = Bitmap().apply { allocPixels(codec.imageInfo) }
+                codec.readPixels(bitmap, at)
+                val frame = Image.makeFromBitmap(bitmap).toComposeImageBitmap()
+                SkiaTools.shot("moving-dressed-$at", frame)
+                pixels(frame)
+            }
+        }
+        fun far(a: Int, b: Int) = listOf(16, 8, 0).sumOf { abs((a shr it and 0xFF) - (b shr it and 0xFF)) } > 120
+        val bare = frames(plain.bytes)
+        frames(made.bytes).forEachIndexed { i, p ->
+            fun changed(x: IntRange, y: IntRange) = y.sumOf { row -> x.count { far(p[row * 512 + it], bare[i][row * 512 + it]) } }
+            val line = p[(0.65f * 512).toInt() * 512 + 256]
+            assertTrue((line shr 16 and 0xFF) > 180 && (line shr 8 and 0xFF) < 100 && (line and 0xFF) < 100, "the red line, frame $i")
+            assertTrue(changed(60..140, 210..300) > 300, "the emoji, frame $i")
+            assertTrue(changed(150..360, 18..90) > 300, "the second line, frame $i")
+            assertTrue(changed(150..360, 420..494) > 300, "the first line, frame $i")
+        }
+        assertNull(StickerPainter.over(CreateRecipe(), StickerPainter.Words(tools.measurer, CreateRecipe())), "nothing to lay over a plain clip")
+    }
+
+    /** Android closes the screen in the background; what was put on the clip comes back. Its steps to undo don't. */
+    @Test fun whatIsOnAClipSurvivesAClosedScreen() {
+        val edit = ClipEdit()
+        assertFalse(edit.changed)
+        edit.edit(CreateRecipe("Wah", captionAtTop = true, captionScale = 1.2f, captionStyle = 1, captionFont = 2, captionX = 0.1f, captionY = 0.2f,
+            emojis = listOf(PlacedEmoji("😂", 0.3f, 0.4f)), second = SecondLine("Ji", 0.8f, 0.1f, -0.1f)))
+        edit.drawing = true
+        edit.draw(DrawnLine(2, 0.05f, listOf(0.1f, 0.2f, 0.3f, 0.4f)))
+        val back = with(ClipEdit.Saver) { restore(assertNotNull(SaverScope { true }.save(edit)))!! }
+        assertEquals(edit.recipe, back.recipe)
+        assertTrue(back.drawing && back.changed && !back.canUndo)
+        edit.undo()
+        assertEquals(emptyList(), edit.recipe.lines)
+        assertEquals("Wah", edit.recipe.caption, "one line is one step")
     }
 
     @Test fun clipsThatCantWorkSayWhy() {

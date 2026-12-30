@@ -205,18 +205,29 @@ object StickerPainter {
                     }
                 }
             }
+        }
+        drawOver(this, recipe, words)
+    }
+
+    /** What lies over the picture: the words, the emoji put on by hand and the drawn lines. */
+    fun drawOver(scope: DrawScope, recipe: CreateRecipe, words: Words) = with(scope) {
+        scale(size.minDimension / StickerRules.PIXELS, pivot = Offset.Zero) {
             words.caption?.draw(this)
             words.second?.draw(this)
-            StickerPlacement.SAFE.let { safe ->
-                clipRect(safe.left, safe.top, safe.right, safe.bottom) {
-                    for (it in recipe.emojis) words.emojis[it.text]?.let { drawn ->
-                        drawEmoji(drawn, it.x * StickerRules.PIXELS, it.y * StickerRules.PIXELS, it.textPixels)
-                    }
+            val safe = StickerPlacement.SAFE
+            clipRect(safe.left, safe.top, safe.right, safe.bottom) {
+                for (it in recipe.emojis) words.emojis[it.text]?.let { drawn ->
+                    drawEmoji(drawn, it.x * StickerRules.PIXELS, it.y * StickerRules.PIXELS, it.textPixels)
                 }
             }
         }
         drawLines(recipe.lines)
     }
+
+    /** [drawOver] as a clear picture of its own, so a moving sticker draws it once and not for every frame. Null when there is nothing. */
+    fun over(recipe: CreateRecipe, words: Words): ImageBitmap? =
+        if (words.caption == null && words.second == null && recipe.emojis.isEmpty() && recipe.lines.isEmpty()) null
+        else ImageBitmap(StickerRules.PIXELS, StickerRules.PIXELS).also { onto(it) { drawOver(this, recipe, words) } }
 
     private fun DrawScope.drawFramedPhoto(image: ImageBitmap, recipe: CreateRecipe, stamp: TextLayoutResult?) {
         val opening = PhotoFramePlacement.opening(StickerPlacement.fitBox(recipe, false).centerY, StickerPlacement.captionSpace(recipe))
@@ -233,11 +244,11 @@ object StickerPainter {
     fun render(subject: Subject?, recipe: CreateRecipe, words: Words, size: Int = StickerRules.PIXELS): ImageBitmap =
         ImageBitmap(size, size).also { onto(it) { draw(this, subject, recipe, words) } }
 
-    /** One frame of a moving sticker, or a whole picture fitted onto the canvas. Replaces what [target] held. */
-    fun frame(target: ImageBitmap, picture: ImageBitmap, margin: Int, caption: CaptionLayer?) = onto(target) {
+    /** One frame of a moving sticker with [over] on it, or a whole picture fitted onto the canvas. Replaces what [target] held. */
+    fun frame(target: ImageBitmap, picture: ImageBitmap, margin: Int, over: ImageBitmap?) = onto(target) {
         drawRect(Color.Transparent, blendMode = BlendMode.Clear)
         drawPicture(picture, ClipMath.placement(picture.width, picture.height, margin))
-        caption?.draw(this)
+        over?.let { drawImage(it) }
     }
 
     fun onto(target: ImageBitmap, block: DrawScope.() -> Unit) =

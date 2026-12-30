@@ -30,7 +30,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,7 +42,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,15 +69,14 @@ import app.stickerdock.android.sound.SoundMade
 import app.stickerdock.android.sound.SoundMaker
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
-import app.stickerdock.create.CaptionControls
-import app.stickerdock.create.CaptionFont
-import app.stickerdock.create.CreateRecipe as CaptionRecipe
-import app.stickerdock.create.MoveText
-import app.stickerdock.create.StickerPart
-import app.stickerdock.create.movesParts
-import app.stickerdock.create.wordsMoved
+import app.stickerdock.create.ClipControls
+import app.stickerdock.create.CreateRecipe
 import app.stickerdock.create.CreatorLayout
+import app.stickerdock.create.DrawingArea
+import app.stickerdock.create.SecondLine
+import app.stickerdock.create.movesOnClip
 import app.stickerdock.create.previewSquare
+import app.stickerdock.create.rememberClipEdit
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Origin
 import app.stickerdock.ui.StickerDockTheme
@@ -95,7 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A part of a video or GIF → moving sticker: a filmstrip trimmer picks 0.5–5 s, an optional caption goes on every frame,
+ * A part of a video or GIF → moving sticker: a filmstrip trimmer picks 0.5–5 s, words, emoji and drawing go on every frame,
  * and the encoder (10 fps) lowers frame rate or length when that is what it takes to fit WhatsApp's 500 KB.
  */
 class CreateVideoStickerActivity : ComponentActivity() {
@@ -130,7 +127,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     /** The inputs one encode was made from. */
-    private data class Inputs(val startMs: Long, val lengthMs: Long, val words: CaptionRecipe)
+    private data class Inputs(val startMs: Long, val lengthMs: Long, val recipe: CreateRecipe)
 
     @Composable
     private fun Screen(uri: Uri) {
@@ -164,10 +161,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
     @Composable
     private fun Editor(uri: Uri, durationMs: Long, hasSound: Boolean, picture: MovingPicture?) {
         val scope = rememberCoroutineScope()
-        // The trim and the caption survive process death; -1 means "not chosen yet".
+        // The trim and what was put on the clip survive process death; -1 means "not chosen yet".
         var startMs by rememberSaveable { mutableLongStateOf(-1L) }
         var endMs by rememberSaveable { mutableLongStateOf(-1L) }
-        var words by rememberSaveable(stateSaver = WordsSaver) { mutableStateOf(CaptionRecipe()) }
+        val edit = rememberClipEdit()
         var keepSound by rememberSaveable { mutableStateOf(true) }
         val fresh = remember(durationMs) { TrimMath.initial(durationMs) }
         val window = if (startMs < 0) fresh else TrimMath.clamp(TrimMath.Window(startMs, endMs), durationMs)
@@ -182,9 +179,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
         var framesRead by remember { mutableStateOf<Pair<Int, Int>?>(null) }
         var leaveAsked by remember { mutableStateOf(false) }
         val busy = making || saving
-        val inputs = Inputs(window.startMs, window.lengthMs, words)
+        val inputs = Inputs(window.startMs, window.lengthMs, edit.recipe)
         val result = encoded?.takeIf { it.first == inputs }?.second
-        val edited = window != fresh || words.caption.isNotBlank()
+        val edited = window != fresh || edit.changed
 
         val leave: () -> Unit = {
             when (leaveRule(edited, making, saving)) {
@@ -260,7 +257,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 making = false; saving = true
                 // Sticker file and library rows are written as one step that leaving the screen can't interrupt.
                 val saved = withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { store(outcome.bytes, made.words.caption.trim(), if (hasSound && keepSound) sound(uri, made) else null) }
+                    runCatching { store(outcome.bytes, SecondLine.both(made.recipe.caption, made.recipe.second), if (hasSound && keepSound) sound(uri, made) else null) }
                 }
                 saving = false
                 val message = saved.getOrElse {
@@ -274,12 +271,10 @@ class CreateVideoStickerActivity : ComponentActivity() {
         }
 
         CreatorLayout(topBar = { CreatorTopBar("Make a moving sticker", leave) }, picture = {
-            val layer = remember(words) { words.layer() }
+            val layers = remember(edit.recipe) { ClipLayers(edit.recipe) }
             Box(Modifier.previewSquare()
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .movesParts(!busy && layer != null, { if (layer?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO }) { part, pan, zoom ->
-                    if (part == StickerPart.WORDS && layer != null) words = words.wordsMoved(layer.box, pan, zoom)
-                }, contentAlignment = Alignment.Center) {
+                .movesOnClip(edit, !busy, layers.words?.box, layers.second?.box), contentAlignment = Alignment.Center) {
                 val still = poster
                 when {
                     result != null -> AsyncImage(result.bytes, "Moving sticker preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -290,16 +285,17 @@ class CreateVideoStickerActivity : ComponentActivity() {
                         textAlign = TextAlign.Center)
                     else -> CircularProgressIndicator()
                 }
-                // The words as they will look; a finished sticker already has them on every frame.
-                if (result == null && still != null && layer != null) Canvas(Modifier.fillMaxSize()) {
+                // Words, emoji and lines as they will look; a finished sticker already has them on every frame.
+                if (result == null && still != null) Canvas(Modifier.fillMaxSize()) {
                     drawIntoCanvas {
                         val canvas = it.nativeCanvas
                         canvas.save()
                         canvas.scale(size.width / StickerRules.PIXELS, size.height / StickerRules.PIXELS)
-                        layer.draw(canvas)
+                        layers.draw(canvas)
                         canvas.restore()
                     }
                 }
+                if (edit.drawing && !busy && (still != null || result != null)) DrawingArea(edit.recipe.lines, edit.pen, edit::draw)
             }
         }, actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -334,17 +330,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
             TrimReadout(durationMs, window, enabled = !busy, onChange = setWindow)
             if (!TrimMath.adjustable(durationMs)) Text("This clip is under half a second, so all of it is used.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(words.caption, { words = words.copy(caption = it.take(60)) }, Modifier.fillMaxWidth(), enabled = !busy,
-                label = { Text("Caption (optional)") }, maxLines = 3)
-            if (words.caption.isNotBlank()) {
-                Text(MoveText.WORDS, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CaptionControls(words, enabled = !busy) { words = it }
-            }
+            ClipControls(edit, enabled = !busy)
         }
     }
-
-    private fun CaptionRecipe.layer(): CaptionLayer? =
-        if (caption.isBlank()) null else CaptionLayer(caption, captionAtTop, captionScale, captionStyle, font = captionFont, x = captionX, y = captionY)
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
@@ -419,10 +407,11 @@ class CreateVideoStickerActivity : ComponentActivity() {
     private suspend fun encode(uri: Uri, picture: MovingPicture?, inputs: Inputs, progress: (Int, Int) -> Unit): VideoResult =
         withContext(Dispatchers.Default) {
             val job = coroutineContext.job
+            val over = ClipLayers(inputs.recipe).picture()
             val cancelled = { stop.get() || !job.isActive }
-            if (picture != null) AnimatedReencoder.fromPicture(picture, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
+            if (picture != null) AnimatedReencoder.fromPicture(picture, inputs.startMs, inputs.lengthMs, over,
                 cancelled = cancelled, progress = progress)
-            else AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, inputs.words.layer(),
+            else AnimatedReencoder.fromVideo(this@CreateVideoStickerActivity, uri, inputs.startMs, inputs.lengthMs, over,
                 cancelled = cancelled, progress = progress)
         }
 
@@ -489,14 +478,6 @@ class CreateVideoStickerActivity : ComponentActivity() {
     }
 
     companion object {
-        /** The caption and how it looks, kept when Android closes the screen in the background. */
-        private val WordsSaver = listSaver<CaptionRecipe, Any>(
-            save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.captionStyle, it.captionFont, it.captionX, it.captionY) },
-            restore = { CaptionRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, captionStyle = it[3] as Int,
-                captionFont = it.getOrNull(4) as? Int ?: CaptionFont.BOLD,
-                captionX = it.getOrNull(5) as? Float ?: 0f, captionY = it.getOrNull(6) as? Float ?: 0f) },
-        )
-
         private const val CANT_OPEN = "This couldn't be opened. Try another one."
         private const val TOO_SHORT = "This clip is too short for a moving sticker. Try a longer one."
 

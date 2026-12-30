@@ -397,6 +397,44 @@ class CreatorScreensTest {
         assertNotNull(saved)
     }
 
+    @Test fun aClipIsDrawnOnAndGetsEmojiAndASecondLine() = screen({
+        VideoCreatorScreen(SkiaTools(), { ClipLoad.Ready(TalkingClip) }, { b, c -> saved = b to c }, { closed++ })
+    }) {
+        until("the editor") { has(DrawText.DRAW) && onAllNodes(hasContentDescription("Frame from the clip")).fetchSemanticsNodes().isNotEmpty() }
+        tap(DrawText.DRAW)
+        until("the hint") { has(DrawText.HINT) }
+        fun swipeOn(what: String, fromX: Float, fromY: Float, toX: Float, toY: Float) {
+            show(onAllNodes(hasContentDescription(what)).onFirst())
+            onAllNodes(hasContentDescription(what)).onFirst().performTouchInput {
+                swipe(Offset(width * fromX, height * fromY), Offset(width * toX, height * toY), 300)
+            }
+            mainClock.advanceTimeBy(300)
+        }
+        swipeOn(DrawText.AREA, 0.2f, 0.4f, 0.8f, 0.4f)
+        swipeOn(DrawText.AREA, 0.2f, 0.6f, 0.8f, 0.6f)
+        tap("Undo")
+        until("one line left to clear") { has(DrawText.CLEAR) }
+        tap(DrawText.EMOJI)
+        until("the emoji") { has(DrawText.EMOJI_HINT) }
+        tap("😂")
+        until("how to move it") { has(MoveText.ON_CLIP) }
+        val first = PlacedEmoji.next("😂", 0)
+        swipeOn("Frame from the clip", first.x, first.y, first.x, 0.7f)
+        show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Pehle")
+        until("the button") { has(SecondLineText.ADD) }
+        tap(SecondLineText.ADD)
+        until("its field") { has(SecondLineText.LABEL) }
+        show(onAllNodes(hasSetTextAction())[1]).performTextInput("Baad mein")
+        mainClock.advanceTimeBy(500)
+        shot("5-video-dressed")
+        tap("Preview")
+        until("the sticker") { onAllNodes(hasContentDescription("Moving sticker preview")).fetchSemanticsNodes().isNotEmpty() }
+        tap("Save sticker")
+        until("the save") { saved != null }
+        assertNull(problem(StickerKind.ANIMATED))
+        assertEquals("Pehle Baad mein", saved!!.second)
+    }
+
     @Test fun aClipThatCantBeOpenedSaysWhy() = screen({
         VideoCreatorScreen(SkiaTools(), { ClipLoad.Failed(CreateText.CANT_OPEN_CLIP) }, { b, c -> saved = b to c }, { closed++ })
     }) {

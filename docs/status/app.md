@@ -17,6 +17,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - "Video / GIF" on Android takes a GIF or a moving WebP too, as on iPhone, and keeps its own frame times. Before, it offered only videos.
 - Leaving a half-made sticker for another app and tapping StickerDock's icon goes back to it (Android). Before, the sticker was lost.
 - A second line of words in the photo and text makers, on both phones: across from the first, in the same style and font, dragged and sized by itself.
+- Draw, emoji, a second line, Undo and Redo in the moving sticker maker too, on both phones. What is put on the clip is on every frame.
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
@@ -123,7 +124,7 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source, round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: a second photo or a second line of words, drawing and emoji on a moving sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
+- In the maker: a second photo on one sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
   switch that starts off. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
