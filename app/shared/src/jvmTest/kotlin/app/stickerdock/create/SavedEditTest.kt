@@ -9,7 +9,8 @@ import kotlin.test.assertNull
 class SavedEditTest {
     private val recipe = CreateRecipe("Kya scene hai 😂", captionAtTop = true, captionScale = 1.3f, outline = false, zoom = 1.7f, offsetX = -0.2f,
         offsetY = 0.1f, captionStyle = CaptionLook.LABEL, backdrop = Backdrop.NIGHT, stamp = "🔥", frame = PhotoFrame.ROUND,
-        captionFont = CaptionFont.TYPEWRITER, captionX = 0.1f, captionY = -0.3f)
+        captionFont = CaptionFont.TYPEWRITER, captionX = 0.1f, captionY = -0.3f,
+        lines = listOf(DrawnLine(2, 0.05f, listOf(0.1f, 0.2f, 0.35f, 0.4f)), DrawnLine(points = listOf(0.5f, 0.5f))))
 
     @Test fun everySettingAndThePictureComeBack() {
         val picture = ByteArray(300) { it.toByte() }
@@ -30,6 +31,13 @@ class SavedEditTest {
         val good = EditFile(recipe.toSaved(true), byteArrayOf(1, 2, 3)).encode()
         listOf(ByteArray(0), good.copyOf(6), good.copyOf(40), good.copyOf(good.size - 3), "RIFFxxxxWEBP".encodeToByteArray(),
             good.copyOf().also { it[4] = 0x7f }, good.copyOf().also { it[4] = -1 }).forEach { assertNull(EditFile.decode(it)) }
+    }
+
+    @Test fun oddLinesAreMadeSafeToDraw() {
+        val odd = SavedEdit(lines = listOf(DrawnLine(99, 7f, listOf(-1f, 2f, 0.5f)), DrawnLine(points = listOf(0.3f)), DrawnLine())).toRecipe()
+        assertEquals(listOf(DrawnLine(Pen.COLORS.lastIndex, Pen.WIDTHS.endInclusive, listOf(0f, 1f))), odd.lines)
+        assertEquals(Pen.MAX_LINES, SavedEdit(lines = List(500) { DrawnLine(points = listOf(0.1f, 0.1f)) }).toRecipe().lines.size)
+        assertEquals(emptyList(), Pen.decode("not lines"))
     }
 
     @Test fun styleNumbersThisVersionDoesNotKnowFallBack() {

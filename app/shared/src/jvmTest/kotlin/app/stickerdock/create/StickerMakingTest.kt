@@ -121,6 +121,18 @@ class StickerMakingTest {
         for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
     }
 
+    /** A line to every corner is seen, and WhatsApp's margin stays clear. */
+    @Test fun drawnLinesAreSeenAndStayInsideTheMargin() {
+        val cross = listOf(DrawnLine(2, Pen.WIDTHS.endInclusive, listOf(0f, 0f, 1f, 1f)), DrawnLine(6, 0.03f, listOf(1f, 0f, 0f, 1f)), DrawnLine(4, 0.08f, listOf(0.5f, 0.2f)))
+        val recipe = CreateRecipe(textOnly = true, lines = cross)
+        val p = pixels(StickerPainter.render(null, recipe, StickerPainter.Words(tools.measurer, recipe), 512))
+        val inked = p.indices.filter { p[it] ushr 24 > 8 }
+        assertTrue(inked.all { it % 512 in 15..496 && it / 512 in 15..496 }, "the margin is clear")
+        assertEquals(0xFFE5322D.toInt(), p[100 * 512 + 100], "the red line")
+        assertEquals(0xFFFFE14D.toInt(), p[102 * 512 + 256], "a tap is a dot")
+        assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, cutOut(), recipe.copy(textOnly = false))))
+    }
+
     /** Words dragged as far as they go in every look: they move, and WhatsApp's 16 px margin stays clear. */
     @Test fun draggedWordsStopAtTheMargin() {
         for (style in CaptionLook.labels.indices) for (textOnly in listOf(false, true)) {

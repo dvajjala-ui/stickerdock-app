@@ -121,6 +121,8 @@ class CreatorScreensTest {
             until("the editor") { has("Remove background") }
             show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Haan ji")
             until("the hint") { has(MoveText.PHOTO_AND_WORDS) }
+            // Typing scrolled the page down; only the part of the picture that is on screen can be touched.
+            show(onAllNodes(hasContentDescription("Sticker preview")).onFirst())
             fun drag(fromY: Float, toY: Float) {
                 onAllNodes(hasContentDescription("Sticker preview")).onFirst().performTouchInput {
                     swipe(center.copy(y = height * fromY), center.copy(y = height * toY), 300)
@@ -136,6 +138,39 @@ class CreatorScreensTest {
         val edit = kept!!.edit
         assertTrue(edit.captionY < -0.25f, "the words went up: ${edit.captionY}")
         assertTrue(edit.offsetY in 0.02f..0.15f, "the photo went down a little: ${edit.offsetY}")
+        assertNull(problem(StickerKind.STATIC))
+    }
+
+    /** With Draw on a drag draws, moves nothing, and each line is one step to undo. */
+    @Test fun linesAreDrawnUndoneAndKeptWithTheSticker() {
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has(DrawText.DRAW) }
+            tap(DrawText.DRAW)
+            until("the hint") { has(DrawText.HINT) }
+            fun draw(fromX: Float, toX: Float, y: Float) {
+                show(onAllNodes(hasContentDescription(DrawText.AREA)).onFirst())
+                onAllNodes(hasContentDescription(DrawText.AREA)).onFirst().performTouchInput {
+                    swipe(center.copy(x = width * fromX, y = height * y), center.copy(x = width * toX, y = height * y), 300)
+                }
+                mainClock.advanceTimeBy(300)
+            }
+            draw(0.2f, 0.8f, 0.4f)
+            show(onAllNodes(hasContentDescription("Red line")).onFirst()).performClick()
+            mainClock.advanceTimeBy(300)
+            draw(0.3f, 0.7f, 0.6f)
+            draw(0.3f, 0.7f, 0.8f)
+            shot("drawing")
+            tap("Undo")
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val edit = kept!!.edit
+        assertEquals(listOf(0, 2), edit.lines.map { it.color }, "the third line was undone")
+        assertTrue(edit.lines.all { it.points.size > 4 }, "a line, not a dot")
+        assertEquals(0f, edit.offsetX, "the photo stayed where it was")
         assertNull(problem(StickerKind.STATIC))
     }
 

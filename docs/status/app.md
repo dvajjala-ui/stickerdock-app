@@ -12,6 +12,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
   also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
 - A sticker's words can be dragged to any spot and pinched to a size in the photo, text and moving makers, on both phones. A drag moves what it
   starts on, the words or the photo; Top and Bottom put the words back. The words stop at WhatsApp's margin.
+- Draw in the photo and text makers, on both phones: eight colours, a thickness, one line per Undo, kept for "Edit sticker".
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
@@ -110,7 +111,7 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source, round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: layers, a free brush, editing a moving sticker again, and editing any sticker again after restoring the online backup. The cut-out is a
+- In the maker: layers, drawing on a moving sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The cut-out is a
   switch that starts off, with no lasso. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).

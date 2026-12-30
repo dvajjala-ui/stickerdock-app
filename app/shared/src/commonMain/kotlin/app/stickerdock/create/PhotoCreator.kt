@@ -86,6 +86,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     val blank = remember { again?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
     var recipe by remember { mutableStateOf(blank) }
     val history = remember { StickerEditHistory<CreateRecipe>() }
+    var drawing by remember { mutableStateOf(false) }
+    var pen by remember { mutableStateOf(Pen()) }
     fun edit(next: CreateRecipe, group: StickerEditGroup? = null) {
         if (next == recipe) return
         history.record(recipe, group)
@@ -167,7 +169,12 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 
     CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) },
         picture = {
-            StickerPreview(subject, recipe, movable = !saving) { group, change -> edit(change(recipe), group) }
+            Box(Modifier.previewSquare()) {
+                StickerPreview(subject, recipe, movable = !saving && !drawing) { group, change -> edit(change(recipe), group) }
+                if (drawing && !saving) DrawingArea(recipe.lines, pen) { line ->
+                    if (recipe.lines.size < Pen.MAX_LINES) edit(recipe.copy(lines = recipe.lines + line))
+                }
+            }
         },
         actions = {
             Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -175,12 +182,13 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
                 Text(if (saving) "Saving…" else "Save sticker")
             }
         }) {
-        MoveHint(recipe)
+        if (!drawing) MoveHint(recipe)
         problem?.let { Problem(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ history.undo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canUndo) { Text("Undo") }
             OutlinedButton({ history.redo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canRedo) { Text("Redo") }
         }
+        DrawControls(drawing, { drawing = it }, pen, { pen = it }, recipe.lines, { edit(recipe.copy(lines = emptyList())) }, enabled = !saving)
         LooksRow(tools, subject, recipe) { edit(it.applyTo(recipe)) }
         if (!textOnly) {
             // A picture kept as a cut-out has no background left to remove.
@@ -221,7 +229,7 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
         recipe.captionX, recipe.captionY) {
         StickerPainter.Words(measurer, recipe)
     }
-    Canvas(Modifier.previewSquare()
+    Canvas(Modifier.fillMaxSize()
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .semantics { contentDescription = "Sticker preview" }
         .movesParts(movable, { recipe.textOnly || words.caption?.holds(it) == true }) { onWords, pan, zoom ->
@@ -278,12 +286,12 @@ fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Bo
 @Composable
 private fun LooksRow(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe, onPick: (Look) -> Unit) {
     val previews by produceState(emptyList<ImageBitmap>(), subject, recipe.caption, recipe.captionScale, recipe.zoom,
-        recipe.offsetX, recipe.offsetY, recipe.captionFont) {
+        recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY) {
         delay(250) // typing and dragging wait a moment before eleven redraws
         val drawn = mutableListOf<ImageBitmap>()
         // One look at a time, so saving never waits behind an outdated strip.
         for (look in Look.ALL) drawn += withContext(StickerWork) {
-            val styled = look.applyTo(recipe)
+            val styled = look.applyTo(recipe).copy(lines = emptyList()) // not redrawn for every line, so without them
             tools.seal(StickerPainter.render(subject, styled, StickerPainter.Words(tools.measurer, styled), LOOK_PIXELS))
         }
         value = drawn

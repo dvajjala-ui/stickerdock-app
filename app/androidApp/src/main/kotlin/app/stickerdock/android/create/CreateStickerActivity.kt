@@ -77,7 +77,10 @@ import app.stickerdock.create.MoreMakerStyles
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.SavedEdit
 import app.stickerdock.create.photoFrame
+import app.stickerdock.create.DrawControls
+import app.stickerdock.create.DrawingArea
 import app.stickerdock.create.MoveText
+import app.stickerdock.create.Pen
 import app.stickerdock.create.StickerEditGroup
 import app.stickerdock.create.movesParts
 import app.stickerdock.create.StickerEditHistory
@@ -183,6 +186,8 @@ class CreateStickerActivity : ComponentActivity() {
         val blank = remember { again?.edit?.toRecipe() ?: CreateRecipe(textOnly = textOnly) }
         var recipe by rememberSaveable(stateSaver = RecipeSaver) { mutableStateOf(blank) }
         val history = remember { StickerEditHistory<CreateRecipe>() }
+        var drawing by rememberSaveable { mutableStateOf(false) }
+        var pen by remember { mutableStateOf(Pen()) }
         fun edit(next: CreateRecipe, group: StickerEditGroup? = null) {
             if (next == recipe) return
             history.record(recipe, group)
@@ -267,7 +272,7 @@ class CreateStickerActivity : ComponentActivity() {
             recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY) {
             val s = subject ?: return@produceState
             delay(250)
-            val base = recipe
+            val base = recipe.copy(lines = emptyList()) // the strip shows looks; it isn't redrawn for every line
             // Stops between looks once the text or photo has moved on, so an outdated strip doesn't hold a core.
             value = withContext(Dispatchers.Default) {
                 Look.ALL.map { ensureActive(); StickerComposer.thumbnail(s, it.applyTo(base)) }
@@ -329,7 +334,7 @@ class CreateStickerActivity : ComponentActivity() {
             CreatorLayout(topBar = { CreatorTopBar(if (again != null) CreateText.EDIT else if (textOnly) "Make a text sticker" else "Make a sticker", leave) }, picture = {
                 Box(Modifier.previewSquare()
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .movesParts(!saving, { textOnly || words?.holds(it) == true }) { onWords, pan, zoom ->
+                    .movesParts(!saving && !drawing, { textOnly || words?.holds(it) == true }) { onWords, pan, zoom ->
                         if (!onWords) {
                             val minZoom = if (recipe.frame != PhotoFrame.NONE) 1f else 0.5f
                             edit(recipe.copy(zoom = (recipe.zoom * zoom).coerceIn(minZoom, 3f),
@@ -342,6 +347,9 @@ class CreateStickerActivity : ComponentActivity() {
                     }, contentAlignment = Alignment.Center) {
                     preview?.let { Image(it.asImageBitmap(), "Sticker preview", Modifier.fillMaxSize()) }
                         ?: Text("Loading…")
+                    if (drawing && !saving && preview != null) DrawingArea(recipe.lines, pen) { line ->
+                        if (recipe.lines.size < Pen.MAX_LINES) edit(recipe.copy(lines = recipe.lines + line))
+                    }
                 }
             }, actions = {
                 Button(onClick = saveSticker, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -349,7 +357,7 @@ class CreateStickerActivity : ComponentActivity() {
                     Text(if (saving) "Saving…" else "Save sticker")
                 }
             }) {
-                if (!textOnly || recipe.caption.isNotBlank()) Text(when {
+                if (!drawing && (!textOnly || recipe.caption.isNotBlank())) Text(when {
                     textOnly -> MoveText.WORDS
                     recipe.caption.isBlank() -> MoveText.PHOTO
                     else -> MoveText.PHOTO_AND_WORDS
@@ -359,6 +367,7 @@ class CreateStickerActivity : ComponentActivity() {
                     OutlinedButton({ history.undo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canUndo) { Text("Undo") }
                     OutlinedButton({ history.redo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canRedo) { Text("Redo") }
                 }
+                DrawControls(drawing, { drawing = it }, pen, { pen = it }, recipe.lines, { edit(recipe.copy(lines = emptyList())) }, enabled = !saving)
                 LooksRow(lookPreviews, recipe) { edit(it.applyTo(recipe)) }
                 if (!textOnly) {
                     // A picture kept as a cut-out has no background left to remove.
@@ -479,23 +488,25 @@ class CreateStickerActivity : ComponentActivity() {
         /** [CreateRecipe] as a plain list, so the caption, placement and look come back after process death. */
         private val RecipeSaver = listSaver<CreateRecipe, Any>(
             save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.outline, it.zoom, it.offsetX, it.offsetY,
-                it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name, it.captionFont, it.captionX, it.captionY) },
+                it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name, it.captionFont, it.captionX, it.captionY,
+                Pen.encode(it.lines)) },
             restore = {
                 CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, it[3] as Boolean, it[4] as Float,
                     it[5] as Float, it[6] as Float, it.getOrNull(7) as? Int ?: 0, it.getOrNull(8) as? Int ?: 0,
                     it.getOrNull(9) as? String ?: "", it.getOrNull(10) as? Boolean ?: false,
                     PhotoFrame.entries.firstOrNull { frame -> frame.name == it.getOrNull(11) } ?: PhotoFrame.NONE,
                     it.getOrNull(12) as? Int ?: CaptionFont.BOLD,
-                    it.getOrNull(13) as? Float ?: 0f, it.getOrNull(14) as? Float ?: 0f)
+                    it.getOrNull(13) as? Float ?: 0f, it.getOrNull(14) as? Float ?: 0f,
+                    Pen.decode(it.getOrNull(15) as? String))
             },
         )
 
         private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY)
+            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines)
 
         private fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
             captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY)
+            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, Pen.checked(lines))
 
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {

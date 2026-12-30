@@ -200,6 +200,7 @@ object StickerPainter {
             }
             words.caption?.draw(this)
         }
+        drawLines(recipe.lines)
     }
 
     private fun DrawScope.drawFramedPhoto(image: ImageBitmap, recipe: CreateRecipe, stamp: TextLayoutResult?) {

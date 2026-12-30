@@ -13,10 +13,17 @@ import android.text.TextPaint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import app.stickerdock.core.StickerRules
 import app.stickerdock.create.CaptionFont
+import app.stickerdock.create.DrawnLine
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.PhotoFramePlacement
+import app.stickerdock.create.drawLines
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 
 /** What the user chose in the creator; rendering is deterministic so preview == saved sticker. */
 data class CreateRecipe(
@@ -41,6 +48,8 @@ data class CreateRecipe(
     /** How far the words were dragged from their usual place, as a fraction of the canvas. */
     val captionX: Float = 0f,
     val captionY: Float = 0f,
+    /** Drawn by hand, over everything else. */
+    val lines: List<DrawnLine> = emptyList(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -69,7 +78,7 @@ object StickerComposer {
     fun render(subject: Bitmap, recipe: CreateRecipe): Bitmap {
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        if (recipe.textOnly) return out.also { drawText(canvas, recipe) }
+        if (recipe.textOnly) return out.also { drawText(canvas, recipe); drawByHand(canvas, recipe) }
         // Placement (the 16 px margin, room for the outline and the caption) is StickerPlacement's, where it is tested.
         val outlined = recipe.outline && subject.hasAlpha()
         val dst = StickerPlacement.place(subject.width, subject.height, recipe, outlined).let { RectF(it.left, it.top, it.right, it.bottom) }
@@ -87,7 +96,14 @@ object StickerComposer {
         }
         canvas.restore()
         words(recipe)?.draw(canvas)
+        drawByHand(canvas, recipe)
         return out
+    }
+
+    /** The lines drawn with a finger, by the same code as on iPhone and in the live preview. */
+    private fun drawByHand(canvas: Canvas, recipe: CreateRecipe) {
+        if (recipe.lines.isEmpty()) return
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat())) { drawLines(recipe.lines) }
     }
 
     /** The words of [recipe] at the place they are drawn; null without any. */

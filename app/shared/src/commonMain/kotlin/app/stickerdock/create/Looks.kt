@@ -23,6 +23,8 @@ data class CreateRecipe(
     /** How far the words were dragged from their usual place, as a fraction of the canvas. */
     val captionX: Float = 0f,
     val captionY: Float = 0f,
+    /** Drawn by hand, over everything else. */
+    val lines: List<DrawnLine> = emptyList(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
