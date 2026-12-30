@@ -121,6 +121,24 @@ class StickerMakingTest {
         for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
     }
 
+    /** Only what the line goes around stays, at its place; a tap or a straight line cuts nothing. */
+    @Test fun aPhotoIsCutAlongALineDrawnByHand() {
+        val photo = SkiaTools.photo()
+        val line = listOf(Offset(100f, 100f), Offset(400f, 100f), Offset(400f, 500f), Offset(100f, 500f))
+        val cut = pixels(Lasso.cut(photo, line)!!)
+        val whole = pixels(photo)
+        for (y in 0 until 800 step 7) for (x in 0 until 600 step 7) {
+            val inside = x in 102..397 && y in 102..497
+            val outside = x !in 98..401 || y !in 98..501
+            if (inside) assertEquals(whole[y * 600 + x], cut[y * 600 + x], "kept at $x, $y") else if (outside) assertEquals(0, cut[y * 600 + x] ushr 24, "clear at $x, $y")
+        }
+        assertTrue(Lasso.encloses(line, 600, 800))
+        assertTrue(Lasso.encloses(listOf(Offset(0f, 0f), Offset(300f, 300f), Offset(300f, 0f), Offset(0f, 300f)), 600, 800), "a line that crosses itself")
+        assertTrue(!Lasso.encloses(listOf(Offset(5f, 5f)), 600, 800), "a tap")
+        assertTrue(!Lasso.encloses(List(50) { Offset(it * 10f, it * 12f) }, 600, 800), "a straight line")
+        assertNull(Lasso.cut(ImageBitmap(600, 800), line), "nothing there")
+    }
+
     /** An emoji is drawn where it was put, and never in WhatsApp's margin, even pulled into a corner at its largest. */
     @Test fun emojiAreDrawnWhereTheyWerePut() {
         fun inked(emoji: PlacedEmoji): List<Int> {

@@ -151,7 +151,7 @@ internal fun TouchUpEditor(source: ImageBitmap, foreground: ImageBitmap, onDone:
 }
 
 /** A grey checkerboard, so clear areas of the sticker are obvious. */
-private fun DrawScope.drawCheckerboard(cell: Float = 28f) {
+internal fun DrawScope.drawCheckerboard(cell: Float = 28f) {
     drawRect(Color(0xFFECEBE6))
     var y = 0f; var row = 0
     while (y < size.height) {

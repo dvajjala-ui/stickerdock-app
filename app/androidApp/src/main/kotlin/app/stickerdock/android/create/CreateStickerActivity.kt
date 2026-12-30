@@ -56,6 +56,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +81,9 @@ import app.stickerdock.create.checked
 import app.stickerdock.create.photoFrame
 import app.stickerdock.create.DrawControls
 import app.stickerdock.create.DrawingArea
+import app.stickerdock.create.Lasso
+import app.stickerdock.create.LassoEditor
+import app.stickerdock.create.LassoText
 import app.stickerdock.create.MoveText
 import app.stickerdock.create.Pen
 import app.stickerdock.create.PlacedEmoji
@@ -184,6 +188,7 @@ class CreateStickerActivity : ComponentActivity() {
         // original photo; [cutout] is this trimmed for framing.
         var rawForeground by remember { mutableStateOf<Bitmap?>(null) }
         var touchUp by rememberSaveable { mutableStateOf(false) }
+        var lasso by rememberSaveable { mutableStateOf(false) }
         var brushCheckpoint by remember { mutableStateOf<Bitmap?>(null) }
         // The caption, placement and background choice survive when Android restores this screen.
         var useCutout by rememberSaveable { mutableStateOf(false) }
@@ -316,6 +321,25 @@ class CreateStickerActivity : ComponentActivity() {
             return
         }
 
+        if (lasso && sourceForEdit != null) {
+            BackHandler { lasso = false }
+            LassoEditor(remember(sourceForEdit) { sourceForEdit.asImageBitmap() }, onDone = { line ->
+                scope.launch {
+                    val cut = withContext(Dispatchers.Default) { Lasso.cut(sourceForEdit.asImageBitmap(), line)?.asAndroidBitmap() }
+                    if (cut == null) Toast.makeText(this@CreateStickerActivity, LassoText.NOTHING, Toast.LENGTH_LONG).show() else {
+                        val trimmed = withContext(Dispatchers.Default) { Cutout.trim(cut) }
+                        withContext(Dispatchers.IO) { writeCheckpoint("applied", cut) }
+                        // The cut-out first, so turning the switch on finds it and doesn't look for one itself.
+                        rawForeground = cut
+                        cutout = trimmed
+                        useCutout = true
+                    }
+                    lasso = false
+                }
+            }, onCancel = { lasso = false })
+            return
+        }
+
         val saveSticker: () -> Unit = save@{
             val picture = subject
             if (saving || picture == null) return@save
@@ -384,10 +408,12 @@ class CreateStickerActivity : ComponentActivity() {
                 LooksRow(lookPreviews, recipe) { edit(it.applyTo(recipe)) }
                 if (!textOnly) {
                     // A picture kept as a cut-out has no background left to remove.
-                    if (again?.edit?.seeThrough != true) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (again?.edit?.seeThrough != true || useCutout) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (cutoutBusy) "Removing background…" else "Remove background", Modifier.weight(1f))
                         Switch(useCutout, { useCutout = it }, enabled = !cutoutBusy && !saving && source != null)
                     }
+                    OutlinedButton({ lasso = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = !cutoutBusy && !saving && source != null) { Text(LassoText.OPEN) }
                     if (useCutout && rawForeground != null && !cutoutBusy) {
                         OutlinedButton({ touchUp = true }, Modifier.fillMaxWidth()) { Text("Touch up cutout (erase / bring back)") }
                     }

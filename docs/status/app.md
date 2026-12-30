@@ -13,6 +13,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - A sticker's words can be dragged to any spot and pinched to a size in the photo, text and moving makers, on both phones. A drag moves what it
   starts on, the words or the photo; Top and Bottom put the words back. The words stop at WhatsApp's margin.
 - Draw in the photo and text makers, on both phones: eight colours, a thickness, one line per Undo, kept for "Edit sticker".
+- "Cut out by hand" in the photo maker, on both phones: a line drawn around part of the photo, for when the automatic cut-out misses.
 - Emoji in the photo and text makers, on both phones: up to 12, each dragged and pinched by itself, kept for "Edit sticker".
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
@@ -80,7 +81,7 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers (the phone was locked):** "Edit sticker", fonts, dragging words, drawing, emoji, caption choices on a moving
+- **New on 30 Dec, tested only on computers (the phone was locked):** "Edit sticker", fonts, dragging words, drawing, emoji, cutting out by hand, caption choices on a moving
   sticker, "Not for me", sorting a search's packs, a backup that keeps edits.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
@@ -114,8 +115,8 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source, round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: a second photo or a second line of words, drawing and emoji on a moving sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The cut-out is a
-  switch that starts off, with no lasso. Only pack codes can be copied,
+- In the maker: a second photo or a second line of words, drawing and emoji on a moving sticker, editing a moving sticker again, and editing any sticker again after restoring the online backup. The automatic cut-out is a
+  switch that starts off. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).
 - The owner asked whether the app could support a cause (TODO 18); which cause and partner is open.

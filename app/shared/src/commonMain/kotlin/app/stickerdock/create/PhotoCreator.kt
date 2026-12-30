@@ -97,6 +97,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
     var useCutOut by remember { mutableStateOf(false) }
     var cutting by remember { mutableStateOf(false) }
     var touchUp by remember { mutableStateOf(false) }
+    var lasso by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var leaveAsked by remember { mutableStateOf(false) }
@@ -135,6 +136,18 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             // Trimmed first, then swapped in together with leaving the editor, so the sticker never shows the old cut-out.
             scope.launch { cutOut = prepared(edited); useCutOut = true; touchUp = false }
         }, onCancel = { touchUp = false })
+        return
+    }
+
+    if (lasso && photo != null) {
+        LassoEditor(photo.image, onDone = { line ->
+            scope.launch {
+                val cut = withContext(StickerWork) { Lasso.cut(photo.image, line) }?.let { prepared(it) }
+                // The cut-out first, so turning the switch on finds it and doesn't look for one itself.
+                if (cut == null) problem = LassoText.NOTHING else { cutOut = cut; useCutOut = true; problem = null }
+                lasso = false
+            }
+        }, onCancel = { lasso = false })
         return
     }
 
@@ -193,7 +206,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         LooksRow(tools, subject, recipe) { edit(it.applyTo(recipe)) }
         if (!textOnly) {
             // A picture kept as a cut-out has no background left to remove.
-            if (again?.seeThrough != true) SwitchRow(if (cutting) "Removing background…" else "Remove background", useCutOut, enabled = !cutting && !saving) { useCutOut = it }
+            if (again?.seeThrough != true || useCutOut) SwitchRow(if (cutting) "Removing background…" else "Remove background", useCutOut, enabled = !cutting && !saving) { useCutOut = it }
+            OutlinedButton({ lasso = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !cutting && !saving) { Text(LassoText.OPEN) }
             if (useCutOut && cutOut != null && !cutting) {
                 OutlinedButton({ touchUp = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !saving) {
                     Text("Touch up cutout (erase / bring back)")

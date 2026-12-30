@@ -1,6 +1,7 @@
 package app.stickerdock.create
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -222,6 +223,35 @@ class CreatorScreensTest {
         tap("Save sticker")
         until("the save") { saved != null }
         assertEquals("", saved!!.second)
+        assertNull(problem(StickerKind.STATIC))
+    }
+
+    /** A line drawn around the face keeps the face, with an outline to choose and the brush to touch it up. */
+    @Test fun aPhotoIsCutOutByHand() {
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has(LassoText.OPEN) }
+            tap(LassoText.OPEN)
+            until("the photo") { has(LassoText.HINT) }
+            onAllNodes(hasContentDescription(LassoText.AREA)).onFirst().performTouchInput {
+                down(center.copy(y = height * 0.2f))
+                for ((x, y) in listOf(0.7f to 0.3f, 0.75f to 0.5f, 0.6f to 0.7f, 0.4f to 0.7f, 0.25f to 0.5f, 0.3f to 0.3f)) moveTo(Offset(width * x, height * y))
+                up()
+            }
+            mainClock.advanceTimeBy(300)
+            shot("lasso")
+            tap(LassoText.CUT)
+            until("the sticker again") { has("White outline") && has("Touch up cutout (erase / bring back)") }
+            repeat(10) { mainClock.advanceTimeBy(100); Thread.sleep(40) }
+            shot("lasso-cut")
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        assertTrue(kept!!.edit.seeThrough)
+        val picture = org.jetbrains.skia.Image.makeFromEncoded(kept!!.picture!!)
+        assertTrue(picture.width in 250..450 && picture.height in 300..500, "only the part inside the line: ${picture.width} x ${picture.height}")
         assertNull(problem(StickerKind.STATIC))
     }
 
