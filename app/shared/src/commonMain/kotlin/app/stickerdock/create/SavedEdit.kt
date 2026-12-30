@@ -32,6 +32,8 @@ data class SavedEdit(
     val captionY: Float = 0f,
     /** Drawn by hand, over everything else. */
     val lines: List<DrawnLine> = emptyList(),
+    /** Emoji put on by hand, over the words and under the lines. */
+    val emojis: List<PlacedEmoji> = emptyList(),
 )
 
 /** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
@@ -71,10 +73,11 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
 }
 
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines)
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis)
 
 internal fun SavedEdit.toRecipe() = CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, Pen.checked(lines))
+    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, Pen.checked(lines),
+    PlacedEmoji.checked(emojis))
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

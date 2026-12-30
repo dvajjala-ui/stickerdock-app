@@ -53,6 +53,7 @@ object MoveText {
     const val PHOTO = "Pinch to zoom, drag to move"
     const val PHOTO_AND_WORDS = "Drag the photo or the words to move them. Pinch to resize."
     const val WORDS = "Drag the words to move them. Pinch to resize."
+    const val ANYTHING = "Drag anything on the picture to move it. Pinch to resize."
 }
 
 /** [recipe] with its words, covering [box], dragged by [pan] and pinched by [zoom]. */
@@ -61,26 +62,27 @@ fun CreateRecipe.wordsMoved(box: WordsBox, pan: Offset, zoom: Float): CreateReci
     captionScale = (captionScale * zoom).coerceIn(0.6f, 1.6f))
 
 /**
- * Dragging and pinching on a sticker's square preview. What the finger first touches is what moves: [onWords] says
- * whether that spot has words on it, and [onMove] is told so with the drag and the pinch. Places are fractions of the square.
+ * Dragging and pinching on a sticker's square preview. What the finger first touches is what moves: [part] says what is at
+ * that spot (a [StickerPart] or an emoji's number), and [onMove] gets it with the drag and the pinch. Places are fractions
+ * of the square.
  */
 @Composable
-fun Modifier.movesParts(enabled: Boolean, onWords: (Offset) -> Boolean, onMove: (words: Boolean, pan: Offset, zoom: Float) -> Unit): Modifier {
-    val touchesWords by rememberUpdatedState(onWords)
+fun Modifier.movesParts(enabled: Boolean, part: (Offset) -> Int, onMove: (part: Int, pan: Offset, zoom: Float) -> Unit): Modifier {
+    val touched by rememberUpdatedState(part)
     val move by rememberUpdatedState(onMove)
     return pointerInput(enabled) {
         if (!enabled) return@pointerInput
-        fun part(at: Offset) = Offset(at.x / size.width, at.y / size.height)
-        var words = false
+        fun place(at: Offset) = Offset(at.x / size.width, at.y / size.height)
+        var held = StickerPart.PHOTO
         coroutineScope {
             // Listening from the very first touch, which is also what starts this block: launched later, it would miss it.
             launch(start = CoroutineStart.UNDISPATCHED) {
                 awaitEachGesture {
                     // Looked at before the drag below sees it, and left for that to use.
-                    words = touchesWords(part(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position))
+                    held = touched(place(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position))
                 }
             }
-            detectTransformGestures { _, pan, zoom, _ -> move(words, part(pan), zoom) }
+            detectTransformGestures { _, pan, zoom, _ -> move(held, place(pan), zoom) }
         }
     }
 }

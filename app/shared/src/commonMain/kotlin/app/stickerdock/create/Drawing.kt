@@ -3,6 +3,7 @@ package app.stickerdock.create
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +97,10 @@ object DrawText {
     const val FULL = "This sticker is full of lines. Undo or clear some to draw more."
     const val CLEAR = "Clear drawing"
     const val AREA = "Drawing area"
+    const val EMOJI = "Emoji"
+    const val EMOJI_HINT = "Tap an emoji to add it. Then drag it on the picture, or pinch to resize."
+    const val EMOJI_FULL = "This sticker is full of emoji. Undo or clear some to add more."
+    const val CLEAR_EMOJI = "Clear emoji"
 }
 
 /** Draws [lines] on a square area of any size, inside WhatsApp's margin. */
@@ -150,13 +155,29 @@ fun DrawingArea(lines: List<DrawnLine>, pen: Pen, onLine: (DrawnLine) -> Unit) {
     }) { drawLines(lines + listOfNotNull(current)) }
 }
 
-/** The Draw switch, and while it is on the colours, the thickness and Clear. */
+/** The Draw switch, and while it is on the colours, the thickness and Clear; and beside it Emoji, with the ones to add. */
 @Composable
 fun DrawControls(on: Boolean, onSwitch: (Boolean) -> Unit, pen: Pen, onPen: (Pen) -> Unit, lines: List<DrawnLine>, onClear: () -> Unit,
-                 enabled: Boolean = true) {
+                 emojis: List<PlacedEmoji>, onEmojis: (List<PlacedEmoji>) -> Unit, enabled: Boolean = true) {
+    var adding by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(on, { onSwitch(!on) }, { Text(DrawText.DRAW) }, enabled = enabled)
-        if (lines.isNotEmpty()) TextButton(onClear, Modifier.heightIn(min = 48.dp), enabled = enabled) { Text(DrawText.CLEAR) }
+        FilterChip(on, { adding = false; onSwitch(!on) }, { Text(DrawText.DRAW) }, enabled = enabled)
+        // An emoji is dragged after it is added, so drawing stops.
+        FilterChip(adding, { onSwitch(false); adding = !adding }, { Text(DrawText.EMOJI) }, enabled = enabled)
+        if (adding) {
+            if (emojis.isNotEmpty()) TextButton({ onEmojis(emptyList()) }, Modifier.heightIn(min = 48.dp), enabled = enabled) { Text(DrawText.CLEAR_EMOJI) }
+        } else if (lines.isNotEmpty()) TextButton(onClear, Modifier.heightIn(min = 48.dp), enabled = enabled) { Text(DrawText.CLEAR) }
+    }
+    if (adding) {
+        val full = emojis.size >= PlacedEmoji.MAX
+        Text(if (full) DrawText.EMOJI_FULL else DrawText.EMOJI_HINT, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            PlacedEmoji.CHOICES.forEach { emoji ->
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled && !full, "Add", Role.Button) { onEmojis(emojis + PlacedEmoji.next(emoji, emojis.size)) },
+                    contentAlignment = Alignment.Center) { Text(emoji, style = MaterialTheme.typography.headlineSmall) }
+            }
+        }
     }
     if (!on) return
     Text(if (lines.size >= Pen.MAX_LINES) DrawText.FULL else DrawText.HINT, style = MaterialTheme.typography.bodySmall,

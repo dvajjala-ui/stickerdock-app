@@ -221,8 +221,8 @@ private fun ClipPreview(tools: CreatorTools, poster: ImageBitmap?, missing: Bool
         while (moving.isNotEmpty()) { delay(frameMs); shown = (shown + 1) % moving.size }
     }
     Box(Modifier.previewSquare().background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .movesParts(movable && caption != null, { caption?.holds(it) == true }) { onWords, pan, zoom ->
-            if (onWords && caption != null) onChange { it.wordsMoved(caption.box, pan, zoom) }
+        .movesParts(movable && caption != null, { if (caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO }) { part, pan, zoom ->
+            if (part == StickerPart.WORDS && caption != null) onChange { it.wordsMoved(caption.box, pan, zoom) }
         }, contentAlignment = Alignment.Center) {
         val still = moving.getOrNull(shown) ?: poster
         when {

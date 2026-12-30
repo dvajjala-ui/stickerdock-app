@@ -25,6 +25,8 @@ data class CreateRecipe(
     val captionY: Float = 0f,
     /** Drawn by hand, over everything else. */
     val lines: List<DrawnLine> = emptyList(),
+    /** Emoji put on by hand, over the words and under the lines. */
+    val emojis: List<PlacedEmoji> = emptyList(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */

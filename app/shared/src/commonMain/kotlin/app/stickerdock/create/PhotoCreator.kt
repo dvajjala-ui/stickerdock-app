@@ -188,7 +188,8 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             OutlinedButton({ history.undo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canUndo) { Text("Undo") }
             OutlinedButton({ history.redo(recipe)?.let { recipe = it } }, Modifier.heightIn(min = 48.dp), enabled = !saving && history.canRedo) { Text("Redo") }
         }
-        DrawControls(drawing, { drawing = it }, pen, { pen = it }, recipe.lines, { edit(recipe.copy(lines = emptyList())) }, enabled = !saving)
+        DrawControls(drawing, { drawing = it }, pen, { pen = it }, recipe.lines, { edit(recipe.copy(lines = emptyList())) },
+            recipe.emojis, { edit(recipe.copy(emojis = it)) }, enabled = !saving)
         LooksRow(tools, subject, recipe) { edit(it.applyTo(recipe)) }
         if (!textOnly) {
             // A picture kept as a cut-out has no background left to remove.
@@ -226,16 +227,19 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
 private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boolean, onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
     val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont,
-        recipe.captionX, recipe.captionY) {
+        recipe.captionX, recipe.captionY, recipe.emojis.map { it.text }) {
         StickerPainter.Words(measurer, recipe)
     }
     Canvas(Modifier.fillMaxSize()
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .semantics { contentDescription = "Sticker preview" }
-        .movesParts(movable, { recipe.textOnly || words.caption?.holds(it) == true }) { onWords, pan, zoom ->
+        .movesParts(movable, {
+            recipe.emojis.touched(it) ?: if (recipe.textOnly || words.caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
+        }) { part, pan, zoom ->
             val caption = words.caption
             // Changes what is there now, not what was drawn last: two moves can come before the next drawing.
-            if (!onWords) onChange(StickerEditGroup.PHOTO_POSITION) {
+            if (part >= 0) onChange(StickerEditGroup.EMOJI_POSITION) { it.copy(emojis = it.emojis.moved(part, pan, zoom)) }
+            else if (part == StickerPart.PHOTO) onChange(StickerEditGroup.PHOTO_POSITION) {
                 it.copy(zoom = (it.zoom * zoom).coerceIn(if (it.frame != PhotoFrame.NONE) 1f else 0.5f, 3f),
                     offsetX = (it.offsetX + pan.x).coerceIn(-0.5f, 0.5f),
                     offsetY = (it.offsetY + pan.y).coerceIn(-0.5f, 0.5f))
@@ -246,8 +250,9 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
 /** What can be dragged on the picture above it; nothing while a text sticker has no words. */
 @Composable
 private fun MoveHint(recipe: CreateRecipe) {
-    if (recipe.textOnly && recipe.caption.isBlank()) return
+    if (recipe.textOnly && recipe.caption.isBlank() && recipe.emojis.isEmpty()) return
     Text(when {
+        recipe.emojis.isNotEmpty() -> MoveText.ANYTHING
         recipe.textOnly -> MoveText.WORDS
         recipe.caption.isBlank() -> MoveText.PHOTO
         else -> MoveText.PHOTO_AND_WORDS
@@ -291,7 +296,7 @@ private fun LooksRow(tools: CreatorTools, subject: Subject?, recipe: CreateRecip
         val drawn = mutableListOf<ImageBitmap>()
         // One look at a time, so saving never waits behind an outdated strip.
         for (look in Look.ALL) drawn += withContext(StickerWork) {
-            val styled = look.applyTo(recipe).copy(lines = emptyList()) // not redrawn for every line, so without them
+            val styled = look.applyTo(recipe).copy(lines = emptyList(), emojis = emptyList()) // not redrawn for each of them, so without
             tools.seal(StickerPainter.render(subject, styled, StickerPainter.Words(tools.measurer, styled), LOOK_PIXELS))
         }
         value = drawn

@@ -74,6 +74,7 @@ import app.stickerdock.create.CaptionControls
 import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.CreateRecipe as CaptionRecipe
 import app.stickerdock.create.MoveText
+import app.stickerdock.create.StickerPart
 import app.stickerdock.create.movesParts
 import app.stickerdock.create.wordsMoved
 import app.stickerdock.create.CreatorLayout
@@ -273,8 +274,8 @@ class CreateVideoStickerActivity : ComponentActivity() {
             val layer = remember(words) { words.layer() }
             Box(Modifier.previewSquare()
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .movesParts(!busy && layer != null, { layer?.holds(it) == true }) { onWords, pan, zoom ->
-                    if (onWords && layer != null) words = words.wordsMoved(layer.box, pan, zoom)
+                .movesParts(!busy && layer != null, { if (layer?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO }) { part, pan, zoom ->
+                    if (part == StickerPart.WORDS && layer != null) words = words.wordsMoved(layer.box, pan, zoom)
                 }, contentAlignment = Alignment.Center) {
                 val still = poster
                 when {

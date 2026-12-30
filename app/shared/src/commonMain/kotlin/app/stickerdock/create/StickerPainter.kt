@@ -156,6 +156,8 @@ object StickerPainter {
     class Words(measurer: TextMeasurer, recipe: CreateRecipe) {
         internal val stamp: TextLayoutResult?
         internal val caption: CaptionLayer?
+        internal val emojis: Map<String, TextLayoutResult> = recipe.emojis.map { it.text }.distinct()
+            .associateWith { measurer.measure(it, TextStyle(fontSize = STAMP_SIZE.sp), maxLines = 1, softWrap = false) }
 
         init {
             val hasStamp = recipe.stamp.isNotBlank()
@@ -199,6 +201,13 @@ object StickerPainter {
                 }
             }
             words.caption?.draw(this)
+            StickerPlacement.SAFE.let { safe ->
+                clipRect(safe.left, safe.top, safe.right, safe.bottom) {
+                    for (it in recipe.emojis) words.emojis[it.text]?.let { drawn ->
+                        drawEmoji(drawn, it.x * StickerRules.PIXELS, it.y * StickerRules.PIXELS, it.textPixels)
+                    }
+                }
+            }
         }
         drawLines(recipe.lines)
     }

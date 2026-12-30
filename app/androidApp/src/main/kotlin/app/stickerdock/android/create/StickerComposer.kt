@@ -22,6 +22,7 @@ import app.stickerdock.create.CaptionFont
 import app.stickerdock.create.DrawnLine
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.PhotoFramePlacement
+import app.stickerdock.create.PlacedEmoji
 import app.stickerdock.create.drawLines
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 
@@ -50,6 +51,8 @@ data class CreateRecipe(
     val captionY: Float = 0f,
     /** Drawn by hand, over everything else. */
     val lines: List<DrawnLine> = emptyList(),
+    /** Emoji put on by hand, over the words and under the lines. */
+    val emojis: List<PlacedEmoji> = emptyList(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -100,8 +103,14 @@ object StickerComposer {
         return out
     }
 
-    /** The lines drawn with a finger, by the same code as on iPhone and in the live preview. */
+    /** The emoji, then the lines drawn with a finger, by the same code as on iPhone and in the live preview. */
     private fun drawByHand(canvas: Canvas, recipe: CreateRecipe) {
+        if (recipe.emojis.isNotEmpty()) {
+            canvas.save()
+            StickerPlacement.SAFE.let { canvas.clipRect(it.left, it.top, it.right, it.bottom) }
+            recipe.emojis.forEach { drawEmoji(canvas, it.text, it.x * SIZE, it.y * SIZE, it.textPixels) }
+            canvas.restore()
+        }
         if (recipe.lines.isEmpty()) return
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(canvas), Size(SIZE.toFloat(), SIZE.toFloat())) { drawLines(recipe.lines) }
     }

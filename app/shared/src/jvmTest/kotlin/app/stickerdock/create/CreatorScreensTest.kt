@@ -174,6 +174,35 @@ class CreatorScreensTest {
         assertNull(problem(StickerKind.STATIC))
     }
 
+    /** An emoji is added with a tap and dragged by itself: the photo under it stays. */
+    @Test fun anEmojiIsAddedAndDragged() {
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has(DrawText.EMOJI) }
+            tap(DrawText.EMOJI)
+            until("the emoji") { has(DrawText.EMOJI_HINT) }
+            tap("😂")
+            tap("🔥")
+            until("the hint") { has(MoveText.ANYTHING) }
+            val first = PlacedEmoji.next("😂", 0)
+            show(onAllNodes(hasContentDescription("Sticker preview")).onFirst()).performTouchInput {
+                swipe(center.copy(x = width * first.x, y = height * first.y), center.copy(x = width * first.x, y = height * 0.75f), 300)
+            }
+            mainClock.advanceTimeBy(300)
+            shot("emoji")
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val edit = kept!!.edit
+        assertEquals(listOf("😂", "🔥"), edit.emojis.map { it.text })
+        assertTrue(edit.emojis[0].y > 0.55f, "the first one went down: ${edit.emojis[0]}")
+        assertEquals(PlacedEmoji.next("🔥", 1), edit.emojis[1], "the other stayed")
+        assertEquals(0f, edit.offsetY, "so did the photo")
+        assertNull(problem(StickerKind.STATIC))
+    }
+
     @Test fun aPhotoIsCutOutTouchedUpAndSaved() = screen({
         PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ })
     }) {

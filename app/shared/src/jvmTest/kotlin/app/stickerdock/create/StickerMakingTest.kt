@@ -121,6 +121,25 @@ class StickerMakingTest {
         for (recipe in recipes) assertSticker(StickerKind.STATIC, assertNotNull(StickerMaking.still(tools, subject, recipe), recipe.toString()))
     }
 
+    /** An emoji is drawn where it was put, and never in WhatsApp's margin, even pulled into a corner at its largest. */
+    @Test fun emojiAreDrawnWhereTheyWerePut() {
+        fun inked(emoji: PlacedEmoji): List<Int> {
+            val recipe = CreateRecipe(textOnly = true, emojis = listOf(emoji))
+            val p = pixels(StickerPainter.render(null, recipe, StickerPainter.Words(tools.measurer, recipe), 512))
+            return p.indices.filter { p[it] ushr 24 > 8 }
+        }
+        val left = inked(PlacedEmoji("🔥", 0.25f, 0.5f))
+        assertTrue(left.isNotEmpty() && left.all { it % 512 < 256 }, "on the left half")
+        for (pull in listOf(Offset(-1f, -1f), Offset(1f, 1f))) {
+            val corner = inked(PlacedEmoji("🔥").moved(pull, 9f))
+            assertTrue(corner.isNotEmpty() && corner.all { it % 512 in 15..496 && it / 512 in 15..496 }, "the margin is clear")
+        }
+        val two = listOf(PlacedEmoji("🔥", 0.5f, 0.5f), PlacedEmoji("😂", 0.55f, 0.5f))
+        assertEquals(1, two.touched(Offset(0.52f, 0.5f)), "the one on top")
+        assertNull(two.touched(Offset(0.1f, 0.1f)))
+        assertEquals(two, two.moved(7, Offset(0.1f, 0f), 1f), "one that is gone moves nothing")
+    }
+
     /** A line to every corner is seen, and WhatsApp's margin stays clear. */
     @Test fun drawnLinesAreSeenAndStayInsideTheMargin() {
         val cross = listOf(DrawnLine(2, Pen.WIDTHS.endInclusive, listOf(0f, 0f, 1f, 1f)), DrawnLine(6, 0.03f, listOf(1f, 0f, 0f, 1f)), DrawnLine(4, 0.08f, listOf(0.5f, 0.2f)))
