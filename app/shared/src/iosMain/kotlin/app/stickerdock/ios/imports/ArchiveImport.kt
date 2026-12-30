@@ -2,6 +2,7 @@
 
 package app.stickerdock.ios.imports
 
+import app.stickerdock.create.EditFile
 import app.stickerdock.core.Rating
 import app.stickerdock.core.Sha256
 import app.stickerdock.core.StickerKind
@@ -113,6 +114,10 @@ class ArchiveImport(
                 is AddResult.Duplicate -> { idBySha[sha] = result.id; duplicates++ }
                 is AddResult.Rejected -> reasons.add(result.reason)
             }
+        }
+        // An edit that can't be read only means that sticker can't be edited; the sticker itself is back.
+        for (entry in zip.entries) EditFile.shaOf(entry.name)?.let(idBySha::get)?.let { id ->
+            runCatching { zip.read(entry, MAX_ENTRY) }.getOrNull()?.let { library.restoreEdit(id, it) }
         }
         var created = 0
         for (p in manifest.objects("packs")) {

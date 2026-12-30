@@ -64,6 +64,24 @@ class LibraryTest {
         assertEquals(null, lib.edit(addStatic(4)), "a sticker from elsewhere can't be edited")
     }
 
+    @Test fun anEditComesBackFromABackupButNeverOverANewerOne() {
+        val (old, restored, changed) = listOf(addStatic(1), addStatic(2), addStatic(3))
+        fun made(words: String) = EditFile(SavedEdit(caption = words), byteArrayOf(1, 2, 3))
+        lib.saveEdit(old, made("from the backup"))
+        lib.saveEdit(changed, made("from this phone"))
+        val kept = lib.editForBackup(old)!!
+        listOf(restored, changed).forEach { lib.restoreEdit(it, kept) }
+        assertEquals("from the backup", lib.edit(restored)?.edit?.caption)
+        assertContentEquals(byteArrayOf(1, 2, 3), lib.edit(restored)?.picture)
+        assertEquals("from this phone", lib.edit(changed)?.edit?.caption)
+
+        val plain = addStatic(4)
+        lib.restoreEdit(plain, byteArrayOf(9, 9, 9, 9, 9, 9, 9, 9, 9))
+        assertEquals(null, lib.editForBackup(plain), "damaged bytes are left out")
+        assertEquals("abc", EditFile.shaOf(EditFile.backupPath("abc")))
+        assertEquals(null, EditFile.shaOf("stickers/abc.webp"))
+    }
+
     @Test fun resettingRestoresTheSameFilesAndPackMembershipAfterNormalTrashExpiry() {
         val ids = listOf(addStatic(1), addStatic(2), addStatic(3))
         val pack = lib.autoPack(ids, "After reset").single()

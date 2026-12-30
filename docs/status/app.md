@@ -7,7 +7,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 ([App CI](https://github.com/dvajjala-ui/stickerdock-app/actions/runs/52634240499) for `03fed8c`); the build is on the owner's S24 but nobody has looked at it there yet.
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
 - A photo or text sticker made in the maker shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work
-  for stickers made before this build or for moving ones, and what is kept for editing is not in a backup or pack file.
+  for stickers made before this build or for moving ones, and what is kept for editing (the photo too) goes into a full backup file, never into a pack file or the online backup.
 - A sticker's words can be written in four fonts (Bold, Book, Handwriting, Typewriter). On Android a moving sticker's words can now
   also go to the top or bottom and have a size and a style, as on iPhone, and they show on the picture before the sticker is made.
 
@@ -105,7 +105,7 @@ been seen on a real iPhone.
 - A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, "Not for me" on a pack, sorting in search, a page per source, round category pictures, a tab that keeps its place,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
-- In the maker: layers, a free brush, editing a moving sticker again, and editing any sticker again after restoring a backup. The cut-out is a
+- In the maker: layers, a free brush, editing a moving sticker again, and editing any sticker again after restoring the online backup. The cut-out is a
   switch that starts off, with no lasso. Only pack codes can be copied,
   not a pack's web link, and there is no "New today" row.
 - The private Sticker.ly reference (`tools/stickerly_ref.py`) is not written, and could settle why Sticker.ly gives our app no packs (owner).

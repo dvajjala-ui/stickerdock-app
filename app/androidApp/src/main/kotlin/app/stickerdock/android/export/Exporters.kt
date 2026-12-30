@@ -7,6 +7,7 @@ import app.stickerdock.android.whatsapp.LocalStickerSource
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import app.stickerdock.create.EditFile
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -15,7 +16,7 @@ import java.util.zip.ZipOutputStream
  *  - Pack share: `<name>.wastickers` = title.txt + author.txt + tray.png + stickers (Sticker Maker
  *    compatible) + sounds/<name> + manifest.json (StickerDock v2, keeps labels/tags/emojis).
  *  - Full backup: manifest.json {schema: "stickerdock.library.v2"} + stickers/<sha>.webp + sounds/<sha>.opus,
- *    each sound right behind its sticker.
+ *    + edits/<sha>.edit (what a sticker made here was made from), each right behind its sticker. Pack shares never hold edits.
  * ArchiveImporter reads both, plus v1 backups.
  */
 object Exporters {
@@ -63,6 +64,7 @@ object Exporters {
                     if (seen.add(s.sha256)) {
                         graph.files.read(s.id)?.let { zip.put("stickers/${s.sha256}.webp", it); count++ }
                         val sound = lib.sound(s.id)?.let { "sounds/${s.sha256}.${it.format.extension}".also { path -> zip.put(path, it.bytes) } }
+                        lib.editForBackup(s.id)?.let { zip.put(EditFile.backupPath(s.sha256), it) }
                         stickers.put(JSONObject().put("sha256", s.sha256).put("sound", sound).put("label", s.label).put("tags", s.tags)
                             .put("emojis", s.emojis).put("rating", s.rating.name).put("vault", s.vault)
                             .put("favorite", s.favorite).put("origin", s.origin))

@@ -18,7 +18,7 @@ enum class SettingsGroup(val title: String, val intro: String) {
 enum class SettingId(val group: SettingsGroup, val title: String, val summary: String, val detail: String? = null,
                      val more: String? = null) {
     SYNC(SettingsGroup.ACCOUNT, "Sync and backup", "Share likes between your phones and keep a copy of your stickers online. Off until you turn it on."),
-    BACKUP_EXPORT(SettingsGroup.ACCOUNT, "Back up my stickers", "Save a ZIP copy of your stickers and packs."),
+    BACKUP_EXPORT(SettingsGroup.ACCOUNT, "Back up my stickers", "Save a ZIP copy of your stickers and packs. It includes the photos behind stickers you made."),
     BACKUP_RESTORE(SettingsGroup.ACCOUNT, "Restore from a backup", "Bring stickers back from a ZIP you saved."),
     LIBRARY_RESET(SettingsGroup.ACCOUNT, "Clear my stickers", "Clear this library after saving a backup on this phone."),
     BACKUP_VAULT(SettingsGroup.ACCOUNT, "Back up with the private vault", "Include vault stickers. Anyone with the file can open them."),

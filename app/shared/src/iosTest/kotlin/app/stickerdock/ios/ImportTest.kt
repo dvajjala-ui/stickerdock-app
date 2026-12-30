@@ -1,5 +1,7 @@
 package app.stickerdock.ios
 
+import app.stickerdock.create.EditFile
+import app.stickerdock.create.SavedEdit
 import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Webp
@@ -135,6 +137,7 @@ class ImportTest {
         source.setShelf(pack, true)
         val vault = source.addSticker(TestWebp.vp8(salt = 77), app.stickerdock.library.Origin.IMPORT, vault = true)
         assertIs<app.stickerdock.library.AddResult.Added>(vault)
+        source.saveEdit(ids[0], EditFile(SavedEdit(caption = "Chai?"), byteArrayOf(1, 2, 3)))
 
         val sink = ArraySink()
         assertEquals(5, Archives.writeBackup(source, sink, now = 1_793_853_058_000L))
@@ -147,6 +150,11 @@ class ImportTest {
         val restored = target.stickers(StickerFilter(limit = 100))
         assertEquals(setOf("sticker 1", "sticker 2", "sticker 3", "sticker 4", "moving"), restored.map { it.label }.toSet())
         assertTrue(restored.single { it.label == "sticker 2" }.favorite)
+        assertEquals("Chai?", target.edit(restored.single { it.label == "sticker 1" }.id)?.edit?.caption)
+        // A pack file goes to other people, so the photo behind a sticker stays out of it.
+        val shared = ArraySink()
+        Archives.writePack(source, pack, null, shared, now = 0L)
+        assertFalse(EditFile.BACKUP_FOLDER in shared.toByteArray().decodeToString())
         assertTrue(target.stickers(StickerFilter(vault = true)).isEmpty())
         val restoredPack = target.packs().single()
         assertEquals("Chai time", restoredPack.name)

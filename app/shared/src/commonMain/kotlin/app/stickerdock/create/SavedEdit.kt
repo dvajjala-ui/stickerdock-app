@@ -41,6 +41,15 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
     companion object {
         /** The picture's quality: drawn over and saved again, so better than the finished sticker's own. */
         const val QUALITY = 92
+        /** Where a full backup keeps the edit of the sticker with this checksum, the same on both phones. */
+        const val BACKUP_FOLDER = "edits/"
+        const val BACKUP_ENDING = ".edit"
+        fun backupPath(sha256: String) = BACKUP_FOLDER + sha256 + BACKUP_ENDING
+
+        /** The sticker's checksum when [path] is an edit in a backup. */
+        fun shaOf(path: String): String? = path.takeIf { it.startsWith(BACKUP_FOLDER) && it.endsWith(BACKUP_ENDING) }
+            ?.removePrefix(BACKUP_FOLDER)?.removeSuffix(BACKUP_ENDING)
+
         private val MAGIC = "SDE1".encodeToByteArray()
         private val FORMAT = Json { ignoreUnknownKeys = true }
 

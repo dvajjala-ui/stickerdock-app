@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
+import app.stickerdock.create.EditFile
 import app.stickerdock.android.AppGraph
 import app.stickerdock.android.media.Normalized
 import app.stickerdock.android.media.OutsideStickers
@@ -216,7 +217,8 @@ class ArchiveImporter(private val context: Context) {
         val idBySha = HashMap<String, String>()
         var added = 0; var dup = 0
         eachEntry(uri, name) { path, zip ->
-            // A sound stands right behind its sticker in the file, so the sticker is known by now.
+            // A sound and an edit stand right behind their sticker in the file, so the sticker is known by now.
+            EditFile.shaOf(path)?.let(idBySha::get)?.let { id -> readBounded(zip, MAX_ENTRY)?.let { library.restoreEdit(id, it) } }
             if (path.startsWith("sounds/")) idBySha[path.removePrefix("sounds/").substringBefore('.')]?.let { id ->
                 readBounded(zip, SoundRules.MAX_BYTES)?.let { giveSound(id, it) }
             }

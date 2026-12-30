@@ -707,6 +707,14 @@ class Library(
     /** What [stickerId] was made from; null for one that came from elsewhere or was made before this was kept. */
     fun edit(stickerId: String): EditFile? = files.read(editFile(stickerId))?.let(EditFile::decode)
 
+    /** The same as it is stored, for a full backup. Never for a pack file: it holds the person's own photo. */
+    fun editForBackup(stickerId: String): ByteArray? = files.read(editFile(stickerId))?.takeIf { EditFile.decode(it) != null }
+
+    /** Puts back what came with a backup; damaged bytes and an edit already on this phone leave things as they are. */
+    fun restoreEdit(stickerId: String, bytes: ByteArray) {
+        if (edit(stickerId) == null && EditFile.decode(bytes) != null) files.write(editFile(stickerId), bytes)
+    }
+
     private fun editFile(id: String) = "edit-$id"
 
     /** Permanently removes stickers soft-deleted before [before] (epoch ms) and their files. */

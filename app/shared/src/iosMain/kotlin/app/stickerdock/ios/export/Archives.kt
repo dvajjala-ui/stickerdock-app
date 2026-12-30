@@ -1,5 +1,6 @@
 package app.stickerdock.ios.export
 
+import app.stickerdock.create.EditFile
 import app.stickerdock.ios.imports.ArchiveImport
 import app.stickerdock.ios.zip.ByteSink
 import app.stickerdock.ios.zip.ZipWriter
@@ -16,7 +17,8 @@ import kotlinx.serialization.json.put
  * Portable formats, byte-compatible with Android's Exporters so files move freely between phones:
  *  - pack share `<name>.wastickers`: title.txt + author.txt + tray.png + stickers (Sticker Maker layout)
  *    + manifest.json (`stickerdock.pack.v2`, keeps labels/tags/emojis);
- *  - full backup: manifest.json (`stickerdock.library.v2`) + stickers/<sha256>.webp.
+ *  - full backup: manifest.json (`stickerdock.library.v2`) + stickers/<sha256>.webp
+ *    + edits/<sha256>.edit, what a sticker made here was made from.
  */
 object Archives {
     /** File-system-safe base name for a pack, as on Android. */
@@ -63,6 +65,7 @@ object Archives {
                 if (s.sha256 in written) continue
                 val bytes = library.files.read(s.id) ?: continue
                 zip.add("stickers/${s.sha256}.webp", bytes)
+                library.editForBackup(s.id)?.let { zip.add(EditFile.backupPath(s.sha256), it) }
                 written += s.sha256
                 stickers += buildJsonObject {
                     put("sha256", s.sha256); put("label", s.label); put("tags", s.tags); put("emojis", s.emojis)
