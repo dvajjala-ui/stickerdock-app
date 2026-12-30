@@ -1,6 +1,12 @@
 package app.stickerdock.create
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -23,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.stickerdock.core.StickerKind
 import app.stickerdock.core.StickerRules
 import app.stickerdock.core.Webp
@@ -395,6 +403,43 @@ class CreatorScreensTest {
         until("the save") { saved != null }
         assertNull(problem(StickerKind.ANIMATED))
         assertNotNull(saved)
+    }
+
+    /** The picture stays in sight above the scrolling controls, and when the keyboard takes the room the field keeps its cursor. */
+    @Test fun thePictureStaysInSightWhileTheControlsScroll() {
+        var room by mutableStateOf(844.dp)
+        screen({
+            Box(Modifier.height(room)) {
+                PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ })
+            }
+        }) {
+            until("the editor") { has("Remove background") }
+            fun picture() = onAllNodes(hasContentDescription("Sticker preview")).onFirst().fetchSemanticsNode()
+            val before = picture().boundsInRoot
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Pehle")
+            until("the button") { has(SecondLineText.ADD) }
+            tap(SecondLineText.ADD)
+            until("the cursor in the new field") { onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasSetTextAction() and isFocused()).onFirst().performTextInput("Baad mein")
+            mainClock.advanceTimeBy(300)
+            assertTrue(has("Baad mein") && has("Pehle"), "the second line has its own words")
+            assertEquals(before, picture().boundsInRoot, "it didn't scroll away")
+            fun assertTyping(at: String) {
+                val field = onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().singleOrNull()
+                assertTrue(field != null && field.boundsInRoot.height > field.size.height * 0.6f, "the field typed in is in sight, $at: ${field?.boundsInRoot}")
+            }
+            for ((height, name) in listOf(480.dp to "keyboard", 300.dp to "keyboard-low")) {
+                room = height
+                mainClock.advanceTimeBy(1_000)
+                shot("maker-$name")
+                assertTyping("$height")
+            }
+            room = 480.dp
+            mainClock.advanceTimeBy(1_000)
+            assertTyping("back at 480")
+            val low = picture().boundsInRoot
+            assertTrue(low.width == low.height && low.width in 220f..before.width - 1f, "a smaller, whole picture: $low")
+        }
     }
 
     @Test fun aClipIsDrawnOnAndGetsEmojiAndASecondLine() = screen({

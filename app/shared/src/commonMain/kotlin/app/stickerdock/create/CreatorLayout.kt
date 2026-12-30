@@ -2,6 +2,7 @@ package app.stickerdock.create
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
@@ -17,13 +19,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import app.stickerdock.ui.ScreenWidth
+import kotlinx.coroutines.flow.first
 
 // How the create screens of both phones use the room they have: upright the picture is above its controls, sideways it
 // stands beside them. CreatorScreensTest opens them at phone and tablet sizes.
@@ -46,7 +59,15 @@ fun Modifier.previewSquare(): Modifier {
     return sizeIn(maxWidth = side, maxHeight = side).aspectRatio(1f).clip(RoundedCornerShape(20.dp))
 }
 
-/** A create screen under its [topBar]. The action row stays visible while the editing controls scroll. */
+/** Upright, the picture may take this much of the room between the top bar and the action row. */
+private const val PictureShare = 0.55f
+/** A picture smaller than this is no use to look at, so it scrolls with the controls instead. */
+private val SmallestPicture = 110.dp
+
+/**
+ * A create screen under its [topBar]. The [picture] and the action row stay in sight while the controls scroll, so a line can
+ * be drawn and words be seen while they are typed. On a very low screen, mostly with the keyboard open, the picture scrolls too.
+ */
 @Composable
 fun CreatorLayout(
     topBar: @Composable () -> Unit,
@@ -67,10 +88,30 @@ fun CreatorLayout(
             }
         } else Column(Modifier.widthIn(max = ScreenWidth)) {
             topBar()
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { picture() }
-                controls()
+            BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                val side = maxHeight * PictureShare
+                val stays = side >= SmallestPicture
+                val scroll = rememberScrollState()
+                // The picture coming in above the controls, or leaving, pushes them; scrolling by its height keeps the field in sight.
+                var above by remember { mutableIntStateOf(0) }
+                var stayed by remember { mutableStateOf(stays) }
+                // Taken before the new layout, which cuts it off when the controls get shorter.
+                val from = remember(stays) { Snapshot.withoutReadObservation { scroll.value } }
+                LaunchedEffect(stays) {
+                    if (stayed == stays) return@LaunchedEffect
+                    if (!stays) { snapshotFlow { above }.first { it > 0 }; withFrameNanos { } }
+                    stayed = stays
+                    scroll.scrollTo(if (stays) from - above else from + above)
+                }
+                Column(Modifier.fillMaxSize()) {
+                    if (stays) Box(Modifier.fillMaxWidth().heightIn(max = side), contentAlignment = Alignment.TopCenter) { picture() }
+                    // The controls are the same ones either way, so a field keeps its cursor when the keyboard opens.
+                    Column(Modifier.weight(1f).verticalScroll(scroll).padding(top = if (stays) 12.dp else 0.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (!stays) Box(Modifier.fillMaxWidth().onSizeChanged { above = it.height }, contentAlignment = Alignment.TopCenter) { picture() }
+                        controls()
+                    }
+                }
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) { actions() }
         }

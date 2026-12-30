@@ -11,12 +11,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,12 +72,16 @@ object SecondLineText {
 @Composable
 fun SecondLineControls(first: String, second: SecondLine, enabled: Boolean = true, onChange: (SecondLine, StickerEditGroup?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    // Only right after the button: a screen that comes back must not open the keyboard by itself.
+    var asked by remember { mutableStateOf(false) }
+    val field = remember { FocusRequester() }
     if (second.text.isEmpty() && !open) {
-        if (first.isNotBlank()) OutlinedButton({ open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(SecondLineText.ADD) }
+        if (first.isNotBlank()) OutlinedButton({ open = true; asked = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(SecondLineText.ADD) }
         return
     }
-    OutlinedTextField(second.text, { onChange(second.copy(text = it.take(SecondLine.MAX)), StickerEditGroup.SECOND_LINE) }, Modifier.fillMaxWidth(),
+    OutlinedTextField(second.text, { onChange(second.copy(text = it.take(SecondLine.MAX)), StickerEditGroup.SECOND_LINE) }, Modifier.fillMaxWidth().focusRequester(field),
         enabled = enabled, label = { Text(SecondLineText.LABEL) }, maxLines = 3)
+    LaunchedEffect(asked) { if (asked) { asked = false; field.requestFocus() } }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Size", style = MaterialTheme.typography.bodyMedium)
         Slider(second.scale, { onChange(second.copy(scale = it), StickerEditGroup.SECOND_SIZE) },

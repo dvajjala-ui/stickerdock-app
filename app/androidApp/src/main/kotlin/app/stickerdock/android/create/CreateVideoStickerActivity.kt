@@ -278,7 +278,7 @@ class CreateVideoStickerActivity : ComponentActivity() {
                 val still = poster
                 when {
                     result != null -> AsyncImage(result.bytes, "Moving sticker preview", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    still != null -> Image(remember(still) { still.asImageBitmap() }, "Frame from the clip", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    still != null -> Image(remember(still) { still.asImageBitmap() }, "Frame from the clip", Modifier.fillMaxSize(CLIP_SHARE), contentScale = ContentScale.Fit)
                     // Never an endless spinner: say so when this moment of the clip has no picture to show.
                     posterMissing -> Text("This moment of the clip can't be shown.", Modifier.padding(24.dp),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -480,6 +480,9 @@ class CreateVideoStickerActivity : ComponentActivity() {
     companion object {
         private const val CANT_OPEN = "This couldn't be opened. Try another one."
         private const val TOO_SHORT = "This clip is too short for a moving sticker. Try a longer one."
+
+        /** How much of the sticker the clip fills, inside WhatsApp's margin: the still picture is then the size of the finished one. */
+        private const val CLIP_SHARE = 1f - 2f * VideoStickerMath.VIDEO_MARGIN / StickerRules.PIXELS
 
         /** Filmstrip frames are fitted inside this square: sharp enough for a 56 dp cell, a few hundred KB in all. */
         private const val STRIP_FRAME_PX = 256
