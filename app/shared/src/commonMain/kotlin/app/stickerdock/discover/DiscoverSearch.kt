@@ -1,6 +1,7 @@
 package app.stickerdock.discover
 
 import app.stickerdock.core.AppLog
+import app.stickerdock.core.Formats
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -217,6 +218,16 @@ class DiscoverSearch(private val client: DiscoverClient) {
         }
         check(response.status.isSuccess()) { "Discover didn't load (${response.status.value})" }
         return DiscoverRules.stickers(response.body(), includeAdult, category, motion)
+    }
+
+    /** The general stickers published since [since] (a time in milliseconds), newest first. */
+    suspend fun newest(since: Long, limit: Int = 24): List<RemoteSticker> {
+        val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
+            parameter("select", "*"); parameter("order", "published_at.desc,id.desc")
+            parameter("limit", limit); parameter("rating", "eq.general")
+        }
+        check(response.status.isSuccess()) { "New stickers didn't load (${response.status.value})" }
+        return DiscoverRules.stickers(response.body(), includeAdult = false).filter { (Formats.epochMillis(it.publishedAt) ?: 0L) >= since }
     }
 
     /** Published packs, newest first; [title] is a case-insensitive title match (already cleaned by [titleFilter]). */

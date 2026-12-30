@@ -185,6 +185,16 @@ class HomeAndDiscoverModelTest {
         assertFalse("sounds" in discoverItems(emptyList(), stickers(9), searching = true, featured = null, forYou = false, sounds = true).map { it.key })
     }
 
+    @Test fun whatIsNewTodayStandsBetweenForYouAndTheFirstPackAndMovesNothing() {
+        fun items(new: Boolean, count: Int = 60) = discoverItems(listOf(pack("a")), stickers(count), false, null, forYou = true, new = new, more = true).map { it.key }
+        val all = items(new = true)
+        assertEquals(listOf("for-you", "new-today", "pack-a"), all.filterNot { it.startsWith("block") })
+        assertEquals(6, all.takeWhile { it != "new-today" }.count { it.startsWith("block") })
+        assertEquals(items(new = false), all - "new-today")
+        assertFalse("new-today" in items(new = true, count = 9), "a short wall is new enough by itself")
+        assertFalse("new-today" in discoverItems(emptyList(), stickers(60), searching = true, featured = null, forYou = false, new = true).map { it.key })
+    }
+
     @Test fun aStripThatArrivesLateMovesNoOtherStrip() {
         val packs = (1..8).map { pack("p$it") }
         fun places(forYou: Boolean, top: Boolean) = keys(packs, 120, forYou, top, if (top) listOf(pack("p2"), pack("x"), pack("y")) else emptyList(), more = true)

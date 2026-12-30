@@ -76,6 +76,7 @@ internal sealed interface DiscoverItem {
     data object Hint : DiscoverItem { override val key get() = "hint" }
     data object ForYou : DiscoverItem { override val key get() = "for-you" }
     data object TopStickers : DiscoverItem { override val key get() = "top-stickers" }
+    data object New : DiscoverItem { override val key get() = "new-today" }
     data object Sounds : DiscoverItem { override val key get() = "sounds" }
     data class Wall(val block: StickerBlock) : DiscoverItem { override val key get() = block.key }
     /** One pack as a slim strip. One from the ranking alone ([ranked]) has its own key: the list may bring the same pack later. */
@@ -89,6 +90,8 @@ internal const val BANDS_PER_STRIP = 4
 private const val BANDS_BEFORE_HINT = 2
 /** The stickers with sound come this early, so the row is on a phone's first screen: they used to start at place 437. */
 private const val BANDS_BEFORE_SOUNDS = 2
+/** What came in today stands half-way between "For you" and the first pack. */
+private const val BANDS_BEFORE_NEW = 6
 /** Which strip of the wall is not a pack of the list: "For you", the ranked stickers, and ranked packs the list lacks. */
 private const val FOR_YOU_STRIP = 0
 private const val TOP_STICKERS_STRIP = 2
@@ -103,12 +106,12 @@ private const val FOUND_PACKS = 2
  * Browse: the wall starts at once and runs on; after every [BANDS_PER_STRIP] bands comes one strip: "For you", what is
  * ranked, or one pack, [featured] first. Every strip has its own place in the wall, so one that arrives late, or not at
  * all, never moves the others. When the wall has ended the strips left over follow it. The row of stickers with [sounds]
- * comes before all of them, after [BANDS_BEFORE_SOUNDS] bands.
+ * comes before all of them, after [BANDS_BEFORE_SOUNDS] bands, and the row of [new] ones after [BANDS_BEFORE_NEW].
  * A search leads with the best packs it found and then lists the stickers in equal sizes.
  */
 internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker>, searching: Boolean, featured: RemotePack?,
                            forYou: Boolean, topStickers: Boolean = false, topPacks: List<RemotePack> = emptyList(), hint: Boolean = false,
-                           columns: Int = WALL_COLUMNS, more: Boolean = false, sounds: Boolean = false): List<DiscoverItem> = buildList {
+                           columns: Int = WALL_COLUMNS, more: Boolean = false, sounds: Boolean = false, new: Boolean = false): List<DiscoverItem> = buildList {
     val wall = stickerBlocks(stickers, mixed = !searching, columns, more).map { DiscoverItem.Wall(it) }
     if (searching) {
         packs.take(FOUND_PACKS).forEach { add(DiscoverItem.Pack(it)) }
@@ -129,6 +132,7 @@ internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker
     wall.forEachIndexed { i, band ->
         add(band)
         if (sounds && i + 1 == minOf(BANDS_BEFORE_SOUNDS, wall.size)) add(DiscoverItem.Sounds)
+        if (new && i + 1 == BANDS_BEFORE_NEW) add(DiscoverItem.New)
         if (hint && i + 1 == minOf(BANDS_BEFORE_HINT, wall.size)) add(DiscoverItem.Hint)
         if ((i + 1) % BANDS_PER_STRIP == 0) strip(i / BANDS_PER_STRIP)?.let(::add)
     }

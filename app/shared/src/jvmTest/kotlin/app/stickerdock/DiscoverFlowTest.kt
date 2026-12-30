@@ -566,12 +566,13 @@ class DiscoverFlowTest {
         tile("Wall 1")
         // Edge to edge: the first tile starts at the screen's left edge.
         assertEquals(0f, tile("Wall 3").fetchSemanticsNode().positionInRoot.x)
-        listOf(14, 34).forEach { band ->
-            // The page before was asked for, but on a slow machine it may not have arrived yet.
-            await("band $band on the wall") { runCatching { onAllNodes(list).onFirst().performScrollToIndex(band) }.isSuccess }
-            await("the page after band $band") { feed.seen.any { it.startsWith("/rest/v1/discover_stickers?") && "offset=${if (band == 14) 60 else 120}" in it } }
+        fun toTheEnd() = (60 downTo 0).first { row -> runCatching { onAllNodes(list).onFirst().performScrollToIndex(row) }.isSuccess }
+        listOf(60, 120).forEach { from ->
+            // Down to the end of what is there, like a finger: the next page is only fetched near it.
+            await("the page from sticker $from") { toTheEnd(); feed.seen.any { it.startsWith("/rest/v1/discover_stickers?") && "offset=$from" in it } }
             waitForIdle()
         }
+        await("the last sticker") { toTheEnd(); onAllNodes(hasContentDescription("Wall 130")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(position() > 0f)
         fun firstPages() = feed.seen.count { "discover_stickers?" in it && "limit=60" in it && ("offset=" !in it || "offset=0" in it) && "sound_path=" !in it }
         val before = firstPages()

@@ -193,6 +193,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         val fresh = pulling
         launch { ui.loadTop(adult, app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
         launch { ui.loadSounds(app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
+        launch { ui.loadNew(app.library.nowMillis(), LIST_MAX_AGE_MS, fresh) }
         val taste = withContext(Dispatchers.Default) { TasteSource.read(app, adult = false) }
         ui.loadForYou(taste.chosen, false, ForYou.day(app.library.nowMillis()), fresh, taste::signals, taste::owns)
     }
@@ -297,13 +298,14 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         DiscoverRules.packs(top?.packs?.rows.orEmpty(), false).filter { it.id !in app.hiddenPackIds }.takeIf { it.size >= TOP_MIN }.orEmpty()
     }
     val withSound = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(ui.sounds, false, motion = MotionFilter.SOUND) else emptyList()
+    val newToday = if (category == null && motion == MotionFilter.ALL) DiscoverRules.stickers(ui.newToday, false) else emptyList()
     val columns = wallColumns(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth).value)
     // Shown until the first quick look; it stays for this visit, so nothing moves under the finger that is holding.
     val hint = remember { !ui.peeked }
-    val browse = remember(packs, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns, withSound.isEmpty()) {
+    val browse = remember(packs, feed.items, feed.end, searching, featured, mine.isEmpty(), topStickers.isEmpty(), topPacks, columns, withSound.isEmpty(), newToday.isEmpty()) {
         discoverItems(packs, feed.items, searching, featured, forYou = mine.isNotEmpty(),
             topStickers = topStickers.isNotEmpty(), topPacks = topPacks, hint = hint, columns = columns, more = !feed.end,
-            sounds = withSound.isNotEmpty())
+            sounds = withSound.isNotEmpty(), new = newToday.isNotEmpty())
     }
     /** The wall as it is read, which is the order a sticker's page swipes through. */
     val wall = remember(browse) { browse.filterIsInstance<DiscoverItem.Wall>().flatMap { it.block.stickers } }
@@ -402,6 +404,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                         ForYouStrip(pick, mine, onSeeAll = { pick.terms.firstOrNull()?.let(::runSearch) }) { sticker, size -> WallTile(sticker, size, mine) }
                     }
                     DiscoverItem.Sounds -> SoundStrip(withSound, onSeeAll = { motion = MotionFilter.SOUND }) { sticker, size -> WallTile(sticker, size, withSound) }
+                    DiscoverItem.New -> NewStrip(newToday) { sticker, size -> WallTile(sticker, size, newToday) }
                     is DiscoverItem.Pack -> {
                         val place = topPacks.indexOfFirst { it.id == item.pack.id } + 1
                         DiscoverPackRow(app, item.pack, scope, blurred = item.pack.adult && !adult, onHide = hide(item.pack), note = when {

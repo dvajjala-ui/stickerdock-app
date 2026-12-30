@@ -1,5 +1,6 @@
 package app.stickerdock
 
+import app.stickerdock.core.Formats
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.DiscoverSearch
@@ -336,6 +337,15 @@ class DiscoverSearchTest {
         assertEquals(listOf("s6"), s.searchStickers("chai", includeAdult = false, motion = MotionFilter.SOUND, offset = 2, limit = 2).map { it.id })
         val asked = calls.last().body!!
         assertEquals(listOf("0", "200"), listOf(asked["p_offset"], asked["max_rows"]).map { it.toString() })
+    }
+
+    @Test fun newestKeepsOnlyWhatWasPublishedSinceThen() = runBlocking {
+        fun dated(id: String, at: String?, rating: String = "general") =
+            """{"id":"$id","file_path":"$id.webp","rating":"$rating"${at?.let { ""","published_at":"$it"""" }.orEmpty()}}"""
+        val s = search { rows(dated("a", "2026-12-30T10:00:00+00:00"), dated("b", "2026-12-29T18:00:01.25+00:00"),
+            dated("c", "2026-12-29T17:59:59+00:00"), dated("d", null), dated("e", "2026-12-30T10:00:00+00:00", "adult")) }
+        assertEquals(listOf("a", "b"), s.newest(since = Formats.epochMillis("2026-12-29T18:00:00+00:00")!!).map { it.id })
+        assertEquals(mapOf("select" to "*", "order" to "published_at.desc,id.desc", "limit" to "24", "rating" to "eq.general"), calls.single().params)
     }
 
     @Test fun feedAndPacksSendStillOrMovingAsAKindFilter() = runBlocking {

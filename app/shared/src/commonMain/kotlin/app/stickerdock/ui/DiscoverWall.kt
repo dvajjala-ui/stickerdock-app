@@ -72,6 +72,7 @@ internal object WallText {
     const val HINT = "Tap a sticker to open it. Hold it for a quick look."
     const val FRESH = "Fresh pack"
     const val SOUNDS = "With sound"
+    const val NEW = "New today"
     const val PACKS = "Packs"
     const val MORE = "More like this"
     const val REPORT = "Report"
@@ -172,6 +173,13 @@ internal fun ForYouStrip(pick: ForYouPick, stickers: List<RemoteSticker>, onSeeA
 internal fun TopStickersStrip(days: Int, stickers: List<RemoteSticker>, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
     StickerStrip(stickers, ranked = true, label = {
         StripLabel(TopText.stickers(days), null, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt, null, null, it)
+    }, tile)
+
+/** What was published in the last day, newest first. */
+@Composable
+internal fun NewStrip(stickers: List<RemoteSticker>, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
+    StickerStrip(stickers, ranked = false, label = {
+        StripLabel(WallText.NEW, null, MaterialTheme.sd.accentSoft, MaterialTheme.sd.onAccentSoft, null, null, it)
     }, tile)
 
 /** The stickers people can hear in WhatsApp. The label carries the same speaker as the tiles, so the mark explains itself. */

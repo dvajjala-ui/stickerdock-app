@@ -267,6 +267,25 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
         soundsLoadedAt = now
     }
 
+    /** What was published in the last day; empty when that is too little for a row. */
+    internal var newToday by mutableStateOf<List<RemoteSticker>>(emptyList())
+        private set
+
+    private var newLoadedAt = 0L
+
+    /** Like [loadSounds]. Offline, what is there stays. */
+    internal suspend fun loadNew(now: Long, maxAge: Long, fresh: Boolean) {
+        if (!fresh && newLoadedAt > 0L && now - newLoadedAt < maxAge) return
+        newToday = try {
+            search.newest(since = now - DAY_MS).takeIf { it.size >= TOP_MIN }.orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return
+        }
+        newLoadedAt = now
+    }
+
     // The sounds heard last, so that a second tap plays at once.
     private val heard = LinkedHashMap<Triple<String, String?, String?>, StickerSound>()
 
@@ -391,6 +410,7 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
     private companion object {
         const val KEPT = 200
         const val SOUND_ROW = 24
+        const val DAY_MS = 86_400_000L
         const val SOUNDS_KEPT = 12
         const val THUMBS = 5
         /** Requests the twins may cost: one for each of the most used stickers that came from Discover. */
