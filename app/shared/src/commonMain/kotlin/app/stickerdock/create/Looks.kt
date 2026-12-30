@@ -27,6 +27,7 @@ data class CreateRecipe(
     val lines: List<DrawnLine> = emptyList(),
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
+    val second: SecondLine = SecondLine(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -87,6 +88,7 @@ data class Look(
         // Words that go from bottom to top start from their usual place there.
         captionX = if (captionAtTop == recipe.captionAtTop) recipe.captionX else 0f,
         captionY = if (captionAtTop == recipe.captionAtTop) recipe.captionY else 0f,
+        second = if (captionAtTop == recipe.captionAtTop) recipe.second else recipe.second.home(),
     )
 
     fun matches(recipe: CreateRecipe): Boolean = recipe.outline == outline && recipe.backdrop == backdrop &&

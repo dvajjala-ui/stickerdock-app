@@ -87,6 +87,8 @@ import app.stickerdock.create.LassoText
 import app.stickerdock.create.MoveText
 import app.stickerdock.create.Pen
 import app.stickerdock.create.PlacedEmoji
+import app.stickerdock.create.SecondLine
+import app.stickerdock.create.SecondLineControls
 import app.stickerdock.create.StickerPart
 import app.stickerdock.create.moved
 import app.stickerdock.create.touched
@@ -277,9 +279,10 @@ class CreateStickerActivity : ComponentActivity() {
             snapshotFlow { recipe }.collect { now -> preview = withContext(Dispatchers.Default) { StickerComposer.render(s, now) } }
         }
         val words = remember(recipe) { StickerComposer.words(recipe) }
+        val secondWords = remember(recipe) { StickerComposer.secondWords(recipe) }
         // Every look drawn with this photo and caption (Sticker.ly's step 2); typing waits a moment before eleven redraws.
         val lookPreviews by produceState(emptyList<Bitmap>(), subject, recipe.caption, recipe.captionScale, recipe.zoom,
-            recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY) {
+            recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY, recipe.second) {
             val s = subject ?: return@produceState
             delay(250)
             val base = recipe.copy(lines = emptyList(), emojis = emptyList()) // the strip shows looks; it isn't redrawn for each of these
@@ -365,10 +368,12 @@ class CreateStickerActivity : ComponentActivity() {
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .movesParts(!saving && !drawing, {
                         history.settle()
-                        recipe.emojis.touched(it) ?: if (textOnly || words?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
+                        recipe.emojis.touched(it) ?: if (secondWords?.holds(it) == true) StickerPart.SECOND else if (textOnly || words?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
                     }) { part, pan, zoom ->
                         if (part >= 0) {
                             edit(recipe.copy(emojis = recipe.emojis.moved(part, pan, zoom)), StickerEditGroup.EMOJI_POSITION)
+                        } else if (part == StickerPart.SECOND) {
+                            if (secondWords != null) edit(recipe.copy(second = recipe.second.moved(secondWords.box, pan, zoom)), StickerEditGroup.SECOND_POSITION)
                         } else if (part == StickerPart.PHOTO) {
                             val minZoom = if (recipe.frame != PhotoFrame.NONE) 1f else 0.5f
                             edit(recipe.copy(zoom = (recipe.zoom * zoom).coerceIn(minZoom, 3f),
@@ -388,14 +393,14 @@ class CreateStickerActivity : ComponentActivity() {
             }, actions = {
                 Button(onClick = saveSticker, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     enabled = preview != null && !saving && !cutoutBusy &&
-                        (!textOnly || recipe.caption.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
+                        (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                     Text(if (saving) "Saving…" else "Save sticker")
                 }
             }) {
-                if (!drawing && (!textOnly || recipe.caption.isNotBlank() || recipe.emojis.isNotEmpty())) Text(when {
+                if (!drawing && (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty())) Text(when {
                     recipe.emojis.isNotEmpty() -> MoveText.ANYTHING
                     textOnly -> MoveText.WORDS
-                    recipe.caption.isBlank() -> MoveText.PHOTO
+                    recipe.caption.isBlank() && recipe.second.text.isBlank() -> MoveText.PHOTO
                     else -> MoveText.PHOTO_AND_WORDS
                 }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -428,8 +433,8 @@ class CreateStickerActivity : ComponentActivity() {
                 if (recipe.caption.isNotBlank()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!textOnly) {
-                            FilterChip(recipe.captionAtTop, { edit(recipe.copy(captionAtTop = true, captionX = 0f, captionY = 0f)) }, { Text("Top") })
-                            FilterChip(!recipe.captionAtTop, { edit(recipe.copy(captionAtTop = false, captionX = 0f, captionY = 0f)) }, { Text("Bottom") })
+                            FilterChip(recipe.captionAtTop, { edit(recipe.copy(captionAtTop = true, captionX = 0f, captionY = 0f, second = recipe.second.home())) }, { Text("Top") })
+                            FilterChip(!recipe.captionAtTop, { edit(recipe.copy(captionAtTop = false, captionX = 0f, captionY = 0f, second = recipe.second.home())) }, { Text("Bottom") })
                         } else Text("Size")
                         Slider(recipe.captionScale, { edit(recipe.copy(captionScale = it), StickerEditGroup.TEXT_SIZE) },
                             Modifier.weight(1f), valueRange = 0.6f..1.6f)
@@ -439,6 +444,7 @@ class CreateStickerActivity : ComponentActivity() {
                     }
                     ChoiceRow("Font", CaptionFont.labels, recipe.captionFont) { edit(recipe.copy(captionFont = it)) }
                 }
+                SecondLineControls(recipe.caption, recipe.second, enabled = !saving) { next, group -> edit(recipe.copy(second = next), group) }
                 MoreMakerStyles(enabled = !saving) {
                     if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal) {
                         edit(recipe.copy(frame = PhotoFrame.entries[it]))
@@ -466,8 +472,9 @@ class CreateStickerActivity : ComponentActivity() {
         val library = AppGraph.get(this).library
         val rendered = StickerComposer.render(subject, recipe)
         val bytes = try { StickerNormalizer.encodeStatic(rendered) } finally { rendered.recycle() } ?: return "Couldn't fit the sticker under 100 KB. Try another photo."
-        val tags = recipe.caption.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
-        val result = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = recipe.caption, tags = tags,
+        val written = SecondLine.both(recipe.caption, recipe.second)
+        val tags = written.lowercase().split(Regex("\\W+")).filter { it.length > 1 }.joinToString(" ")
+        val result = library.addSticker(bytes, Origin.CREATE, originRef = "Created", label = written, tags = tags,
             dhash = StickerNormalizer.dhash(bytes))
         val id = when (result) {
             is AddResult.Added -> result.id
@@ -528,7 +535,7 @@ class CreateStickerActivity : ComponentActivity() {
         private val RecipeSaver = listSaver<CreateRecipe, Any>(
             save = { listOf(it.caption, it.captionAtTop, it.captionScale, it.outline, it.zoom, it.offsetX, it.offsetY,
                 it.captionStyle, it.backdrop, it.stamp, it.textOnly, it.frame.name, it.captionFont, it.captionX, it.captionY,
-                Pen.encode(it.lines), PlacedEmoji.encode(it.emojis)) },
+                Pen.encode(it.lines), PlacedEmoji.encode(it.emojis), SecondLine.encode(it.second)) },
             restore = {
                 CreateRecipe(it[0] as String, it[1] as Boolean, it[2] as Float, it[3] as Boolean, it[4] as Float,
                     it[5] as Float, it[6] as Float, it.getOrNull(7) as? Int ?: 0, it.getOrNull(8) as? Int ?: 0,
@@ -536,16 +543,17 @@ class CreateStickerActivity : ComponentActivity() {
                     PhotoFrame.entries.firstOrNull { frame -> frame.name == it.getOrNull(11) } ?: PhotoFrame.NONE,
                     it.getOrNull(12) as? Int ?: CaptionFont.BOLD,
                     it.getOrNull(13) as? Float ?: 0f, it.getOrNull(14) as? Float ?: 0f,
-                    Pen.decode(it.getOrNull(15) as? String), PlacedEmoji.decode(it.getOrNull(16) as? String))
+                    Pen.decode(it.getOrNull(15) as? String), PlacedEmoji.decode(it.getOrNull(16) as? String),
+                    SecondLine.decode(it.getOrNull(17) as? String))
             },
         )
 
         private fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis)
+            captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second)
 
         private fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
             captionStyle.coerceIn(CaptionLayer.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis) }
+            captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second) }
 
         /** The picture as it is kept beside the sticker for editing it again. */
         private fun Bitmap.kept(): ByteArray = ByteArrayOutputStream().also {

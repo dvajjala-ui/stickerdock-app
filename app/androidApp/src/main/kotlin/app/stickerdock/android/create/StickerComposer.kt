@@ -23,6 +23,7 @@ import app.stickerdock.create.DrawnLine
 import app.stickerdock.create.PhotoFrame
 import app.stickerdock.create.PhotoFramePlacement
 import app.stickerdock.create.PlacedEmoji
+import app.stickerdock.create.SecondLine
 import app.stickerdock.create.drawLines
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 
@@ -53,6 +54,7 @@ data class CreateRecipe(
     val lines: List<DrawnLine> = emptyList(),
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
+    val second: SecondLine = SecondLine(),
 )
 
 /** Coloured cards drawn behind the subject, inside WhatsApp's 16 px margin. */
@@ -81,7 +83,7 @@ object StickerComposer {
     fun render(subject: Bitmap, recipe: CreateRecipe): Bitmap {
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        if (recipe.textOnly) return out.also { drawText(canvas, recipe); drawByHand(canvas, recipe) }
+        if (recipe.textOnly) return out.also { drawText(canvas, recipe); secondWords(recipe)?.draw(canvas); drawByHand(canvas, recipe) }
         // Placement (the 16 px margin, room for the outline and the caption) is StickerPlacement's, where it is tested.
         val outlined = recipe.outline && subject.hasAlpha()
         val dst = StickerPlacement.place(subject.width, subject.height, recipe, outlined).let { RectF(it.left, it.top, it.right, it.bottom) }
@@ -99,6 +101,7 @@ object StickerComposer {
         }
         canvas.restore()
         words(recipe)?.draw(canvas)
+        secondWords(recipe)?.draw(canvas)
         drawByHand(canvas, recipe)
         return out
     }
@@ -120,11 +123,17 @@ object StickerComposer {
         recipe.caption.isBlank() -> null
         recipe.textOnly -> StickerPlacement.SAFE.let { safe ->
             val top = safe.top + TEXT_PAD + if (recipe.stamp.isNotBlank()) TEXT_STAMP else 0f
-            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle, band = top..(safe.bottom - TEXT_PAD),
+            CaptionLayer(recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle,
+                band = top..(safe.bottom - TEXT_PAD - if (recipe.second.text.isBlank()) 0f else SecondLine.ROOM),
                 font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
         }
         else -> CaptionLayer(recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle,
             font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
+    }
+
+    /** The second line, across from the first; under the big words of a text sticker. */
+    fun secondWords(recipe: CreateRecipe): CaptionLayer? = recipe.second.takeIf { it.text.isNotBlank() }?.let {
+        CaptionLayer(it.text, atTop = !recipe.captionAtTop && !recipe.textOnly, it.scale, recipe.captionStyle, font = recipe.captionFont, x = it.x, y = it.y)
     }
 
     private fun drawFramedPhoto(canvas: Canvas, subject: Bitmap, recipe: CreateRecipe, paint: Paint) {

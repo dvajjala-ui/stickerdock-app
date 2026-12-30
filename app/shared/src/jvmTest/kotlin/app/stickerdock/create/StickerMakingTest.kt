@@ -139,6 +139,26 @@ class StickerMakingTest {
         assertNull(Lasso.cut(ImageBitmap(600, 800), line), "nothing there")
     }
 
+    /** The second line stands across from the first, inside the margin, and changes sides with it. */
+    @Test fun theSecondLineStandsAcrossFromTheFirst() {
+        fun rows(recipe: CreateRecipe): Set<Int> {
+            val p = pixels(StickerPainter.render(null, recipe, StickerPainter.Words(tools.measurer, recipe), 512))
+            val inked = p.indices.filter { p[it] ushr 24 > 8 }
+            assertTrue(inked.all { it % 512 in 15..496 && it / 512 in 15..496 }, "the margin is clear")
+            return inked.map { it / 512 }.toSet()
+        }
+        val only = CreateRecipe(second = SecondLine("Bas kar"))
+        assertTrue(rows(only).let { it.isNotEmpty() && it.all { y -> y < 200 } }, "above, when the first is below")
+        assertTrue(rows(only.copy(captionAtTop = true)).all { it > 312 }, "below, when the first is above")
+        // The big words of a text sticker make room for it.
+        val text = CreateRecipe("Pagle bas kar de ab bahut ho gaya", textOnly = true, second = SecondLine("Haan ji"))
+        val big = StickerPainter.Words(tools.measurer, text)
+        assertTrue(big.second!!.holds(Offset(0.5f, 0.92f)) && !big.caption!!.holds(Offset(0.5f, 0.92f)))
+        assertTrue(rows(text).max() > 440)
+        val pulled = only.second.moved(StickerPainter.Words(tools.measurer, only).second!!.box, Offset(-3f, 3f), 9f)
+        assertTrue(rows(only.copy(second = pulled)).min() > 200, "dragged down, and stopped at the margin")
+    }
+
     /** An emoji is drawn where it was put, and never in WhatsApp's margin, even pulled into a corner at its largest. */
     @Test fun emojiAreDrawnWhereTheyWerePut() {
         fun inked(emoji: PlacedEmoji): List<Int> {

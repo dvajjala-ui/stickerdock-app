@@ -11,7 +11,7 @@ class SavedEditTest {
         offsetY = 0.1f, captionStyle = CaptionLook.LABEL, backdrop = Backdrop.NIGHT, stamp = "🔥", frame = PhotoFrame.ROUND,
         captionFont = CaptionFont.TYPEWRITER, captionX = 0.1f, captionY = -0.3f,
         lines = listOf(DrawnLine(2, 0.05f, listOf(0.1f, 0.2f, 0.35f, 0.4f)), DrawnLine(points = listOf(0.5f, 0.5f))),
-        emojis = listOf(PlacedEmoji("🔥", 0.3f, 0.4f, 0.2f)))
+        emojis = listOf(PlacedEmoji("🔥", 0.3f, 0.4f, 0.2f)), second = SecondLine("Bas kar", 0.8f, 0.1f, -0.2f))
 
     @Test fun everySettingAndThePictureComeBack() {
         val picture = ByteArray(300) { it.toByte() }
@@ -39,6 +39,14 @@ class SavedEditTest {
         assertEquals(1, odd.emojis.size)
         assertEquals(odd.emojis, PlacedEmoji.checked(odd.emojis), "already as it should be")
         assertEquals(true, odd.emojis[0].let { it.x - it.size / 2 >= 0.03f && it.size <= 0.8f })
+    }
+
+    @Test fun anOddSecondLineIsMadeSafeToDraw() {
+        val odd = SavedEdit(second = SecondLine("x".repeat(500), Float.NaN, 40f, Float.NEGATIVE_INFINITY)).toRecipe()
+        assertEquals(SecondLine("x".repeat(80), 1f, 1f, -1f), odd.second)
+        assertEquals(SecondLine(), SecondLine.decode("not a line"))
+        assertEquals("Haan ji", SecondLine.both("Haan ", SecondLine(" ji")))
+        assertEquals("ji", SecondLine.both("", SecondLine("ji")))
     }
 
     @Test fun oddLinesAreMadeSafeToDraw() {

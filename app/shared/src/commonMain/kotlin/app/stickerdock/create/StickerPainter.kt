@@ -156,6 +156,7 @@ object StickerPainter {
     class Words(measurer: TextMeasurer, recipe: CreateRecipe) {
         internal val stamp: TextLayoutResult?
         internal val caption: CaptionLayer?
+        internal val second: CaptionLayer?
         internal val emojis: Map<String, TextLayoutResult> = recipe.emojis.map { it.text }.distinct()
             .associateWith { measurer.measure(it, TextStyle(fontSize = STAMP_SIZE.sp), maxLines = 1, softWrap = false) }
 
@@ -168,9 +169,13 @@ object StickerPainter {
             caption = when {
                 recipe.caption.isBlank() -> null
                 recipe.textOnly -> CaptionLayer(measurer, recipe.caption, scale = recipe.captionScale, look = recipe.captionStyle,
-                    band = top..(safe.bottom - TEXT_PAD), font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
+                    band = top..(safe.bottom - TEXT_PAD - if (recipe.second.text.isBlank()) 0f else SecondLine.ROOM), font = recipe.captionFont, x = recipe.captionX, y = recipe.captionY)
                 else -> CaptionLayer(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, font = recipe.captionFont,
                     x = recipe.captionX, y = recipe.captionY)
+            }
+            second = recipe.second.takeIf { it.text.isNotBlank() }?.let {
+                CaptionLayer(measurer, it.text, atTop = recipe.captionAtTop.not() && !recipe.textOnly, it.scale, recipe.captionStyle,
+                    font = recipe.captionFont, x = it.x, y = it.y)
             }
         }
     }
@@ -201,6 +206,7 @@ object StickerPainter {
                 }
             }
             words.caption?.draw(this)
+            words.second?.draw(this)
             StickerPlacement.SAFE.let { safe ->
                 clipRect(safe.left, safe.top, safe.right, safe.bottom) {
                     for (it in recipe.emojis) words.emojis[it.text]?.let { drawn ->

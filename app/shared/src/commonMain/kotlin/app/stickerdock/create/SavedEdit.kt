@@ -34,6 +34,7 @@ data class SavedEdit(
     val lines: List<DrawnLine> = emptyList(),
     /** Emoji put on by hand, over the words and under the lines. */
     val emojis: List<PlacedEmoji> = emptyList(),
+    val second: SecondLine = SecondLine(),
 )
 
 /** [edit] and the picture it was made from, before words and frame were drawn on it. A text sticker has no picture. */
@@ -73,7 +74,7 @@ class EditFile(val edit: SavedEdit, val picture: ByteArray?) {
 }
 
 internal fun CreateRecipe.toSaved(seeThrough: Boolean) = SavedEdit(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
-    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis)
+    captionStyle, backdrop, stamp, textOnly, frame.name, seeThrough, captionFont, captionX, captionY, lines, emojis, second)
 
 /** Settings from a file, inside what the maker itself can set. */
 fun SavedEdit.checked(): SavedEdit {
@@ -81,11 +82,11 @@ fun SavedEdit.checked(): SavedEdit {
     return copy(caption = caption.take(80), captionScale = captionScale.within(0.6f, 1.6f, 1f), zoom = zoom.within(0.5f, 3f, 1f),
         offsetX = offsetX.within(-0.5f, 0.5f, 0f), offsetY = offsetY.within(-0.5f, 0.5f, 0f), stamp = stamp.take(16),
         captionX = captionX.within(-1f, 1f, 0f), captionY = captionY.within(-1f, 1f, 0f),
-        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis))
+        lines = Pen.checked(lines), emojis = PlacedEmoji.checked(emojis), second = second.checked())
 }
 
 internal fun SavedEdit.toRecipe() = checked().run { CreateRecipe(caption, captionAtTop, captionScale, outline, zoom, offsetX, offsetY,
     captionStyle.coerceIn(CaptionLook.labels.indices), backdrop.coerceIn(Backdrop.labels.indices), stamp, textOnly, photoFrame(),
-    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis) }
+    captionFont.coerceIn(CaptionFont.labels.indices), captionX, captionY, lines, emojis, second) }
 
 fun SavedEdit.photoFrame(): PhotoFrame = PhotoFrame.entries.firstOrNull { it.name == frame } ?: PhotoFrame.NONE

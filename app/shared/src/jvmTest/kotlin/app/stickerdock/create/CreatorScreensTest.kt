@@ -211,6 +211,41 @@ class CreatorScreensTest {
         assertNull(problem(StickerKind.STATIC))
     }
 
+    /** A second line is added, dragged by itself, and named with the first; Remove takes it away and Undo brings it back. */
+    @Test fun aSecondLineIsAddedAndDragged() {
+        var kept: EditFile? = null
+        screen({
+            PhotoCreatorScreen(SkiaTools(), { PhotoLoad.Ready(Subject(SkiaTools.photo(), false)) }, { b, c -> saved = b to c }, { closed++ }) { kept = it }
+        }) {
+            until("the editor") { has("Remove background") }
+            assertTrue(!has(SecondLineText.ADD), "first a first line")
+            show(onAllNodes(hasSetTextAction()).onFirst()).performTextInput("Pehle")
+            until("the button") { has(SecondLineText.ADD) }
+            tap(SecondLineText.ADD)
+            until("its field") { has(SecondLineText.LABEL) }
+            show(onAllNodes(hasSetTextAction())[1]).performTextInput("Baad mein")
+            mainClock.advanceTimeBy(500)
+            // It stands at the top, since the first line is at the bottom.
+            show(onAllNodes(hasContentDescription("Sticker preview")).onFirst()).performTouchInput {
+                swipe(center.copy(y = height * 0.1f), center.copy(y = height * 0.4f), 300)
+            }
+            mainClock.advanceTimeBy(300)
+            shot("second-line")
+            tap(SecondLineText.REMOVE)
+            until("the button again") { has(SecondLineText.ADD) }
+            tap("Undo")
+            until("the line again") { has("Baad mein") }
+            tap("Save sticker")
+            until("the save") { saved != null }
+        }
+        val edit = kept!!.edit
+        assertEquals("Baad mein", edit.second.text)
+        assertTrue(edit.second.y > 0.15f, "it went down: ${edit.second}")
+        assertEquals(listOf(0f, 0f, 0f), listOf(edit.captionY, edit.offsetY, edit.captionX), "the first line and the photo stayed")
+        assertEquals("Pehle Baad mein", saved!!.second)
+        assertNull(problem(StickerKind.STATIC))
+    }
+
     /** Emoji alone make a sticker too: no words are needed. */
     @Test fun aTextStickerOfOnlyEmojiCanBeSaved() = screen({
         PhotoCreatorScreen(SkiaTools(), null, { b, c -> saved = b to c }, { closed++ })

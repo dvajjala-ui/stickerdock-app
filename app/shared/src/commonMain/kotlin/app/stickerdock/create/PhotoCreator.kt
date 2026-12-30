@@ -168,7 +168,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             if (sticker != null) {
                 // Best effort: a sticker that can't be opened again is still a sticker.
                 withContext(StickerWork) { runCatching { StickerMaking.editFile(tools, subject, chosen) }.getOrNull() }?.let(onKeep)
-                onDone(sticker, chosen.caption.trim()) // the button stays grey while the screen closes
+                onDone(sticker, SecondLine.both(chosen.caption, chosen.second)) // the button stays grey while the screen closes
                 return@launch
             }
             saving = false
@@ -191,7 +191,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
         },
         actions = {
             Button(save, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
+                enabled = !saving && !cutting && (!textOnly || recipe.caption.isNotBlank() || recipe.second.text.isNotBlank() || recipe.emojis.isNotEmpty() || recipe.lines.isNotEmpty())) {
                 Text(if (saving) "Saving…" else "Save sticker")
             }
         }) {
@@ -223,6 +223,7 @@ private fun Editor(tools: CreatorTools, photo: Subject?, onDone: (ByteArray, Str
             val group = StickerEditGroup.TEXT_SIZE.takeIf { next.captionScale != recipe.captionScale }
             edit(next, group)
         }
+        SecondLineControls(recipe.caption, recipe.second, enabled = !saving) { next, group -> edit(recipe.copy(second = next), group) }
         MoreMakerStyles(enabled = !saving) {
             if (!textOnly) ChoiceRow("Frame", PhotoFrame.entries.map { it.title }, recipe.frame.ordinal, enabled = !saving) {
                 edit(recipe.copy(frame = PhotoFrame.entries[it]))
@@ -242,7 +243,7 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
                            onChange: (StickerEditGroup, (CreateRecipe) -> CreateRecipe) -> Unit) {
     val measurer = rememberCanvasMeasurer()
     val words = remember(measurer, recipe.caption, recipe.captionAtTop, recipe.captionScale, recipe.captionStyle, recipe.stamp, recipe.captionFont,
-        recipe.captionX, recipe.captionY, recipe.emojis.map { it.text }) {
+        recipe.captionX, recipe.captionY, recipe.emojis.map { it.text }, recipe.second, recipe.textOnly) {
         StickerPainter.Words(measurer, recipe)
     }
     Canvas(Modifier.fillMaxSize()
@@ -250,12 +251,15 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
         .semantics { contentDescription = "Sticker preview" }
         .movesParts(movable, {
             onTouch()
-            recipe.emojis.touched(it) ?: if (recipe.textOnly || words.caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
+            recipe.emojis.touched(it) ?: if (words.second?.holds(it) == true) StickerPart.SECOND else if (recipe.textOnly || words.caption?.holds(it) == true) StickerPart.WORDS else StickerPart.PHOTO
         }) { part, pan, zoom ->
             val caption = words.caption
+            val second = words.second
             // Changes what is there now, not what was drawn last: two moves can come before the next drawing.
             if (part >= 0) onChange(StickerEditGroup.EMOJI_POSITION) { it.copy(emojis = it.emojis.moved(part, pan, zoom)) }
-            else if (part == StickerPart.PHOTO) onChange(StickerEditGroup.PHOTO_POSITION) {
+            else if (part == StickerPart.SECOND) {
+                if (second != null) onChange(StickerEditGroup.SECOND_POSITION) { it.copy(second = it.second.moved(second.box, pan, zoom)) }
+            } else if (part == StickerPart.PHOTO) onChange(StickerEditGroup.PHOTO_POSITION) {
                 it.copy(zoom = (it.zoom * zoom).coerceIn(if (it.frame != PhotoFrame.NONE) 1f else 0.5f, 3f),
                     offsetX = (it.offsetX + pan.x).coerceIn(-0.5f, 0.5f),
                     offsetY = (it.offsetY + pan.y).coerceIn(-0.5f, 0.5f))
@@ -266,11 +270,11 @@ private fun StickerPreview(subject: Subject?, recipe: CreateRecipe, movable: Boo
 /** What can be dragged on the picture above it; nothing while a text sticker has no words. */
 @Composable
 private fun MoveHint(recipe: CreateRecipe) {
-    if (recipe.textOnly && recipe.caption.isBlank() && recipe.emojis.isEmpty()) return
+    if (recipe.textOnly && recipe.caption.isBlank() && recipe.second.text.isBlank() && recipe.emojis.isEmpty()) return
     Text(when {
         recipe.emojis.isNotEmpty() -> MoveText.ANYTHING
         recipe.textOnly -> MoveText.WORDS
-        recipe.caption.isBlank() -> MoveText.PHOTO
+        recipe.caption.isBlank() && recipe.second.text.isBlank() -> MoveText.PHOTO
         else -> MoveText.PHOTO_AND_WORDS
     }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -288,8 +292,8 @@ private fun SwitchRow(label: String, on: Boolean, enabled: Boolean = true, onCha
 fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Boolean = true, onChange: (CreateRecipe) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!textOnly) {
-            FilterChip(recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = true, captionX = 0f, captionY = 0f)) }, { Text("Top") }, enabled = enabled)
-            FilterChip(!recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = false, captionX = 0f, captionY = 0f)) }, { Text("Bottom") }, enabled = enabled)
+            FilterChip(recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = true, captionX = 0f, captionY = 0f, second = recipe.second.home())) }, { Text("Top") }, enabled = enabled)
+            FilterChip(!recipe.captionAtTop, { onChange(recipe.copy(captionAtTop = false, captionX = 0f, captionY = 0f, second = recipe.second.home())) }, { Text("Bottom") }, enabled = enabled)
         } else Text("Size")
         Slider(recipe.captionScale, { onChange(recipe.copy(captionScale = it)) },
             Modifier.weight(1f).semantics { contentDescription = "Text size" }, enabled = enabled, valueRange = 0.6f..1.6f)
@@ -307,7 +311,7 @@ fun CaptionControls(recipe: CreateRecipe, textOnly: Boolean = false, enabled: Bo
 @Composable
 private fun LooksRow(tools: CreatorTools, subject: Subject?, recipe: CreateRecipe, onPick: (Look) -> Unit) {
     val previews by produceState(emptyList<ImageBitmap>(), subject, recipe.caption, recipe.captionScale, recipe.zoom,
-        recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY) {
+        recipe.offsetX, recipe.offsetY, recipe.captionFont, recipe.captionX, recipe.captionY, recipe.second) {
         delay(250) // typing and dragging wait a moment before eleven redraws
         val drawn = mutableListOf<ImageBitmap>()
         // One look at a time, so saving never waits behind an outdated strip.

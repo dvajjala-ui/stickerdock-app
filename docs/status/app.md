@@ -16,6 +16,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - Emoji in the photo and text makers, on both phones: up to 12, each dragged and pinched by itself, kept for "Edit sticker".
 - "Video / GIF" on Android takes a GIF or a moving WebP too, as on iPhone, and keeps its own frame times. Before, it offered only videos.
 - Leaving a half-made sticker for another app and tapping StickerDock's icon goes back to it (Android). Before, the sticker was lost.
+- A second line of words in the photo and text makers, on both phones: across from the first, in the same style and font, dragged and sized by itself.
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
@@ -87,7 +88,7 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
-- **New on 30 Dec, tested only on computers so far:** a GIF in the video maker, the keyboard staying away after a sort order is picked, a backup that keeps edits, and a sticker saved with only emoji on it.
+- **New on 30 Dec, tested only on computers so far:** a second line of words, a GIF in the video maker, the keyboard staying away after a sort order is picked, a backup that keeps edits, and a sticker saved with only emoji on it.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.
 - **Android:** adding a pack from the new screens, Send from Home's big row and from the preview, the 18+ blur in the wall, no network, TalkBack,
   "Your stickers" with uploads in it, the maker held sideways, saving to the gallery on Android 9, dark mode, tablets.

@@ -47,10 +47,11 @@ data class PlacedEmoji(val text: String, val x: Float = 0.5f, val y: Float = 0.5
     }
 }
 
-/** What a finger on the preview takes hold of: the photo, the words, or an emoji by its place in the list. */
+/** What a finger on the preview takes hold of: the photo, the first or second words, or an emoji by its place in the list. */
 object StickerPart {
     const val PHOTO = -1
     const val WORDS = -2
+    const val SECOND = -3
 }
 
 /** The topmost emoji at [at], or null. */
