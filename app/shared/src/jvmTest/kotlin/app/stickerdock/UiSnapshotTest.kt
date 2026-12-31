@@ -758,8 +758,8 @@ class UiSnapshotTest {
         }
     }
 
-    /** The picture leaves the phone: a sticker from Discover stands on it with its source, or not at all, and 18+ never does. */
-    @Test fun theMonthPictureNamesSourcesAndLeavesOut18Plus() {
+    /** The picture leaves the phone: a taken-down or unavailable Discover sticker is left off it, and an 18+ one never stands on it. */
+    @Test fun theMonthPictureLeavesOut18PlusAndMissingStickers() {
         val library = libraryWith(emptyList())
         fun add(salt: Int, label: String, origin: Origin = Origin.IMPORT, ref: String? = null, rating: Rating = Rating.GENERAL) =
             library.markUsed((library.addSticker(TestWebp.vp8(salt = salt), origin, originRef = ref, label = label, rating = rating) as AddResult.Added).id)
@@ -788,7 +788,6 @@ class UiSnapshotTest {
                 tab("Profile")
                 press(hasText(MonthRecap.TITLE) and hasClickAction())
                 awaitText("You used 5 stickers 5 times")
-                awaitText("From Pinterest")
                 awaitText(MonthRecap.LEFT_OUT)
                 assertTrue(onAllNodes(hasContentDescription("My own")).fetchSemanticsNodes().isNotEmpty())
                 assertTrue(onAllNodes(hasContentDescription("Credited")).fetchSemanticsNodes().isNotEmpty())

@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.stickerdock.core.LocalDates
 import app.stickerdock.core.Rating
-import app.stickerdock.discover.SourceCredit
 import app.stickerdock.host.Prefs
 import app.stickerdock.library.Library
 import app.stickerdock.library.StickerItem
@@ -117,12 +116,12 @@ internal object MonthRecap {
     )
 }
 
-/** A sticker on the picture. [credit] names its source ("From Pinterest") and is written under it. */
-internal class MonthSticker(val item: StickerItem, val credit: String?)
+/** A sticker on the picture. */
+internal class MonthSticker(val item: StickerItem)
 
 /**
- * The stickers that may be on a picture that leaves the phone: never an 18+ one, and one from Discover only with its source,
- * which only the catalogue knows. Without a connection, or once it was taken down, it is left out.
+ * The stickers that may be on a picture that leaves the phone: never an 18+ one. A sticker from Discover that is gone from
+ * the catalogue (taken down), or that can't be fetched without a connection, is left out.
  */
 internal suspend fun monthStickers(app: AppModel, month: StickerMonth): List<MonthSticker> {
     val open = month.top.filter { it.rating == Rating.GENERAL }
@@ -135,11 +134,10 @@ internal suspend fun monthStickers(app: AppModel, month: StickerMonth): List<Mon
         emptyMap()
     }
     return open.mapNotNull { item ->
-        if (item.origin != "DISCOVER") return@mapNotNull MonthSticker(item, null)
-        val found = remote[item.originRef] ?: return@mapNotNull null
-        val credit = creditLine(found.credit)
-        // A source that can't be named can't be shown, so its sticker stays off the picture.
-        MonthSticker(item, credit).takeIf { credit != null || SourceCredit.from(found.credit) == null }
+        if (item.origin != "DISCOVER") return@mapNotNull MonthSticker(item)
+        // A Discover sticker gone from the catalogue (taken down) or unreachable is left off the picture.
+        if (remote[item.originRef] == null) return@mapNotNull null
+        MonthSticker(item)
     }
 }
 
@@ -254,8 +252,6 @@ private fun PictureSticker(app: AppModel, sticker: MonthSticker, side: Int) {
         Box(Modifier.size(side.dp), contentAlignment = Alignment.Center) {
             AsyncImage(app.model(sticker.item), sticker.item.spokenName(), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
-        if (sticker.credit != null) Text(sticker.credit, color = PicturePaper.copy(alpha = 0.8f), fontSize = 9.sp, lineHeight = 11.sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 

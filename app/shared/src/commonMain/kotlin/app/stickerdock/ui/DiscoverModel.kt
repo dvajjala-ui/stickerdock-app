@@ -2,10 +2,6 @@ package app.stickerdock.ui
 
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
-import app.stickerdock.discover.SourceCredit
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /** One band of Discover's sticker wall: a big sticker (two by two) beside small ones, or a row of equal ones. */
 internal enum class BlockShape { BIG_LEFT, ROW, BIG_RIGHT }
@@ -139,18 +135,5 @@ internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker
     if (!more || wall.isEmpty()) {
         val last = maxOf(TOP_PACK_STRIPS.last(), places) + packs.size + 1
         addAll((places..last).mapNotNull(::strip).take(STRIPS_AT_THE_END))
-    }
-}
-
-/** The credit in a sticker's quick look: "By maker_…" for a person, "From Pinterest" for a site, null without a credit. */
-internal fun creditLine(credit: JsonObject?): String? {
-    val author = (credit?.get("author") as? JsonPrimitive)?.contentOrNull?.trim()
-    if (!author.isNullOrEmpty()) return "By ${author.take(60)}"
-    return SourceCredit.from(credit)?.let {
-        when {
-            it.name.isNotEmpty() -> "From ${it.name}"
-            it.editorialChannel != null -> it.editorialChannel
-            else -> null
-        }
     }
 }

@@ -10,7 +10,6 @@ import app.stickerdock.ui.DiscoverItem
 import app.stickerdock.ui.HERO_STICKERS
 import app.stickerdock.ui.HomeSection
 import app.stickerdock.ui.LikeText
-import app.stickerdock.ui.creditLine
 import app.stickerdock.ui.discoverItems
 import app.stickerdock.ui.featuredPack
 import app.stickerdock.ui.homeColumns
@@ -21,8 +20,6 @@ import app.stickerdock.ui.moodFaces
 import app.stickerdock.ui.playingIds
 import app.stickerdock.ui.stickerBlocks
 import app.stickerdock.ui.wallColumns
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -174,12 +171,5 @@ class HomeAndDiscoverModelTest {
         assertEquals("adult", featuredPack(packs, "adult") { false }?.id)
         assertEquals("small", featuredPack(packs.take(3), null) { it.id == "mine" }?.id)
         assertNull(featuredPack(packs, null) { true })
-    }
-
-    @Test fun aBigStickerNamesItsMakerOrItsSource() {
-        assertEquals("By maker_0123456789ab", creditLine(buildJsonObject { put("site", "community"); put("author", "maker_0123456789ab") }))
-        assertEquals("From Pinterest", creditLine(buildJsonObject { put("site", "Pinterest") }))
-        assertEquals("StickerDock · Film Reactions", creditLine(buildJsonObject { put("editorial_channel", "StickerDock · Film Reactions") }))
-        assertNull(creditLine(null))
     }
 }

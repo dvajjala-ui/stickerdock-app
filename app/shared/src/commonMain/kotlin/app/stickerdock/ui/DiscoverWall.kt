@@ -219,7 +219,7 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
     val colors = MaterialTheme.colorScheme
     val listen = rememberListen(app, sticker)
     var menu by remember { mutableStateOf(false) }
-    val source = listOfNotNull(creditLine(sticker.credit), "AI-generated".takeIf { sticker.aiGenerated }).joinToString(" · ")
+    val source = if (sticker.aiGenerated) "AI-generated" else ""
     Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = Spacing.sm)) {

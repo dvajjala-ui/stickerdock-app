@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +78,6 @@ import app.stickerdock.discover.PackSort
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.discover.SearchHistory
-import app.stickerdock.discover.SourceCredit
 import app.stickerdock.discover.StickerTwins
 import app.stickerdock.host.Prefs
 import app.stickerdock.library.Origin
@@ -810,26 +808,3 @@ private fun PackAddPill(add: PackAdd, spoken: String) {
     }
 }
 
-/** "Source: name", opening the original page when the credit carries a web link. Nothing when there is no credit. */
-@Composable
-internal fun SourceCreditLine(credit: SourceCredit?, modifier: Modifier = Modifier) {
-    if (credit == null) return
-    val uri = LocalUriHandler.current
-    val url = credit.url
-    Column(modifier) {
-        credit.editorialChannel?.let { channel ->
-            Text(channel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (credit.name.isNotEmpty()) {
-            Row(Modifier.heightIn(min = if (url != null) 48.dp else 0.dp)
-                .then(if (url != null) Modifier.clip(RoundedCornerShape(Radius.sm)).clickable(role = Role.Button, onClickLabel = "Open the source") {
-                    runCatching { uri.openUri(url) }
-                } else Modifier),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("Source: ${credit.name}", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (url != null) Text("Open", style = MaterialTheme.typography.labelLarge, textDecoration = TextDecoration.Underline)
-            }
-        }
-    }
-}

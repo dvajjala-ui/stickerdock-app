@@ -534,11 +534,12 @@ class DiscoverFlowTest {
         assertEquals(WallText.PEEK, tile("Sticker 1").fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
         fun ComposeUiTest.peek() {
             holdTile("Sticker 1")
-            waitFor("From Imgflip", substring = false)   // the credit, which the wall itself does not carry
+            waitFor("Send", substring = false)   // the quick look's own actions; the wall no longer shows the source
         }
-        fun ComposeUiTest.closed() = await("the quick look to close") { !shows("From Imgflip") }
+        fun ComposeUiTest.closed() = await("the quick look to close") { !shows("Send", substring = false) }
         peek()
         assertTrue(host.shared.isEmpty() && !shows("Report this sticker"), "a hold neither sends nor opens the page")
+        assertFalse(shows("From Imgflip"), "the quick look no longer shows the source")
         assertTrue(host.prefs.getBoolean("discover_peeked"))
         val rows = listOf("Send", "Save", "Like", WallText.MORE).map { top(it) }
         assertEquals(rows.sorted(), rows, "Send first, then the rest in this order")
