@@ -56,6 +56,7 @@ import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Tags
 import app.stickerdock.library.StickerFilter
 import app.stickerdock.library.StickerItem
+import app.stickerdock.library.StickerMonth
 import app.stickerdock.library.StickerWeek
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -172,6 +173,14 @@ internal fun ReactionHome(
         week = withContext(Dispatchers.Default) { WeeklyRecap.load(prefs, app.library, adult) }
     }
 
+    // Last month in stickers, in the first days of a month, until its X.
+    var month by remember { mutableStateOf<StickerMonth?>(null) }
+    var monthOpen by rememberSaveable { mutableStateOf<Int?>(null) }
+    if (FeatureReady.MONTH_RECAP) LaunchedEffect(adult) {
+        month = withContext(Dispatchers.Default) { MonthRecap.load(prefs, app.library, adult) }
+    }
+    monthOpen?.let { MonthRecapSheet(app, it) { monthOpen = null } }
+
     // All of them have answered: the grid opens on the right shelf at once instead of changing as they arrive.
     val loaded = recent != null && liked != null && newest != null && moving != null
     val counts = Triple(recent.orEmpty().size, liked.orEmpty().size, newest.orEmpty().size)
@@ -200,7 +209,7 @@ internal fun ReactionHome(
     val sections = homeSections(
         stickers = if (loaded) shelf != null else null, searching = term.isNotEmpty(), found = matches.isNotEmpty(),
         shelves = shelves.size, discover = app.discover.configured, week = week != null, packs = myPacks.isNotEmpty(),
-        whatsApp = !whatsAppClosed, hero = hero.isNotEmpty(),
+        whatsApp = !whatsAppClosed, hero = hero.isNotEmpty(), month = month != null,
     )
     // A tablet, or a phone held sideways.
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
@@ -278,6 +287,14 @@ internal fun ReactionHome(
                         WeekCard(app, shown, onClose = {
                             week = null
                             WeeklyRecap.close(prefs, app.library.nowMillis())
+                        }, Modifier.padding(gutter))
+                    }
+                }
+                HomeSection.MONTH -> month?.let { shown ->
+                    item("month") {
+                        MonthCard(shown, onOpen = { monthOpen = shown.month }, onClose = {
+                            month = null
+                            MonthRecap.close(prefs, shown.month)
                         }, Modifier.padding(gutter))
                     }
                 }
@@ -415,6 +432,21 @@ private fun WeekCard(app: AppModel, week: StickerWeek, onClose: () -> Unit, modi
             CloseCardButton(WeeklyRecap.CLOSE, sd.onAccentSoft, onClose)
         }
         QuickStickerGrid(app, week.top, Modifier.padding(end = Spacing.md), playing = 0)
+    }
+}
+
+/** Last month in two lines; a tap opens it with its picture. */
+@Composable
+private fun MonthCard(month: StickerMonth, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val sd = MaterialTheme.sd
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(sd.accentSoft)
+        .clickable(role = Role.Button, onClickLabel = "See your month", onClick = onOpen).padding(start = Spacing.md, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(MonthRecap.name(month.month) + " in stickers", style = MaterialTheme.typography.titleMedium, color = sd.onAccentSoft)
+            Text(MonthRecap.line(month) + ". See it and share it.", style = MaterialTheme.typography.bodySmall, color = sd.onAccentSoft.copy(alpha = 0.8f))
+        }
+        CloseCardButton(MonthRecap.CLOSE, sd.onAccentSoft, onClose)
     }
 }
 

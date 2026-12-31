@@ -64,7 +64,7 @@ object Formats {
     private val TIME = Regex("""[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|z|[+-]\d{2}(?::?\d{2})?)?""")
 
     /** Days since 1970-01-01 for a proleptic Gregorian date (Howard Hinnant's algorithm). */
-    private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
+    internal fun daysFromCivil(year: Int, month: Int, day: Int): Long {
         val y = (if (month <= 2) year - 1 else year).toLong()
         val era = (if (y >= 0) y else y - 399) / 400
         val yoe = y - era * 400

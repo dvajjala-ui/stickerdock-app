@@ -4,6 +4,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import app.stickerdock.core.AutoTags
+import app.stickerdock.core.LocalDates
 import app.stickerdock.core.Rating
 import app.stickerdock.core.Sha256
 import app.stickerdock.core.SoundFormat
@@ -153,6 +154,14 @@ data class PackAddResult(val added: List<String>, val skipped: Map<String, Strin
 /** A week of use for Home's recap: stickers used, stickers saved, and the most used ones. */
 data class StickerWeek(val used: Long, val added: Long, val top: List<StickerItem>)
 
+/**
+ * A calendar month of use (202612): how many stickers were [used], how often in all ([sends]), how many were saved, the
+ * day with the most uses (20261224) and the most used stickers. [sends] and [busiest] are null when they are not known.
+ */
+data class StickerMonth(val month: Int, val used: Int, val sends: Long?, val added: Int, val busiest: Int?, val top: List<StickerItem>)
+
+private class DayUse(val sticker: String, val day: Long, val n: Long)
+
 /** Library grid order. Search results keep their own relevance order. */
 enum class StickerSort(val label: String) { NEWEST("Newest"), USED("Most used"), OLDEST("Oldest"), NAME("A to Z") }
 
@@ -206,6 +215,7 @@ class Library(
         const val DELETED_BY_USER = "You deleted this sticker"
         const val DELETED_FOREVER = "You deleted this sticker for good"
         private const val DRAFT_FILE = "draft"
+        private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val RESET_RETENTION = 30L * 24 * 60 * 60 * 1000
 
         /** How many of the newest stickers a search looks through for near-misses (typos). */
@@ -570,7 +580,43 @@ class Library(
             if (s == null || s.vault == vault) emptyList() else q.packsContaining(id).executeAsList().filter { it.vault != vault }
         }.distinctBy { it.id }.map { it.toInfo(countOf(it.id)) }
 
-    fun markUsed(id: String) { q.markUsed(now(), id) }
+    fun markUsed(id: String) {
+        val stamp = now()
+        q.transaction {
+            q.markUsed(stamp, id)
+            // The vault is never counted by day, so taking a sticker out of it later tells nothing about before.
+            if (sticker(id)?.vault != false) return@transaction
+            val day = LocalDates.day(stamp).number.toLong()
+            q.countUseDay(id, day)
+            q.startUseDay(id, day)
+        }
+    }
+
+    /** The months a sticker was used in, newest first, as 202612. */
+    fun usedMonths(includeAdult: Boolean = false, limit: Int = 12): List<Int> =
+        q.usedMonths(if (includeAdult) 1L else 0L, limit.toLong()).executeAsList().map { it.toInt() }
+
+    /**
+     * What was used and saved in [month] (202612), for the month summary. The vault never counts, and deleted stickers
+     * are left out. [StickerMonth.sends] and the busiest day are null when some of the uses were not counted by day.
+     */
+    fun month(month: Int, includeAdult: Boolean = false, top: Int = 5): StickerMonth {
+        val adult = if (includeAdult) 1L else 0L
+        val uses = q.usesBetween(first = month * 100L, last = month * 100L + 99, includeAdult = adult).executeAsList()
+            .map { DayUse(it.sticker_id, it.day, it.n) }
+        val counted = uses.isNotEmpty() && uses.all { it.n > 0 }
+        val byDay = uses.groupBy { it.day }.mapValues { (_, rows) -> rows.sumOf { it.n } }
+        val ranked = uses.groupBy { it.sticker }.entries.sortedWith(
+            compareByDescending<Map.Entry<String, List<DayUse>>> { (_, rows) -> rows.sumOf { it.n } }
+                .thenByDescending { (_, rows) -> rows.size }.thenByDescending { (_, rows) -> rows.maxOf { it.day } }.thenBy { it.key })
+        // A day wider than the month on both sides, for any time zone; the phone's own calendar then decides.
+        val from = LocalDates.epochDay(month / 100, month % 100) - 1
+        val saved = q.savedBetween(from * DAY_MS, (from + 33) * DAY_MS, adult).executeAsList()
+            .count { LocalDates.day(it).number / 100 == month }
+        return StickerMonth(month, used = ranked.size, sends = if (counted) byDay.values.sum() else null, added = saved,
+            busiest = if (counted && byDay.size > 1) byDay.entries.sortedBy { it.key }.maxBy { it.value }.key.toInt() else null,
+            top = ranked.take(top).mapNotNull { sticker(it.key) })
+    }
 
     /** Soft delete; returns affected pack ids. A pack whose cover was deleted gets a new one (review A9). Call [undoDelete] to restore. */
     fun deleteStickers(ids: Collection<String>): Set<String> {

@@ -13,7 +13,15 @@ object LocalDates {
         val label: String get() = "$day ${MONTHS[month - 1].take(3)} $year"
         /** "December 2026" */
         val monthLabel: String get() = "${MONTHS[month - 1]} $year"
+        /** 20261223, which sorts by date */
+        val number: Int get() = (year * 100 + month) * 100 + day
     }
+
+    /** The day behind a [Day.number]; a month (202612) with [day] 1 is `of(202612 * 100 + 1)`. */
+    fun of(number: Int): Day = Day(number / 10_000, number / 100 % 100, number % 100)
+
+    /** Days from 1 January 1970 to the first of [month]. */
+    fun epochDay(year: Int, month: Int): Long = Formats.daysFromCivil(year, month, 1)
 
     fun day(epochMillis: Long, offsetMillis: Long = utcOffsetMillis(epochMillis)): Day {
         // Days to a Gregorian date (Howard Hinnant's algorithm), the reverse of the one in Formats.

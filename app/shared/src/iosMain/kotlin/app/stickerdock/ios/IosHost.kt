@@ -587,6 +587,13 @@ internal class IosHost(private val graph: IosGraph, private val presenter: Prese
         presenter.share(NSURL.fileURLWithPath(path))
     }
 
+    override fun sharePicture(png: ByteArray, name: String) {
+        val path = Dirs.freshTemp("send") + "/" + name
+        runCatching { Dirs.writeAtomically(path, png) }.onFailure { return showMessage("Couldn't prepare the picture. Try again.") }
+        graph.events.record("share", "share sheet opened for a picture")
+        presenter.share(NSURL.fileURLWithPath(path))
+    }
+
     override fun saveStickersToPhone(stickerIds: List<String>) {
         if (anyVault(stickerIds)) return showMessage("Private vault stickers stay on this phone")
         scope.launch {

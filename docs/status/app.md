@@ -27,6 +27,10 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - A second photo on a photo sticker, on both phones: over the first and under the words, dragged and sized by itself, whole with a white edge or
   without its background. It is kept with the sticker, so "Edit sticker" and a backup file have it too.
 - The packs a search found can be sorted: best match, newest, most stickers.
+- "Your month in stickers", on both phones: how many stickers were used and saved in a month, how often, the busiest day and the five used most,
+  with a picture to share the size of a status. It opens from Profile, and Home shows last month's card on the first seven days. All of it is counted on
+  the phone. The picture never has an 18+ sticker, and one from Discover only with its source named. Uses are counted by day from this build on: before
+  it only a sticker's last use was kept, so an older month says how many stickers, not how often.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
 
@@ -139,7 +143,7 @@ been seen on a real iPhone.
 
 ## Wanted, not built
 - New-pack notifications: the switch exists, nothing is sent. Hindi as the app's language.
-- A summary by month or year with a picture to share ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
+- A summary by year with a picture to share (the one by month is on the review branch) ([research/usage-insights-and-wrapped.md](../research/usage-insights-and-wrapped.md)).
 - Short pack codes, sorting the stickers a search found (they come page by page, so the backend must do it), a page per source (looked at on 30 Dec: about nine in ten stickers come from two sites, so it would only repeat Discover), round category pictures,
   `https` links that open the app ([research/stickerly-live-tour.md](../research/stickerly-live-tour.md), P1 and P2).
 - In the maker: editing a sticker again after restoring the online backup. The automatic cut-out is a

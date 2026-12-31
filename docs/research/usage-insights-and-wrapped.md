@@ -1,7 +1,7 @@
 # Usage insights and wrapped: recaps on the phone, ranks from counts
 
-**State, 25 Dec 2026:** the weekly card, rankings, "For you" and "Your sticker twins" are built; the monthly and
-yearly summary with a picture to share is not.
+**State, 31 Dec 2026:** the weekly card, rankings, "For you" and "Your sticker twins" are built. The monthly summary with a
+picture to share is built on the review branch; the yearly one is not.
 
 The owner asked on 9 Dec 2026 for "something like spotify montly / yearly wrap or dating or matches by stickers usage
 or like ranking of packs and stickers to understand their stickers usage and suggest similar stickers". The notes

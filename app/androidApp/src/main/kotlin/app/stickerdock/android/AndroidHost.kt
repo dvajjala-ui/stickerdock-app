@@ -689,6 +689,16 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
         shareUris(listOf(FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)))
     }
 
+    override fun sharePicture(png: ByteArray, name: String) {
+        val file = File(File(activity.cacheDir, "shared").apply { mkdirs() }, name)
+        runCatching { file.writeBytes(png) }.onFailure { return showMessage("Couldn't prepare the picture. Try again.") }
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = android.content.ClipData.newRawUri(null, uri)
+        graph.events.record("share", "share sheet opened for a picture")
+        openChooser(send, "Share picture")
+    }
+
     /**
      * Opens the share sheet through [ShareResults], which hears whether an app was picked; [usedIds] are the library
      * stickers to mark as used when one was. The app itself never opens a chat or sends anything.

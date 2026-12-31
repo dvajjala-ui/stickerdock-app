@@ -160,10 +160,20 @@ class DiscoverClient private constructor(internal val base: String, private val 
         client().get("$base/rest/v1/discover_packs") { parameter("select", "*"); parameter("id", "eq.$id") }
             .body<List<RemotePack>>().firstOrNull()
 
+    /** The published stickers among [ids]; one that was taken down is missing. */
+    internal suspend fun stickersByIds(ids: Collection<String>): List<RemoteSticker> {
+        val valid = ids.filter(::plainId).distinct()
+        if (valid.isEmpty()) return emptyList()
+        return client().get("$base/rest/v1/discover_stickers") {
+            parameter("select", "*"); parameter("id", "in.(${valid.joinToString(",")})"); parameter("rating", "eq.general")
+        }.body()
+    }
+
+    private fun plainId(id: String) =
+        StickerRules.validIdentifier(id) && id.none { c -> c.isWhitespace() || c == ',' || c == '(' || c == ')' }
+
     internal suspend fun packsByIds(ids: Collection<String>, includeAdult: Boolean): List<RemotePack> {
-        val valid = ids.filter {
-            StickerRules.validIdentifier(it) && it.none { c -> c.isWhitespace() || c == ',' || c == '(' || c == ')' }
-        }.distinct()
+        val valid = ids.filter(::plainId).distinct()
         return valid.chunked(80).flatMap { chunk ->
             client().get("$base/rest/v1/discover_packs") {
                 parameter("select", "*")

@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +88,7 @@ internal fun ProfileScreen(
     val whatsApp by app.host.whatsApp.collectAsState()
     val readyCount = whatsApp.targets.count { it.ready }
     var editingName by remember { mutableStateOf(false) }
+    var monthOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
@@ -125,6 +127,7 @@ internal fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, onOpenWhatsApp)
             ProfileRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Sparkle, onFindReply)
+            if (FeatureReady.MONTH_RECAP) ProfileRow(MonthRecap.TITLE, "What you used, and a picture to share", DockIcons.Heart) { monthOpen = true }
             if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
             ProfileRow("Settings", "Theme, backup, 18+", DockIcons.Settings, onOpenSettings)
             creatorPanel?.invoke()
@@ -134,6 +137,7 @@ internal fun ProfileScreen(
     }
 
     if (editingName) EditProfileDialog(app, onDismiss = { editingName = false })
+    if (monthOpen) MonthRecapSheet(app) { monthOpen = false }
 }
 
 /** The words of Profile's twins; tests read them from here. */

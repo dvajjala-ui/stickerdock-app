@@ -242,6 +242,8 @@ interface HostActions {
     fun shareStickers(stickerIds: List<String>) = showMessage("Sharing single stickers isn't available here yet")
     /** Send-first: shares one sticker's bytes (a fresh Discover download) with the sticker MIME, no pack needed. */
     fun shareStickerBytes(bytes: ByteArray) = showMessage("Sending isn't available here yet")
+    /** Opens the share sheet with a picture the app drew (the month summary). */
+    fun sharePicture(png: ByteArray, name: String) = showMessage("Sharing pictures isn't available here yet")
     /** Saves a pack as a `.wastickers` file where the user chooses (Sticker Maker and StickerDock open it). */
     fun savePackFile(packId: String) = showMessage("Saving pack files isn't available here yet")
     /** Copies stickers into the phone's gallery. */

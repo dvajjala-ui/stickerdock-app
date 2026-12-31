@@ -120,7 +120,7 @@ internal fun homeShelf(choice: HomeShelf?, recent: Int, liked: Int, newest: Int)
     }
 }
 
-internal enum class HomeSection { SEARCH, MOODS, HERO, REPLY, SHELVES, WAITING, STICKERS, RESULTS, START, DISCOVER, WEEK, PACKS, WHATSAPP }
+internal enum class HomeSection { SEARCH, MOODS, HERO, REPLY, SHELVES, WAITING, STICKERS, RESULTS, START, DISCOVER, WEEK, MONTH, PACKS, WHATSAPP }
 
 /**
  * Home's sections, top to bottom. [stickers] is null until the library has answered. [searching] is a typed word or a
@@ -130,7 +130,7 @@ internal enum class HomeSection { SEARCH, MOODS, HERO, REPLY, SHELVES, WAITING, 
  */
 internal fun homeSections(
     stickers: Boolean?, searching: Boolean, found: Boolean, shelves: Int, discover: Boolean, week: Boolean, packs: Boolean,
-    whatsApp: Boolean, hero: Boolean = false,
+    whatsApp: Boolean, hero: Boolean = false, month: Boolean = false,
 ): List<HomeSection> = buildList {
     add(HomeSection.SEARCH)
     add(HomeSection.MOODS)
@@ -148,6 +148,7 @@ internal fun homeSections(
             add(HomeSection.REPLY)
             if (shelves > 1) add(HomeSection.SHELVES)
             add(HomeSection.STICKERS)
+            if (month) add(HomeSection.MONTH)
             if (week) add(HomeSection.WEEK)
         }
         false -> {

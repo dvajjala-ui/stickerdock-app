@@ -101,6 +101,7 @@ import app.stickerdock.ui.PROFILE_PORTRAIT
 import app.stickerdock.ui.TwinText
 import app.stickerdock.ui.nextPortrait
 import app.stickerdock.ui.profilePortrait
+import app.stickerdock.ui.MonthRecap
 import app.stickerdock.ui.WeeklyRecap
 import app.stickerdock.ui.pickedWords
 import coil3.ImageLoader
@@ -697,6 +698,132 @@ class UiSnapshotTest {
             assertEquals((since + WeeklyRecap.WEEK_MS).toString(), host.prefs.getString(WeeklyRecap.KEY_SINCE))
             assertNull(host.prefs.getString(WeeklyRecap.KEY_SHOWN_AT))
         }
+    }
+
+    /** Owner, 9 Dec (TODO 13): Profile opens the month in stickers, and its picture goes out as large as a status. */
+    @Test fun profileOpensYourMonthAndSharesItsPicture() {
+        val library = libraryWith(emptyList())
+        // Real pictures, for they must be seen on the one that is shared: the most used is red, the others blue.
+        val ids = (1..4).map { i ->
+            val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(512, 512)
+            surface.canvas.clear(if (i == 3) 0xFFE02020.toInt() else 0xFF2020E0.toInt())
+            surface.canvas.drawRect(org.jetbrains.skia.Rect.makeXYWH(20f, 20f, 40f * i, 40f), org.jetbrains.skia.Paint().apply { color = -1 })
+            val webp = surface.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.WEBP, 90)!!.bytes
+            (library.addSticker(webp, Origin.IMPORT, label = "Month $i") as AddResult.Added).id
+        }
+        ids.forEach(library::markUsed); library.markUsed(ids[2])
+        val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
+        val discover = DiscoverClient.create("", "")
+        showStickerFiles()
+        clearLinkInbox()
+        runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
+            }
+            tab("Profile")
+            press(hasText(MonthRecap.TITLE) and hasClickAction())
+            awaitText("November 2023")
+            awaitText("You used 4 stickers 5 times")
+            awaitText("4 new stickers saved")
+            waitUntil(timeoutMillis = 10_000) {
+                val seen = onAllNodes(hasContentDescription("Month 3")).onFirst().captureToImage().asSkiaBitmap()
+                seen.getColor(seen.width / 2, seen.height / 2).let { (it shr 16 and 255) > 180 && (it and 255) < 90 }
+            }
+            waitForIdle()
+            shot("month-in-stickers")
+            press(hasText(MonthRecap.SHARE) and hasClickAction())
+            waitUntil(timeoutMillis = 20_000) { host.pictures.isNotEmpty() }
+        }
+        val (name, png) = host.pictures.single()
+        assertEquals("stickerdock-202311.png", name)
+        val picture = org.jetbrains.skia.Image.makeFromEncoded(png)
+        assertEquals(1080 to 1920, picture.width to picture.height)
+        File("build/ui-snapshots").mkdirs(); File("build/ui-snapshots/month-picture.png").writeBytes(png)
+        val pixels = org.jetbrains.skia.Bitmap.makeFromImage(picture)
+        fun count(which: (Int, Int, Int) -> Boolean) = (0 until 1920 step 8).sumOf { y -> (0 until 1080 step 8).count { x ->
+            pixels.getColor(x, y).let { which(it shr 16 and 255, it shr 8 and 255, it and 255) }
+        } }
+        listOf(4 to 4, 1079 to 4, 4 to 1919, 1079 to 1919).forEach { (x, y) ->
+            assertEquals(0xFF12130F.toInt(), pixels.getColor(x, y), "painted up to its edge at $x, $y")
+        }
+        assertTrue(count { r, g, b -> r > 200 && g > 230 && b in 60..150 } > 30, "the month is written on it")
+        assertTrue(count { r, g, b -> r > 180 && g < 90 && b < 90 } > 3_000, "the most used sticker is on it, large")
+        assertTrue(count { r, g, b -> r < 90 && g < 90 && b > 180 } > 500, "and the others")
+    }
+
+    /** Home shows last month's card in the first days of a month; a tap opens that month and the X puts the card away. */
+    @Test fun homeShowsLastMonthsCardUntilItsX() {
+        fun noon(month: Int, day: Int) = java.time.LocalDateTime.of(2023, month, day, 12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        var clock = noon(11, 20)
+        val library = libraryWith(emptyList(), now = { clock++ })
+        (1..4).map { i -> (library.addSticker(TestWebp.vp8(salt = i), Origin.IMPORT, label = "Card $i") as AddResult.Added).id }.forEach(library::markUsed)
+        clock = noon(12, 2)
+        val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
+        val discover = DiscoverClient.create("", "")
+        clearLinkInbox()
+        runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
+            }
+            scrollHome("month")
+            awaitText("November 2023 in stickers")
+            waitForIdle()
+            shot("month-card")
+            press(hasText("November 2023 in stickers") and hasClickAction())
+            awaitText(MonthRecap.TITLE)
+            awaitText("You used 4 stickers 4 times")
+        }
+        runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
+            }
+            scrollHome("month")
+            press(hasContentDescription(MonthRecap.CLOSE))
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("November 2023 in stickers")).fetchSemanticsNodes().isEmpty() }
+        }
+        assertEquals("202311", host.prefs.getString(MonthRecap.KEY_CLOSED))
+    }
+
+    /** The picture leaves the phone: a sticker from Discover stands on it with its source, or not at all, and 18+ never does. */
+    @Test fun theMonthPictureNamesSourcesAndLeavesOut18Plus() {
+        val library = libraryWith(emptyList())
+        fun add(salt: Int, label: String, origin: Origin = Origin.IMPORT, ref: String? = null, rating: Rating = Rating.GENERAL) =
+            library.markUsed((library.addSticker(TestWebp.vp8(salt = salt), origin, originRef = ref, label = label, rating = rating) as AddResult.Added).id)
+        add(1, "My own")
+        add(2, "Credited", Origin.DISCOVER, "remote-1")
+        add(3, "Taken down", Origin.DISCOVER, "remote-2")
+        add(4, "Grown up", rating = Rating.ADULT)
+        add(5, "Source unknown now", Origin.DISCOVER, "remote-3")
+        val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true); prefs.putBoolean(AppModel.KEY_ADULT, true) }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rest/v1/discover_stickers") { request ->
+            val query = request.requestURI.toString()
+            if ("remote-1" in query) asked += query
+            request.respond("application/json", if ("remote-1" !in query) "[]".encodeToByteArray() else
+                """[{"id":"remote-1","file_path":"1.webp","credit":{"site":"pinterest","url":"https://pin.example/1"}}]""".encodeToByteArray())
+        }
+        server.start()
+        try {
+            val discover = DiscoverClient.create("http://127.0.0.1:${server.address.port}", "dev")
+            clearLinkInbox()
+            runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = true) }
+                }
+                tab("Profile")
+                press(hasText(MonthRecap.TITLE) and hasClickAction())
+                awaitText("You used 5 stickers 5 times")
+                awaitText("From Pinterest")
+                awaitText(MonthRecap.LEFT_OUT)
+                assertTrue(onAllNodes(hasContentDescription("My own")).fetchSemanticsNodes().isNotEmpty())
+                assertTrue(onAllNodes(hasContentDescription("Credited")).fetchSemanticsNodes().isNotEmpty())
+                listOf("Taken down", "Grown up", "Source unknown now").forEach { onAllNodes(hasContentDescription(it)).assertCountEquals(0) }
+            }
+        } finally {
+            server.stop(0)
+        }
+        assertTrue(asked.isNotEmpty() && asked.all { "eq.general" in it }, asked.toString())
     }
 
     /** Sideways the tabs stand at the left and nothing sits under the stickers; upright they are back at the bottom. */
@@ -1358,7 +1485,7 @@ class UiSnapshotTest {
         }
     }
 
-    private fun libraryWith(fixtures: List<File>): Library {
+    private fun libraryWith(fixtures: List<File>, now: (() -> Long)? = null): Library {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
         StickerDatabase.Schema.create(driver)
         val dir = File("build/ui-snapshots/files").apply { deleteRecursively(); mkdirs() }
@@ -1369,7 +1496,7 @@ class UiSnapshotTest {
             override fun path(id: String) = File(dir, "$id.webp").absolutePath
         }
         var clock = 1_700_000_000_000
-        val lib = Library(StickerDatabase(driver), files, now = { clock++ }, newId = { UUID.randomUUID().toString() })
+        val lib = Library(StickerDatabase(driver), files, now = now ?: { clock++ }, newId = { UUID.randomUUID().toString() })
         val labels = listOf("Monday phir aa gaya", "Chai pe charcha", "Kya baat hai boss", "Mood kharab mat karo",
             "Aaj toh party banti hai", "Chill maar yaar", "Ye kya ho raha hai", "Office ke dukh")
         fixtures.forEachIndexed { i, f -> lib.addSticker(f.readBytes(), Origin.IMPORT, label = labels[i % labels.size]) as? AddResult.Added }
@@ -1400,6 +1527,8 @@ class UiSnapshotTest {
         override val replyShares = pendingReplies.receiveAsFlow()
         fun postReply(input: ReplyShare) { pendingReplies.trySend(input) }
         val sharedStickers = mutableListOf<String>()
+        val pictures = mutableListOf<Pair<String, ByteArray>>()
+        override fun sharePicture(png: ByteArray, name: String) { pictures += name to png }
         var imageImports = 0
             private set
         override fun shareStickers(stickerIds: List<String>) { sharedStickers.addAll(stickerIds) }

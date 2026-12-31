@@ -8,6 +8,7 @@ internal object FeatureReady {
     const val FIND_DUPLICATES = false
     const val TIDY_PACKS = false
     const val WEEKLY_RECAP = false
+    const val MONTH_RECAP = true
     const val PACK_HISTORY = false
     const val OTHER_APP_PACKS = false
     const val NEW_SYNC_SETUP = false

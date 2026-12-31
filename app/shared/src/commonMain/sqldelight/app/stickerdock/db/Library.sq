@@ -146,6 +146,16 @@ CREATE TABLE library_reset (
     expires_at INTEGER NOT NULL
 );
 
+-- How often each sticker was used, by day (20261231, on the phone's own clock), for the month summary. It stays on this
+-- phone. n = 0: used that day, but how often is not known, from before uses were counted by day.
+CREATE TABLE sticker_use (
+    sticker_id TEXT NOT NULL REFERENCES sticker(id) ON DELETE CASCADE,
+    day INTEGER NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (sticker_id, day)
+);
+CREATE INDEX sticker_use_day ON sticker_use(day);
+
 resetCandidates:
 SELECT id, sha256 FROM sticker WHERE deleted_at IS NULL AND vault = 0;
 
@@ -392,6 +402,28 @@ UPDATE sticker SET favorite = :favorite, updated_at = :now WHERE id = :id;
 
 markUsed:
 UPDATE sticker SET use_count = use_count + 1, last_used_at = :now WHERE id = :id;
+
+-- First this, then startUseDay. A day that began before uses were counted stays unknown (0).
+countUseDay:
+UPDATE sticker_use SET n = n + 1 WHERE sticker_id = :id AND day = :day AND n > 0;
+
+startUseDay:
+INSERT OR IGNORE INTO sticker_use(sticker_id, day, n) VALUES (:id, :day, 1);
+
+-- The uses from :first to :last, both days included. Library stickers only (no vault).
+usesBetween:
+SELECT u.sticker_id, u.day, u.n FROM sticker_use u JOIN sticker s ON s.id = u.sticker_id
+WHERE u.day >= :first AND u.day <= :last AND s.deleted_at IS NULL AND s.vault = 0 AND (:includeAdult = 1 OR s.rating = 'GENERAL');
+
+-- The months with a use in them (202612), newest first.
+usedMonths:
+SELECT DISTINCT u.day / 100 AS month FROM sticker_use u JOIN sticker s ON s.id = u.sticker_id
+WHERE s.deleted_at IS NULL AND s.vault = 0 AND (:includeAdult = 1 OR s.rating = 'GENERAL')
+ORDER BY month DESC LIMIT :limit;
+
+savedBetween:
+SELECT created_at FROM sticker
+WHERE deleted_at IS NULL AND created_at >= :from AND created_at <= :to AND vault = 0 AND (:includeAdult = 1 OR rating = 'GENERAL');
 
 softDeleteSticker:
 UPDATE sticker SET deleted_at = :now, updated_at = :now WHERE id = :id;

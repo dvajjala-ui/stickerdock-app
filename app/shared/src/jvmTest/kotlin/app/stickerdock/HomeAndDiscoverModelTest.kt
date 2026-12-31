@@ -52,6 +52,7 @@ class HomeAndDiscoverModelTest {
             HomeSection.STICKERS, HomeSection.PACKS,
             HomeSection.WHATSAPP), sections())
         assertEquals(HomeSection.WEEK, sections(week = true)[6], "the weekly recap follows the grid")
+        assertEquals(HomeSection.MONTH, homeSections(true, false, false, 3, true, false, true, true, true, month = true)[6], "so does last month")
         assertFalse(HomeSection.SHELVES in sections(shelves = 1), "one shelf needs no tabs")
     }
 
