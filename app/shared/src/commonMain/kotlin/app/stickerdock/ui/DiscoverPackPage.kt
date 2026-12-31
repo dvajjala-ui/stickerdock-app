@@ -55,7 +55,6 @@ import app.stickerdock.core.Formats
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
-import app.stickerdock.discover.SourceCredit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -193,10 +192,6 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
     val grid = rememberLazyGridState()
     val headerGone by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
     val shown = stickers
-    val credits = remember(shown) {
-        shown.orEmpty().mapNotNull { SourceCredit.from(it.credit) }
-            .distinctBy { "${it.editorialChannel.orEmpty()}|${it.name}".lowercase() }
-    }
     DiscoverPage(
         // The title sits in the header; the bar takes it over once the header has scrolled away.
         title = if (headerGone) current.title else "",
@@ -245,13 +240,6 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                     if (current.hasSound) Text(ListenText.PACK, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilmLine(current.film, onSearch)
                     current.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    if (credits.isNotEmpty()) {
-                        SourceCreditLine(credits.first())
-                        if (credits.size > 1) Text("and ${credits.size - 1} more ${if (credits.size == 2) "source" else "sources"}: " +
-                            credits.drop(1).take(4).joinToString(", ") { it.name },
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
                     when {
                         stickersFailed && shown == null -> LoadFailed({ attempt++ })
                         shown != null && shown.isEmpty() -> Text("This pack has no stickers right now.",

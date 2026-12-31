@@ -562,7 +562,8 @@ private fun HomeScreen(
             // The 18+ switch and the Settings gear live only on Profile now (owner, 12 Dec): the other tabs get a clean
             // title bar, Sticker.ly-style.
             if (tab == HomeTab.PROFILE) {
-                DockTopBar(title = "Profile") {
+                // No screen-name heading (owner: those aren't needed); the 18+ switch and Settings still live here.
+                DockTopBar(title = "") {
                     AdultSwitch(app.adultEnabled, onTurnOn = { askAge = true }, onTurnOff = { app.setAdult(false) })
                     IconButton(onOpenSettings) { Icon(DockIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurface) }
                 }
@@ -572,11 +573,14 @@ private fun HomeScreen(
             } else if (tab == HomeTab.DISCOVER && app.discover.configured) {
                 // Discover starts with its search field: a title over it only pushed the stickers down.
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
+            } else if (tab == HomeTab.MINE && app.vaultOpen) {
+                // The vault keeps its label: it says which space the person is in, not just the screen's name.
+                DockTopBar(title = "Private vault")
+            } else if (tab == HomeTab.MINE) {
+                // Mine needs no screen-name heading either; start below the status bar like Home.
+                Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
             } else {
-                DockTopBar(title = when {
-                    tab == HomeTab.MINE && app.vaultOpen -> "Private vault"
-                    else -> tab.title
-                })
+                DockTopBar(title = tab.title)
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },

@@ -39,7 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -81,6 +85,7 @@ private const val MOOD_POOL = 12
 /**
  * Home: search your stickers, pick a mood, or send from the ready row.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ReactionHome(
     app: AppModel,
@@ -98,6 +103,8 @@ internal fun ReactionHome(
     val typed = query.trim()
     val term = typed.ifEmpty { mood.orEmpty() }
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var searchFocused by remember { mutableStateOf(false) }
     // null until the library has answered. The start card is for an empty library, not for one that is still
     // loading: with an empty list as the first value it flashed on every start before the stickers arrived.
     val recent by remember(adult) { app.library.recentFlow(HOME_POOL, adult) }.collectAsState(null)
@@ -150,6 +157,8 @@ internal fun ReactionHome(
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(SLOW_LIBRARY_MS); slow = true }
     fun showEverything() { query = ""; mood = null; focus.clearFocus() }
+    // Back from a focused or active search lands on Home, not out of the app: drop the keyboard and the blinking cursor.
+    BackHandler(enabled = searchFocused || typed.isNotEmpty()) { keyboard?.hide(); query = ""; focus.clearFocus() }
 
     // A tablet, or a phone held sideways.
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
@@ -163,7 +172,8 @@ internal fun ReactionHome(
                     // Stays while the name above it scrolls away: searching is one tap from anywhere on Home.
                     Box(Modifier.background(MaterialTheme.colorScheme.background).padding(vertical = Spacing.xs)) {
                         SearchPill(query, { query = it; if (it.isNotBlank()) mood = null },
-                            "Search your stickers, try “arre yaar”", Modifier.padding(gutter), onSearch = { focus.clearFocus() })
+                            "Search your stickers, try “arre yaar”",
+                            Modifier.padding(gutter).onFocusChanged { searchFocused = it.isFocused }, onSearch = { focus.clearFocus() })
                     }
                 }
                 HomeSection.MOODS -> item("moods") {

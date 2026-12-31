@@ -61,7 +61,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.stickerdock.core.Rating
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.RemoteSticker
-import app.stickerdock.discover.SourceCredit
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 
@@ -167,7 +166,6 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     val liked by remember(app.library, current.id, current.sha256, rating) {
         app.library.discoverLikedFlow(current.id, current.sha256, rating)
     }.collectAsState(null)
-    val credit = remember(current.credit) { SourceCredit.from(current.credit) }
     val tags = remember(current.tags) { current.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS) }
     val grid = rememberLazyGridState()
     // After process recreation the scroll can be restored before the results arrive. Keep enough rows for that offset.
@@ -259,7 +257,6 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                         }
                     }
                     FilmLine(current.film, onSearch)
-                    SourceCreditLine(credit)
                     if (tags.isNotEmpty()) {
                         TextButton({ showTags = !showTags }, Modifier.heightIn(min = 48.dp)) {
                             Text(if (showTags) "Hide tags" else "Tags")

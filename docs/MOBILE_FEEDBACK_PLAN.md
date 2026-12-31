@@ -26,3 +26,14 @@ This plan follows the latest feedback in TODO.md. Work on the app branch stays s
 - Keep the saved-credit and confirmed-takedown branch separate until its backend contract and verification are ready.
 
 Research for navigation: https://developer.apple.com/design/human-interface-guidelines/tab-bars and https://m3.material.io/components/navigation-bar/guidelines .
+
+## Implemented on branch `feature/mobile-ux-cleanup` (1 Jan 2027)
+
+Not on `main` yet — the app only ships to a release with the owner's go.
+
+- **Source removed from the sticker and pack pages.** After the owner's 1 Jan rule change (the "a sticker shows its source" rule was taken out), the "Source: …" line is gone from the open-sticker page and the pack page. The attribution data still lives in the catalogue contract (database repo), so nothing is deleted — it is just no longer shown. Still to do next: the wall quick-look (`DiscoverWall` PeekCard) and the month-recap picture, then prune the now-unused `SourceCreditLine` / `creditLine` helpers.
+- **No screen-name headings.** The "Profile" and "Mine" titles are gone (Home and Discover already had none); Profile keeps its 18+ switch and Settings, and the private vault keeps its "Private vault" label.
+- **Home search no longer exits the app.** With the search field focused (or a term typed), Back drops the keyboard and the blinking cursor and stays on Home, instead of the second Back leaving the app. Mirrors Discover's existing handling.
+- **Palette / grid / profile-card options:** see [palette-options.html](research/palette-options.html) — three light+dark palettes, a 2dp-vs-8dp grid comparison, and profile-card ideas, for the owner to pick before any theme change. Current colours live in `ui/Theme.kt`; the active-tab shape is `DockTab` in `ui/Brand.kt`.
+
+Still owner decisions (not touched): palette choice, app name/logo, Home big redesign, landing screen, the empty profile-card right side.

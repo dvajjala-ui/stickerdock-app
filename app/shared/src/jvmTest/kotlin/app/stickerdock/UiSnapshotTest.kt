@@ -265,7 +265,8 @@ class UiSnapshotTest {
             tap("Open vault")
             onAllNodes(hasText("Private vault")).onFirst().assertIsDisplayed()
             tap("Close vault")
-            onAllNodes(hasText("Mine") and !hasClickAction()).onFirst().assertIsDisplayed()
+            // The vault's heading is gone once it is closed; the Mine screen itself carries no screen-name heading now.
+            onAllNodes(hasText("Private vault") and !hasClickAction()).assertCountEquals(0)
         }
     }
 

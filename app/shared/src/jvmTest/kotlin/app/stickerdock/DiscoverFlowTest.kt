@@ -440,10 +440,10 @@ class DiscoverFlowTest {
         }
         inMenu("All").onFirst().performClick()
         await("the type menu to close") { !shows("Still", substring = false) }
-        // The pack's page: title, count and motion, credit, the one action, and more like it.
+        // The pack's page: title, count and motion, the one action, and more like it. The source is no longer shown.
         openPack("Big feelings")
         assertTrue(shows("3 stickers · Still · Office"))
-        assertTrue(shows("Source: Imgflip"))
+        assertFalse(shows("Source: Imgflip"), "the pack page no longer shows the source")
         assertTrue(shows("Add to WhatsApp") && shows("Save only"))
         waitFor("More like this")
         assertTrue(shows("Office hours"), "related packs fall back to the same category")
@@ -460,7 +460,7 @@ class DiscoverFlowTest {
         waitFor("Sticker", substring = false)   // the page's own bar title
         assertTrue(shows("Sticker 1") && shows("Send", substring = false) && shows("Save", substring = false))
         assertFalse(shows("Still · Office"))
-        assertTrue(shows("Source: Imgflip"))
+        assertFalse(shows("Source: Imgflip"), "the source is off the sticker page")
         assertFalse(shows("#office") || shows("#monday"))
         tap("Tags", substring = false)
         assertTrue(shows("#office") && shows("#monday"))
