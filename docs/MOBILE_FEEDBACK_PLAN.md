@@ -3,7 +3,7 @@
 This plan follows the latest feedback in TODO.md. Work on the app branch stays separate from the docs-only main push.
 
 ## 1. Sticker details and menus
-- Reduce the detail page’s metadata and make sticker captions secondary. Keep source credit visible, with Report in the sticker menu.
+- Reduce the detail page’s metadata and make sticker captions secondary. Keep Report in the sticker menu.
 - Anchor overflow menus to their own buttons. Collapse tags while keeping tag searches, sound controls, Save, Send, and Likes reachable.
 - Verify narrow, wide, light, dark, accessibility, and related-sticker navigation before considering this complete.
 

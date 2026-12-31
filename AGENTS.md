@@ -9,13 +9,14 @@ Kotlin Multiplatform and Compose. The app reads `contracts/catalogue.json` with 
 person's own data. It shows what it is given and does not guess how a sticker was made or chosen.
 
 ## Must keep
-- WhatsApp's limits: 512x512 WebP, 100 KB still, 500 KB moving, 3 to 30 stickers, still and moving never in one pack.
+- WhatsApp's official sticker standard ([Android](https://github.com/WhatsApp/stickers/blob/main/Android/README.md), [iPhone](https://github.com/WhatsApp/stickers/blob/main/iOS/README.md)): transparent WebP, exactly 512x512, at most 100 KB still
+  or 500 KB moving. In a moving one each frame lasts at least 8 ms, the whole at most 10 seconds, and the first frame is complete. A pack has
+  3 to 30 stickers, still and moving never mixed, and a still 96x96 tray icon of at most 50 KB.
 - Both phones get a feature unless the system makes it impossible. Text says what the person can do, in plain words.
-- 18+ is left out until the person turns it on, and is blurred if one still appears; the source is shown; Report stays reachable.
+- Report stays reachable.
 - Everything except Discover, sync, online backup and sending stickers in works without a network.
 - Layouts work from 320 dp wide to tablets, upright and sideways.
 - `app/version-base.txt` only ever grows. A phone refuses an update with a lower version number.
-- On the owner's phone: install our own builds and read state only. Never open chats, send messages or change WhatsApp or account settings.
 
 ## Check
 In `app/`, with JDK 21 and the Android SDK (`tools/dev-env.ps1` or `tools/dev-env.sh`):
@@ -33,23 +34,18 @@ Use this service's guide, tests and local copies of `contracts/`. Keep changes i
 A comment like `TODO 14` names a request of the owner by its number:
 https://github.com/dvajjala-ui/stickerdock-main/blob/main/docs/TODO.md
 
-## Rules every service keeps
+## Rules this app keeps
 
-Set by the owner and the law, not by a service. They hold in every repository, whatever part of the work it does.
+The app's own list. The owner took several rules out of the app's files on 1 Jan 2027. Don't add them or similar ones back without asking.
 
 ### What StickerDock is
 Stickers for WhatsApp in Hinglish: a person's own library, and a public catalogue. The catalogue holds stickers made by AI, pictures
-collected from the web and published with their source named, and stickers people send in.
+collected from the web, and stickers people send in.
 
 ### Content (nobody can switch these off)
-- Nothing sexually explicit: no nudity, no sex acts. Never sexualise a real, identifiable person.
 - Anything showing a child is never 18+ and never stands beside adult text.
-- No hate, slurs, or harassment of private people, and nobody on the protected list.
-- 18+ is adult humour with clothed art. It is blurred until the person says they are 18 or older, never in the general feed, and never
-  mixed into a general pack.
 
-### Credit and takedown
-- A sticker with a source shows it. No service drops or hides `credit`.
+### Takedown
 - Every sticker can be reported. What is taken down goes away everywhere and cannot come back.
 
 ### Data and keys

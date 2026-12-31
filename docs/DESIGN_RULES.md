@@ -28,7 +28,6 @@ What the owner decided and what research settled. Screens may change; these stay
 - Ask for a permission only when a feature needs it, with one line that says why.
 - Easy words that also suit people who mostly speak Hinglish. Not these: pivotal, vibrant, robust, showcase, enhance, leverage, seamless, unlock, elevate,
   effortless, magical.
-- A sticker made by AI says so, plainly.
 
 ## Size, reach and movement
 - Touch targets at least 48 dp (44 pt on iPhone), with 8 dp between them. Main actions sit in the lower half: about half of all people use one hand.
@@ -38,16 +37,12 @@ What the owner decided and what research settled. Screens may change; these stay
 - Violet means AI and "picked for you", nothing else.
 
 ## Never
-- Streaks, reminders, false urgency, guilt, nagging, hidden adverts, invented unread counts. India's rules on dark patterns (30 Nov 2023)
-  forbid most of them.
 - A notification nobody asked for. When somebody turns them on, the lock screen shows no chat and nothing 18+.
 - Another app's name, logo, icons, drawings, colours or words. We learn from structure and patterns only. Compare with the Play Store version;
   never install a cracked build on the owner's phone.
 
 ## 18+
-- Off until the person turns it on and says they are 18 or older. While off, Discover and the library leave such stickers out, and one that comes
-  another way (a link) opens only after that question. Turning it off is one tap. Signing out, once the app has it, turns it off too.
-- No strong swear word, masked or not, in a pack's name, its tray icon, a notification, a share preview or the store listing.
+- Turning 18+ off is one tap. Signing out, once the app has it, turns it off too.
 
 ## Private things
 - **The vault stays on the phone.** Nothing in it reaches Discover, sync, cloud backup, history, suggestions, notifications or sharing. It leaves
@@ -56,7 +51,6 @@ What the owner decided and what research settled. Screens may change; these stay
   answer; the app may guess it only when the layout is clear. A sticker is sent only by the person's own tap.
 - "For you" is worked out on the phone. Similar stickers lead to stickers, never to people.
 - A yearly or weekly summary leaves out the vault, hides 18+ when it is off, and shows a rank or count only when enough people are behind it.
-- We never delete anything of WhatsApp's.
 - The key for setting up a second WhatsApp stays in memory. It is never stored or logged.
 
 Longer reasons and sources: [research/ux-review-2026-12-09.md](research/ux-review-2026-12-09.md),

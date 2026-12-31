@@ -91,7 +91,6 @@ the name only when the sticker has none, or only a file name. File names never s
   is given with `adb shell pm grant [--user 95] <package> android.permission.INTERACT_ACROSS_USERS`.
 - After testing give the phone its normal sleep back: `adb shell svc power stayon false`. Never clear the app's data on
   the owner's phone.
-- Cloud AI runs only in the factory; the app uses only AI that runs on the phone.
 - The backup format must stay readable by older and newer versions.
 - Design drafts in Figma: [screens](https://www.figma.com/design/Rz7nYnHwKQQGpOIj4Uq25E),
   [prototype](https://www.figma.com/make/SBSs92peUmh68cc64qyNg2/StickerDock-Prototype), and

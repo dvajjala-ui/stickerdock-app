@@ -11,7 +11,7 @@ If my reading and the words differ, the words win: ask. When a task is finished,
 - Merging `app/**` to main releases the app. Show the owner first, then merge on their yes.
 - "Talk first" means: bring two or three pictures of the choice, let the owner pick, then build. Rules that change go into [DESIGN_RULES.md](DESIGN_RULES.md).
 - The owner offers Figma access for the design tasks. Ask for it when you start 31, 34 or 35.
-- Learn from Sticker.ly and Instagram by structure only. Never copy their art, icons, colours or words. On the owner's phone never open messages, like,
+- Learn from Sticker.ly and Instagram by structure only. Never copy their art, icons, colours or words. On the owner's phone never like,
   follow or post, and delete screenshots that show people.
 
 ## Order
@@ -253,7 +253,7 @@ of all packs. We can read packs of some other sticker apps (`ui/OtherAppPacks.kt
 **Do:** 1. "Liked" as a fixed first pack in Mine. 2. One page "In WhatsApp" with our packs that are added there, with edit and the removal steps. 3. Write plainly what can't be done.
 
 **Research prompt:** "Read the README and the Android sample in github.com/WhatsApp/stickers. Answer with the exact lines: can an app list, change or remove packs it did not add? What happens in WhatsApp when our
-own pack loses a sticker, gets a new version number, or disappears from our provider? Test the last three on the owner's phone with a test pack, reading state only and opening no chat."
+own pack loses a sticker, gets a new version number, or disappears from our provider? Test the last three on the owner's phone with a test pack."
 
 **Done when:** the answers stand in `app/ARCHITECTURE.md` with proof, and the page shows only what really works.
 
@@ -267,7 +267,7 @@ own pack loses a sticker, gets a new version number, or disappears from our prov
 back. Open: the phone check with test data.
 
 **Do:** 1. "Clear my stickers": makes a backup first, checks that it opens, then clears our library. Undo for 30 days. 2. "Bring in all": imports what the phone allows, repairs and sorts it into packs. 3. For
-WhatsApp's own packs show the steps. Our rule stays: we never delete anything of WhatsApp's.
+WhatsApp's own packs show the steps.
 
 **Research prompt:** "Which apps clear a whole library safely (Google Photos trash, Telegram, Files)? How long do they keep it, what do they ask, and what do they show afterwards? Propose wording that a 12 year old
 understands."

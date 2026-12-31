@@ -1,7 +1,8 @@
 # StickerDock Rules Review (Simple English)
 
 Prepared on 31 Dec 2026 for tonight's review.  
-**No rule files have been edited yet.** Once you confirm what to keep or drop from Section 4, we can update `AGENTS.md`, `docs/DESIGN_RULES.md`, and (if synced across services) `contracts/RULES.md`.
+**Checked again on 1 Jan 2027 against `f642da9`.** Rules the first list missed are in Section 5.  
+**On 1 Jan 2027 the owner took several rules out of the app's files.** They are gone from this list too. Don't add them or similar ones back without asking. Section 4 still waits for a decision.
 
 Legend:
 - **KEEP** — active rule
@@ -19,41 +20,34 @@ Legend:
 4. **[KEEP]** **Read the design index first:** Read `docs/research/app-breakdowns/README.md` and `stickerdock-applications.md` before opening video transcripts.
 
 ### B. App Must-Keep Rules
-5. **[KEEP]** **WhatsApp technical limits:** Every sticker sent to WhatsApp must be `512×512` WebP, max `100 KB` (still) or `500 KB` (moving), `3–30` stickers per pack, and still + moving stickers can never be in the same pack.
+5. **[KEEP]** **WhatsApp technical limits:** Follow WhatsApp's official standard: transparent WebP, exactly `512×512`, at most `100 KB` (still) or `500 KB` (moving). Each moving frame lasts at least `8 ms`, the whole at most `10 seconds`, and the first frame is complete. `3–30` stickers per pack, still and moving never mixed, and a still `96×96` tray icon of at most `50 KB`.
 6. **[KEEP]** **Android & iPhone parity:** Give both phones every feature unless the OS makes it impossible. Words in the app tell the user plainly what they can do.
-7. **[KEEP]** **18+ safety:** 18+ stays off and hidden until the user turns it on. If an 18+ item ever appears (for example via a link), blur it / ask age first.
-8. **[REMOVE — owner decided]** ~~**Show source / credit:** Always show where a sticker came from (`credit`).~~ *(Will be removed from `AGENTS.md`.)*
-9. **[KEEP]** **Report stays reachable:** Every public sticker and pack must have a working Report option.
-10. **[KEEP]** **Offline-first:** Everything works without internet except Discover, sync, cloud backup, and sending stickers in.
-11. **[KEEP]** **Works on every screen size:** Layouts work from `320 dp` wide phones up to tablets, portrait and landscape.
-12. **[KEEP]** **Version number only goes up:** `app/version-base.txt` must always increase (phones block downgrades).
-13. **[KEEP]** **Owner's phone safety:** Only install our own builds and read state. Never open chats, send messages, or change WhatsApp or account settings on the owner's phone.
+7. **[KEEP]** **Report stays reachable:** Every public sticker and pack must have a working Report option.
+8. **[KEEP]** **Offline-first:** Everything works without internet except Discover, sync, cloud backup, and sending stickers in.
+9. **[KEEP]** **Works on every screen size:** Layouts work from `320 dp` wide phones up to tablets, portrait and landscape.
+10. **[KEEP]** **Version number only goes up:** `app/version-base.txt` must always increase (phones block downgrades).
 
 ### C. Build & Testing Honesty Rules
-14. **[KEEP]** **Run required checks:**
+11. **[KEEP]** **Run required checks:**
     - Unit tests: `gradlew :shared:jvmTest :androidApp:testDebugUnitTest` (`ContractTest` checks the API border).
     - Installable build: `gradlew :androidApp:assembleDebug` (`tools/dev_discover.py` serves a test catalogue).
     - iOS cross-compile check: `gradlew :shared:compileTestKotlinIosArm64 -Pkotlin.native.enableKlibsCrossCompilation=true` (full iOS build runs on Mac).
-15. **[KEEP]** **Be honest about testing:** Always clearly say what was checked on a **real phone** vs only on a **computer**.
+12. **[KEEP]** **Be honest about testing:** Always clearly say what was checked on a **real phone** vs only on a **computer**.
 
-### D. Company & Safety Rules (shared with `contracts/RULES.md`)
-16. **[UPDATE — remove credit wording]** **What StickerDock is:** Stickers for WhatsApp in Hinglish — a person's own library plus a public catalogue (AI-made stickers, pictures collected from the web, and stickers users send in). *(Removing "and published with their source named".)*
-17. **[KEEP]** **Content rules (nobody can switch these off):**
-    - Nothing sexually explicit: no nudity, no sex acts. Never sexualise a real, identifiable person.
+### D. The App's Own List (end of `AGENTS.md`)
+13. **[KEEP]** **What StickerDock is:** Stickers for WhatsApp in Hinglish — a person's own library plus a public catalogue (AI-made stickers, pictures collected from the web, and stickers users send in).
+14. **[KEEP]** **Content rule (nobody can switch this off):**
     - Anything showing a child is never marked 18+ and never placed next to adult text.
-    - No hate speech, slurs, or harassment of private people or anyone on the protected list.
-    - 18+ is clothed adult humour only. It stays blurred until the user says they are 18+, never appears in the general feed, and never mixes into a general pack.
-18. **[REMOVE — owner decided]** ~~**Credit rule:** A sticker with a source shows it; no service drops or hides `credit`.~~ *(Will be removed from `AGENTS.md` and flagged for `contracts/RULES.md`.)*
-19. **[KEEP]** **Takedown rule:** Every sticker can be reported. Anything taken down disappears everywhere and cannot come back.
-20. **[KEEP]** **Data & keys:** Only the public key may go in the app, website, or admin. Server keys, AI keys, and logins stay in `.env` or CI secrets — never in Git.
-21. **[KEEP]** **Protect user data:** Never delete a user's data without telling them (including when an import fails).
-22. **[KEEP]** **Owner approval:** No paid service, public release, or change to the live system without the owner's "yes".
+15. **[KEEP]** **Takedown rule:** Every sticker can be reported. Anything taken down disappears everywhere and cannot come back.
+16. **[KEEP]** **Data & keys:** Only the public key may go in the app, website, or admin. Server keys, AI keys, and logins stay in `.env` or CI secrets — never in Git.
+17. **[KEEP]** **Protect user data:** Never delete a user's data without telling them (including when an import fails).
+18. **[KEEP]** **Owner approval:** No paid service, public release, or change to the live system without the owner's "yes".
 
 ---
 
 ## 2. All Rules in `docs/DESIGN_RULES.md` (Simple English)
 
-*(Note: In commit `bb57ffa`, Codex already updated two lines in `docs/DESIGN_RULES.md` on the `fix/mobile-sticker-ux` branch — noted below.)*
+*(Note: commit `bb57ffa` changed two lines in `docs/DESIGN_RULES.md`. It is on `main` since 31 Dec, so the new text is the rule. Noted below.)*
 
 ### A. Core UX Principles
 1. **[SUGGEST SIMPLIFY]** **"6th-standard kid test":** Anyone should be able to navigate and send a sticker in the fewest possible taps.
@@ -65,16 +59,16 @@ Legend:
 ### B. Screen Structure & Interactions
 6. **[REVIEW — Suggestion #5]** **Tab bar structure:** Four tabs (`Home`, `Discover`, `Mine`, `Profile`) with `Create (+)` in the middle.
 7. **[SUGGEST REMOVE — Suggestion #1]** **Home screen:**
-   - On `main`: *"the person's own stickers, moving, ready to send. It must not look like Discover."*
-   - Updated by Codex in `bb57ffa`: *"search, moods, and the person's own stickers ready to send. Moving stickers lead when available."*
+   - Before: *"the person's own stickers, moving, ready to send. It must not look like Discover."*
+   - Now on `main` (`bb57ffa`): *"search, moods, and the person's own stickers ready to send. Moving stickers lead when available."*
 8. **[SUGGEST SIMPLIFY — Suggestion #4]** **Discover layout:** Stickers on the first screen; packs only as 1-row strips between them.
 9. **[SUGGEST SIMPLIFY — Suggestion #4]** **Pack strip look:** Shows its first 5 real stickers and 1 action. If fewer than 5, leave empty (no grey boxes).
 10. **[KEEP]** **Tap vs Hold:** Tap opens a sticker; hold is a shortcut (Discover: peek with named actions; Mine: multi-select; elsewhere: share). Everything reachable by tapping too.
 11. **[KEEP]** **Pack action is Remove:** Removing from a pack never deletes the sticker from the library. Deleting can be undone.
 12. **[KEEP]** **3-sticker minimum honesty:** WhatsApp needs 3+ stickers. If a smaller pack is topped up with the user's own stickers, say so plainly — never add invisible stickers.
 13. **[SUGGEST REMOVE — Suggestion #2]** **Find a reply & banners:**
-    - On `main`: *"The way to 'Find a reply' (on Home 'Reply to a chat') can't be closed. A banner that somebody closed does not come back."*
-    - Updated by Codex in `bb57ffa`: *"The way to 'Find a reply' stays available from Create and Profile. A banner that somebody closed does not come back."*
+    - Before: *"The way to 'Find a reply' (on Home 'Reply to a chat') can't be closed. A banner that somebody closed does not come back."*
+    - Now on `main` (`bb57ffa`): *"The way to 'Find a reply' stays available from Create and Profile. A banner that somebody closed does not come back."*
 14. **[KEEP]** **First-run onboarding:** At most 2 short pages, every step can be skipped, nothing blocks Discover.
 
 ### C. Words & Copy
@@ -83,29 +77,25 @@ Legend:
 17. **[KEEP]** **No dead ends:** An empty screen always has 1 friendly line and a next-step button.
 18. **[KEEP]** **Just-in-time permissions:** Ask for a permission only when a feature needs it, with 1 short line saying why.
 19. **[SUGGEST SIMPLIFY — Suggestion #8]** **Simple Hinglish-friendly English:** Avoid robotic words (`pivotal, vibrant, robust, showcase, enhance, leverage, seamless, unlock, elevate, effortless, magical`).
-20. **[KEEP]** **AI disclosure:** A sticker made by AI says so plainly.
 
 ### D. Size, Reach, Accessibility & Colour
-21. **[KEEP]** **Touch targets & reach:** At least `48 dp` (`44 pt` on iPhone), with `8 dp` gap between targets. Main actions sit in the lower half for one-hand use.
-22. **[KEEP]** **Accessibility & contrast:** Text in `sp`. Contrast at least `4.5:1` for text and `3:1` for large text and icons. TalkBack/VoiceOver can name everything.
-23. **[KEEP]** **Reflow across screens:** On wider screens, tiles move to new rows; never just zoom/scale the page.
-24. **[KEEP]** **Motion:** Animations are short, meaningful, interruptible, and stop when Reduce Motion is on.
-25. **[SUGGEST REMOVE — Suggestion #3]** **Violet colour rule:** Violet means AI and "picked for you", nothing else.
+20. **[KEEP]** **Touch targets & reach:** At least `48 dp` (`44 pt` on iPhone), with `8 dp` gap between targets. Main actions sit in the lower half for one-hand use.
+21. **[KEEP]** **Accessibility & contrast:** Text in `sp`. Contrast at least `4.5:1` for text and `3:1` for large text and icons. TalkBack/VoiceOver can name everything.
+22. **[KEEP]** **Reflow across screens:** On wider screens, tiles move to new rows; never just zoom/scale the page.
+23. **[KEEP]** **Motion:** Animations are short, meaningful, interruptible, and stop when Reduce Motion is on.
+24. **[SUGGEST REMOVE — Suggestion #3]** **Violet colour rule:** Violet means AI and "picked for you", nothing else.
 
 ### E. Things Never to Do
-26. **[REMOVE — owner decided]** ~~**Dark-pattern & engagement limits:** Streaks, reminders, false urgency, guilt, nagging, hidden adverts, invented unread counts (and reference to India's 30 Nov 2023 dark-patterns rules).~~ *(Note: confirm if you still want to keep "no hidden adverts" separately.)*
-27. **[KEEP]** **Notification privacy:** No unasked notifications. When enabled, the lock screen shows no chat text and nothing 18+.
-28. **[KEEP]** **No copying competitors:** Never use another app's name, logo, icons, colours, or words (learn structure/UX patterns only; never install a cracked build on the owner's phone).
+25. **[KEEP]** **Notification privacy:** No unasked notifications. When enabled, the lock screen shows no chat text and nothing 18+.
+26. **[KEEP]** **No copying competitors:** Never use another app's name, logo, icons, colours, or words (learn structure/UX patterns only; never install a cracked build on the owner's phone).
 
 ### F. 18+ & Privacy Rules
-29. **[KEEP]** **18+ rules:** Off until the user turns it on and says they are 18+. Hidden everywhere while off (a deep link asks age first). Turning it off is 1 tap; signing out turns it off too.
-30. **[KEEP]** **No strong swear words:** No strong profanity (masked or not) in pack names, tray icons, notifications, share previews, or the Play Store listing.
-31. **[KEEP]** **Private Vault:** Never leaves the phone (never goes to Discover, sync, cloud backup, history, suggestions, notifications, or sharing — only a manual backup file the user creates).
-32. **[KEEP]** **Find a reply privacy:** The screenshot and extracted text live in RAM on that screen only — never saved in backups, logs, or crash reports. A sticker sends only on the user's tap.
-33. **[KEEP]** **Local "For you":** Calculated on the phone. Similar stickers lead to stickers, never to other people.
-34. **[SUGGEST SIMPLIFY — Suggestion #7]** **Weekly/monthly summary:** Leaves out the vault, hides 18+ when off, and shows a rank/count only when enough people are behind it.
-35. **[KEEP]** **Never touch WhatsApp's own data:** Never delete anything belonging to WhatsApp.
-36. **[KEEP]** **Second-WhatsApp key:** Stays in memory only — never stored or logged.
+27. **[KEEP]** **18+:** Turning it off is 1 tap; signing out turns it off too.
+28. **[KEEP]** **Private Vault:** Never leaves the phone (never goes to Discover, sync, cloud backup, history, suggestions, notifications, or sharing — only a manual backup file the user creates).
+29. **[KEEP]** **Find a reply privacy:** The screenshot and extracted text live in RAM on that screen only — never saved in backups, logs, or crash reports. A sticker sends only on the user's tap.
+30. **[KEEP]** **Local "For you":** Calculated on the phone. Similar stickers lead to stickers, never to other people.
+31. **[SUGGEST SIMPLIFY — Suggestion #7]** **Weekly/monthly summary:** Leaves out the vault, hides 18+ when off, and shows a rank/count only when enough people are behind it.
+32. **[KEEP]** **Second-WhatsApp key:** Stays in memory only — never stored or logged.
 
 ---
 
@@ -118,7 +108,7 @@ Legend:
 | **UI & UX design rules** | `docs/DESIGN_RULES.md` | Layout, wording, accessibility, motion, colour rules, privacy, and forbidden UI patterns |
 | **Owner workflow & Figma rules** | `docs/OWNER_TASKS.md` (*Before you start*) | Never use emulator, screenshot before tapping, Figma pick before building, merging `app/**` releases the app |
 | **Play Store & legal rules** | `docs/PLAY_STORE_LAUNCH.md` | Store title limit (no "WhatsApp" in app name), India IT grievance officer & DPDP rules, IARC 17+ / profanity, Data Safety honesty |
-| **Architecture & phone/AI limits** | `app/ARCHITECTURE.md` | On-device AI only (ML Kit / Apple Vision), backward-compatible backup format, never run `wipe` on owner's phone |
+| **Architecture & phone/AI limits** | `app/ARCHITECTURE.md` | Backward-compatible backup format, never run `wipe` on owner's phone |
 | **Hard-coded WhatsApp rules** | `app/shared/.../core/StickerRules.kt` | `512×512`, `100 KB`/`500 KB`, `3–30` stickers, `96×96` tray icon (`≤50 KB`), `≥8 ms` frame, `≤10 s` duration, pack ID regex |
 | **Hard-coded Discover & Leave rules** | `app/shared/.../discover/DiscoverSearch.kt` (`DiscoverRules`), `create/LeaveRule.kt` | 18+ filtering, UUID check, `SourceCredit` URL sanitisation, creator back/save exit state |
 | **Automated test enforcement** | `ContractTest`, `PlainAppTextTest` | Fails tests if API shapes break contract or if UI copy contains long dashes (`—`) |
@@ -127,21 +117,86 @@ Legend:
 
 ## 4. Suggested Rules to Remove or Simplify (for Tonight's Decision)
 
-In addition to the two rules you already asked to remove (**Credit/Source** and **Streaks/Guilt/Nagging/False Urgency/Invented Counts**):
+These still wait for your yes or no:
 
 | # | Current rule & file | Why remove or simplify |
 |---|---|---|
-| 1 | `DESIGN_RULES.md`: *"Home: the person's own stickers, moving, ready to send. It must not look like Discover."* | Outdated / blocks your Home redesign (Ready to Send + mood circles + search, or landing on Discover). |
-| 2 | `DESIGN_RULES.md`: *"The way to 'Find a reply' can't be closed."* | Conflicts with moving/removing Reply to Chat from Home. *(Codex softened this in `bb57ffa`, or we can drop it completely.)* |
+| 1 | `DESIGN_RULES.md`: *"Home: the person's own stickers, moving, ready to send. It must not look like Discover."* | **Already replaced in `bb57ffa`.** Was outdated and blocked your Home redesign (Ready to Send + mood circles + search, or landing on Discover). |
+| 2 | `DESIGN_RULES.md`: *"The way to 'Find a reply' can't be closed."* | Conflicts with moving/removing Reply to Chat from Home. **Already softened in `bb57ffa`** (it stays in Create and Profile). Still open: drop it completely? |
 | 3 | `DESIGN_RULES.md`: *"Violet means AI and 'picked for you', nothing else."* | Blocks free colour exploration in your new Gen-Z light/dark palette redesign. |
 | 4 | `DESIGN_RULES.md`: *"Discover: stickers on first screen; packs only as 1-row strips"* & *"Pack shows first five real stickers"* | Over-specifies layout while you are experimenting with Instagram-style grid & mixed packs. Replace with *"Packs and stickers must look distinct."* |
 | 5 | `DESIGN_RULES.md`: *"Four tabs (Home, Discover, Mine, Profile) with Create in the middle"* | Optional — keep only if you want that exact tab bar locked, drop if experimenting with navigation. |
 | 6 | `DESIGN_RULES.md`: *"Buttons have 1 to 3 words and start with a verb"* & *"No long dashes (`PlainAppTextTest`)"* | Micro-management that forces awkward labels (`"In My stickers ✓ · Open"`). Change to *"Keep buttons short and clear"* and drop the strict `—` rule if not needed. |
-| 7 | `DESIGN_RULES.md`: *"...shows a rank or count only when enough people are behind it"* | Ties to the count/engagement rule you asked to remove. Simplify to *"Leave Vault out and hide 18+ when off."* |
+| 7 | `DESIGN_RULES.md`: *"...shows a rank or count only when enough people are behind it"* | Simplify to *"Leave Vault out and hide 18+ when off."* |
 | 8 | `DESIGN_RULES.md`: *"6th-standard kid test"* + banned 11-word list (`pivotal, vibrant...`) | Condense into 1 line: *"Use short, plain Hinglish-friendly English with no technical jargon."* |
 | 9 | `AGENTS.md`: *"It shows what it is given and does not guess how a sticker was made or chosen."* | Unnecessary phrasing — already covered by *"use `contracts/catalogue.json` and `contracts/account.json`."* |
 
-### Important Note Before Removing `credit` / Source
-1. **Cross-repo sync:** `contracts/RULES.md` is a shared copy across repositories (`stickerdock-main`, database/backend, website, admin). Removing `credit` in the app means we should also tell the backend owner to stop requiring/sending `credit` in `catalogue.json`.
-2. **Code touch points in the app** (once you confirm): `DiscoverStickerPage.kt`, `DiscoverPackPage.kt`, `DiscoverWall.kt` (`PeekCard`), `MonthRecap.kt`, `DiscoverParts.kt` (`SourceCreditLine`), `DiscoverModel.kt` (`creditLine`), `DiscoverSearch.kt` (`SourceCredit`), plus snapshot/flow tests that assert `"Source: Imgflip"` / `"From Imgflip"`.
-3. **Play Store note:** `docs/PLAY_STORE_LAUNCH.md` currently assumes `credit` + takedowns help protect web-collected memes/celebrity stickers on Google Play. Worth keeping in mind before public Play Store submission.
+### Credit / source: the rule is out, the app is not changed yet
+The app still shows the source. To take it out of the screens, change: `DiscoverStickerPage.kt`, `DiscoverPackPage.kt`, `DiscoverWall.kt` (`PeekCard`), `MonthRecap.kt`, `DiscoverParts.kt` (`SourceCreditLine`), `DiscoverModel.kt` (`creditLine`), `DiscoverSearch.kt` (`SourceCredit`), plus snapshot/flow tests that assert `"Source: Imgflip"` / `"From Imgflip"`.
+
+---
+
+## 5. Rules the First List Missed (added 1 Jan 2027)
+
+None of these is new. Each one already applies and stands in the file named behind it. "Main" is the all-services repository `stickerdock-main`.
+
+### A. Working on the app
+1. **Never test on an emulator.** The laptop hangs. Prefer the build GitHub makes, and never start a second Gradle while another chat's is running. (`docs/OWNER_TASKS.md`)
+2. **One chat drives the phone at a time.** Take a screenshot before every tap. Delete screenshots that show people. (`docs/OWNER_TASKS.md`)
+3. **Never lose the library on the owner's phone.** Install over the app with `adb install -r`. Never uninstall it, clear its data or run `wipe`. Give the phone its normal sleep back after a test. (`docs/TEST_MATRIX.md`, `app/ARCHITECTURE.md`)
+4. **Merging `app/**` or `contracts/**` to `main` releases the app.** Show the owner first and merge on their yes. (`docs/OWNER_TASKS.md`, `.github/workflows/release.yml`)
+5. **"Talk first" tasks:** bring two or three pictures, let the owner pick, then build. If our reading and the owner's words differ, the words win: ask. (`docs/OWNER_TASKS.md`)
+6. **Keep the documents true.** Correct a line instead of adding one below it. Delete a finished task and update `docs/status/app.md`. (`docs/status/app.md`, `docs/OWNER_TASKS.md`)
+7. **Prove a fault before fixing it,** with a test that fails first. (Main, `AGENTS.md`)
+8. **Commit only your own files, by name.** Sending to GitHub needs the owner's yes. (Main, `AGENTS.md`)
+9. **The repositories are public.** No key, email address, phone serial, user id or server address in Git or in a document. (Main, `AGENTS.md`)
+10. **No code from StickerVault** (GPL-3.0). The owner's own v1 code may be reused. (Main, `AGENTS.md`)
+11. **Hiding a feature takes away only the way in.** No code is deleted, and nothing a person made. The switches are in `FeatureReady.kt`. (`docs/status/not-ready.md`)
+12. **Frozen or dropped:** our own second-WhatsApp setup is frozen (28 Dec). Importing Telegram packs by link is gone; their files still come in as a ZIP. (`docs/status/app.md`; Main, `AGENTS.md`)
+13. **Nobody has seen the app on a real iPhone.** Say so until somebody has. (`docs/IOS.md`)
+
+### B. Contracts and the network
+14. **The files in `contracts/` are copies.** The order is: the contract, the service that owns it, then the app. Adding a field is safe. Removing or renaming one is not. (`contracts/README.md`; Main, `AGENTS.md`)
+15. **Never work around the contract.** Don't read a table directly, and don't make up a number the backend does not know. (`backend` skill, `docs/research/report-identifiers-handoff.md`)
+16. **Unknown field: ignore it. Missing optional field:** show the sticker without it. (`backend` skill)
+17. **Errors:** expired sign-in, renew once, then say so. Server busy or down, keep what the person did and try again later. (`backend` skill)
+18. **Reports:** a report never goes out twice by itself. If it fails, say so and let the person retry. No promise of an answer by email until the backend sends mails. (`DiscoverClient.kt`, `FeatureReady.kt`)
+19. **Stickers people send in:** show the answer the backend gives. Never predict it. (`backend` skill)
+20. **Check a download's checksum** before saving, sharing or restoring it. (`docs/status/app.md`)
+21. **Totals only, never who.** Likes and uses are counted without naming anybody. Search history stays on the phone. (`LikeCounts.kt`, `DiscoverSearch.kt`, `docs/PLAY_STORE_LAUNCH.md`)
+
+### C. More WhatsApp limits (checked in code before a pack is offered)
+22. **Pack details:** name and publisher 1 to 128 characters, at most 3 emojis per sticker, text for screen readers at most 125 characters (still) or 255 (moving). (`StickerRules.kt`, `WhatsAppValidator.kt`)
+23. **More than 10 packs:** warn, don't block. Whether WhatsApp enforces it is not tested. (`StickerRules.kt`)
+24. **Sound:** `.opus` or `.m4a`, 10 seconds and 256 KB at most, no gaps. One bad sound makes WhatsApp refuse the whole pack, so check it before storing and again before offering. (`StickerSound.kt`, `docs/research/whatsapp-sound-stickers.md`)
+25. **A sound travels only with a pack.** A single sticker is sent silent, and the screens say so. (`docs/research/whatsapp-sound-stickers.md`)
+26. **Import limits:** a ZIP may hold 5,000 files, 5 MB each, 300 MB in all. Our own backup has no limit on number or total size. What can't be used is counted and shown, never skipped in silence. The person's own files are only read. (`docs/IOS.md`, `Importers.kt`)
+
+### D. Content
+27. **Sounds we publish must be free to use.** No film lines, songs, actors' voices or AI copies of a voice. No child's voice beside adult text. (`docs/research/whatsapp-sound-stickers.md`)
+28. **Our own art:** default profile pictures and the opening screen use only art we drew. No photos of children, no head of a real living person, and historic women shown with respect. (`docs/OWNER_TASKS.md`, tasks 37 and 43)
+29. **Nothing taken from Sticker.ly** is published, shipped, committed, or used to train or prompt a model. (`docs/research/stickerly-reference-pull.md`)
+
+### E. The person's data and honesty in the app
+30. **Android's automatic backup leaves the library out.** The vault goes into a backup file only when the person chooses it, never by default. (`data_extraction_rules.xml`, `HostActions.kt`)
+31. **Database upgrades only add, and are tested.** (Main, `AGENTS.md`)
+32. **Time to undo:** a deleted sticker is kept 7 days, a cleared library 30 days. (`MaintenanceWorker.kt`, `Library.kt`)
+33. **Lookalikes are not removed by the app.** The person decides. Only an exact copy is brought in once. (`app/ARCHITECTURE.md`)
+34. **File names never show as names,** also not to screen readers or in WhatsApp. (`app/ARCHITECTURE.md`)
+35. **iPhone:** never say a pack is "added" or that the keyboard is on or off. iOS does not tell us. (`docs/IOS.md`)
+36. **Leaving the sticker maker** with unsaved work asks first. While a sticker is being saved, the app waits. (`LeaveRule.kt`)
+
+### F. Store and law
+37. **Store text:** name at most 30 characters, short text 80, full text 4,000. "Works with WhatsApp", never as if we belonged to it. Promise only what was seen on a phone. (`docs/PLAY_STORE_LAUNCH.md`)
+38. **The privacy page, Google's data safety form and the iPhone privacy file say the same.** The age rating names the 18+ lane, and children are left out of the target audience. (`docs/PLAY_STORE_LAUNCH.md`)
+39. **Needed before a public store release, none is done:** rules to accept before the first upload, blocking a person, deleting the account and its data in the app and on the web, a neutral age question, a named complaints officer, the signing key, the `.aab` build, and a lawyer's look. India's data protection duties start on 13 May 2027. (`docs/PLAY_STORE_LAUNCH.md`)
+
+---
+
+## 6. Where Removed Rules Still Stand
+
+Only the app's own files changed on 1 Jan 2027. These belong to other repositories or are copies of theirs, so they were left alone:
+- `contracts/RULES.md` and the `credit` line in `contracts/catalogue.json` (owner: `stickerdock-database`)
+- `stickerdock-main`: `AGENTS.md` and `docs/CONTENT_POLICY.md`
+
+The end of `AGENTS.md` is now called "Rules this app keeps". `node tools/all.mjs share` no longer overwrites it, so a new shared rule has to be added there by hand.

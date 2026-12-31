@@ -50,8 +50,8 @@ can be installed from Google Play. This page lists what is ready, what is missin
   >
   > Not affiliated with WhatsApp or Meta. Works with WhatsApp through Android's official sticker interface.
 
-- **Leave out:** inside words (pipeline, recipe, feed, provider); the logo of WhatsApp or of another app; strong swear
-  words, masked or not; numbers we can't back (on 25 Dec 2026: 444 public stickers, 21 packs).
+- **Leave out:** inside words (pipeline, recipe, feed, provider); the logo of WhatsApp or of another app;
+  numbers we can't back (on 25 Dec 2026: 444 public stickers, 21 packs).
 - **Promise only what was seen on a phone** ([TEST_MATRIX.md](TEST_MATRIX.md)). WhatsApp Business has not been tried yet.
   The second (cloned) WhatsApp is paused: leave it out. After a check with WhatsApp Business the line may say "One library for WhatsApp and WhatsApp Business".
 
