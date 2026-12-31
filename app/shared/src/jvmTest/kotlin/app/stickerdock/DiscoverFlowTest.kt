@@ -459,14 +459,16 @@ class DiscoverFlowTest {
         tapDescribed("Sticker 1")
         waitFor("Sticker", substring = false)   // the page's own bar title
         assertTrue(shows("Sticker 1") && shows("Send", substring = false) && shows("Save", substring = false))
-        assertTrue(shows("Still · Office"))
+        assertFalse(shows("Still · Office"))
         assertTrue(shows("Source: Imgflip"))
+        assertFalse(shows("#office") || shows("#monday"))
+        tap("Tags", substring = false)
         assertTrue(shows("#office") && shows("#monday"))
         assertTrue(shows("More like this"))
         // More like this falls back to the sticker's category: the other two stickers, never the sticker itself.
         await("the related stickers") { onAllNodes(hasContentDescription("Sticker 2")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasContentDescription("Sticker 3")).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(shows("Report this sticker"))
+        assertFalse(shows("Report this sticker"))
         // A tag is a search: Discover opens on it, with a count on each tab, and the search is remembered on the device.
         tap("#office", substring = false)
         waitFor("Stickers · 3", substring = false)
@@ -490,7 +492,7 @@ class DiscoverFlowTest {
         await("the hint to go after the first hold") { !shows(StickerGestures.HINT) }
         assertTrue(host.prefs.getBoolean(AppModel.KEY_HELD_TO_SHARE))
         tapTile("Sticker 1")
-        waitFor("Report this sticker")
+        waitFor("More like this")
         assertEquals(1, host.shared.size, "a tap opens the page and shares nothing")
 
         // The sticker's page: a related sticker, then the big sticker itself, held with a real finger.
@@ -508,7 +510,7 @@ class DiscoverFlowTest {
         await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("Save only", substring = false) }
         await("the feed's stickers") { onAllNodes(hasContentDescription("Sticker 1")).fetchSemanticsNodes().isNotEmpty() }
         tapTile("Sticker 1")
-        waitFor("Report this sticker")
+        waitFor("More like this")
         assertEquals(3, host.shared.size)
     }
 
@@ -559,7 +561,7 @@ class DiscoverFlowTest {
         // The picture itself leads to the page.
         peek()
         onAllNodes(hasContentDescription("Sticker 1") and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
-        waitFor("Report this sticker")
+        waitFor("More like this")
     }
 
     /** Task 48, owner 28 Dec: a report has a number, and My reports says what became of it. */
@@ -570,7 +572,8 @@ class DiscoverFlowTest {
         }
         openDiscover()
         tapTile("Sticker 1")
-        waitFor("Report this sticker", substring = false)
+        waitFor("More like this", substring = false)
+        tapDescribed("More")
         tap("Report this sticker", substring = false)
         waitFor("Hateful or abusive", substring = false)
         feed.down = true
@@ -608,7 +611,8 @@ class DiscoverFlowTest {
     private fun ComposeUiTest.reportSticker1() {
         openDiscover()
         tapTile("Sticker 1")
-        waitFor("Report this sticker", substring = false)
+        waitFor("More like this", substring = false)
+        tapDescribed("More")
         tap("Report this sticker", substring = false)
         waitFor("Hateful or abusive", substring = false)
         tap("Hateful or abusive", substring = false)
@@ -740,7 +744,7 @@ class DiscoverFlowTest {
         openDiscover()
         assertFalse(shows(WallText.SOUNDS, substring = false), "no row without stickers with a sound")
         tapTile("Sticker 1")                                    // 1
-        waitFor("Report this sticker")
+        waitFor("More like this")
         assertFalse(shows(ListenText.LISTEN))
         tap(SoundText.ADD, substring = false)                   // 2
         waitFor(SoundText.EMPTY, substring = false)
@@ -761,7 +765,7 @@ class DiscoverFlowTest {
         val sizes = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
         assertTrue(sizes[1] > sizes[0] * 1.9 && sizes[0] == sizes[2], "the moving one is the big one: $sizes")
         tapTile("Sticker 2")
-        waitFor("Report this sticker")
+        waitFor("More like this")
         for ((from, to) in listOf("Sticker 2" to "Sticker 1", "Sticker 1" to "Sticker 3")) {
             await("$from in the middle") { big(from).fetchSemanticsNodes().isNotEmpty() }
             big(from).onFirst().performTouchInput { swipeLeft() }
@@ -890,8 +894,9 @@ class DiscoverFlowTest {
         await("the first sticker's scroll position restored") { scrollPosition() == previousPosition }
         tapTile("Sticker 2")
         await("the second sticker reopened at the top") { scrollPosition() == 0f && hasPreview("Sticker 2") }
-        tap("Back to Discover", substring = false)
-        await("the Discover feed directly, where it was left") { shows(TypeChipText.TYPE, substring = false) && !shows("Back to Discover") }
+        tapDescribed("Back")
+        tapDescribed("Back")
+        await("the Discover feed directly, where it was left") { shows(TypeChipText.TYPE, substring = false) }
     }
 
     /**
@@ -1156,9 +1161,9 @@ class DiscoverFlowTest {
                 assertTrue(onAllNodes(hasContentDescription("2 likes")).fetchSemanticsNodes().isEmpty(), "too few to show")
                 app.discoverUi.likeCounts = { error("offline") }
                 page = STICKER.replace('0', '1')
-                await("the count by the heart") { shows("Report this sticker") && onAllNodes(hasContentDescription("12 likes")).fetchSemanticsNodes().size == 1 }
+                await("the count by the heart") { shows("More like this") && onAllNodes(hasContentDescription("12 likes")).fetchSemanticsNodes().size == 1 }
                 page = STICKER.replace('0', '2')
-                await("the page without a count") { shows("Report this sticker") && onAllNodes(hasContentDescription("likes", substring = true)).fetchSemanticsNodes().isEmpty() }
+                await("the page without a count") { shows("More like this") && onAllNodes(hasContentDescription("likes", substring = true)).fetchSemanticsNodes().isEmpty() }
             }
         }
     }

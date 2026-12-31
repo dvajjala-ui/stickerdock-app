@@ -206,20 +206,22 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             IconToggleButton(checked = liked, onCheckedChange = { app.toggleLikedPack(packId) }) {
                 Icon(if (liked) DockIcons.HeartFilled else DockIcons.Heart, if (liked) "Unlike pack" else "Like pack")
             }
-            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Copy pack code") }, {
-                    menu = false
-                    clipboard.setText(AnnotatedString(current.id))
-                    scope.notify(snackbar, "Pack code copied. Anyone can paste it into Discover search.")
-                })
-                val hidden = packId in app.hiddenPackIds
-                DropdownMenuItem({ Text(if (hidden) HidePackText.SHOW else HidePackText.HIDE) }, {
-                    menu = false
-                    if (hidden) { app.setPackHidden(packId, false); scope.notify(snackbar, HidePackText.SHOWN) }
-                    else { work.hidePack(app, snackbar, packId); onBack() }
-                })
-                DropdownMenuItem({ Text("Report") }, { menu = false; report = true })
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Copy pack code") }, {
+                        menu = false
+                        clipboard.setText(AnnotatedString(current.id))
+                        scope.notify(snackbar, "Pack code copied. Anyone can paste it into Discover search.")
+                    })
+                    val hidden = packId in app.hiddenPackIds
+                    DropdownMenuItem({ Text(if (hidden) HidePackText.SHOW else HidePackText.HIDE) }, {
+                        menu = false
+                        if (hidden) { app.setPackHidden(packId, false); scope.notify(snackbar, HidePackText.SHOWN) }
+                        else { work.hidePack(app, snackbar, packId); onBack() }
+                    })
+                    DropdownMenuItem({ Text("Report") }, { menu = false; report = true })
+                }
             }
         },
         bottomBar = {

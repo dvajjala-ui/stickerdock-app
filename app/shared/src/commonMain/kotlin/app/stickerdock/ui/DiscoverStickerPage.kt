@@ -34,11 +34,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.stickerdock.core.Rating
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.RemoteSticker
 import app.stickerdock.discover.SourceCredit
@@ -159,6 +162,11 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     var sharingRelated by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf(false) }
+    var showTags by remember(stickerId) { mutableStateOf(false) }
+    val rating = if (current.adult) Rating.ADULT else Rating.GENERAL
+    val liked by remember(app.library, current.id, current.sha256, rating) {
+        app.library.discoverLikedFlow(current.id, current.sha256, rating)
+    }.collectAsState(null)
     val credit = remember(current.credit) { SourceCredit.from(current.credit) }
     val tags = remember(current.tags) { current.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS) }
     val grid = rememberLazyGridState()
@@ -169,14 +177,15 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
 
     DiscoverPage("Sticker", onBack,
         actions = {
-            TextButton(onBackToDiscover) { Text("Back to Discover", maxLines = 1) }
-            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Add to WhatsApp") }, {
-                    menu = false
-                    SendFirst.addRemoteToTray(app, current, scope, snackbar)
-                })
-                DropdownMenuItem({ Text("Report") }, { menu = false; report = true })
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Add to WhatsApp") }, {
+                        menu = false
+                        SendFirst.addRemoteToTray(app, current, scope, snackbar)
+                    })
+                    DropdownMenuItem({ Text("Report this sticker") }, { menu = false; report = true })
+                }
             }
         },
         bottomBar = {
@@ -215,6 +224,15 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                             AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.size(200.dp),
                                 contentScale = ContentScale.Fit)
                         }
+                        IconToggleButton(
+                            checked = liked == true,
+                            onCheckedChange = { toggleRemoteLike(app, current) },
+                            enabled = liked != null,
+                            modifier = Modifier.align(Alignment.TopEnd),
+                        ) {
+                            Icon(if (liked == true) DockIcons.HeartFilled else DockIcons.Heart,
+                                if (liked == true) "Unlike sticker" else "Like sticker")
+                        }
                     }
                     // The two sound actions stand right under the sticker: hear it, and make it say something yourself.
                     if (listen != null || voice != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -228,12 +246,12 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                     if (canSwipe && !ui.swiped) Text("Swipe for the next sticker", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     current.caption?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(listOfNotNull(if (current.animated) "Moving" else "Still", current.category?.let(::categoryLabel),
-                        "With sound".takeIf { current.hasSound },
-                        "AI-generated".takeIf { current.aiGenerated }, "18+".takeIf { current.adult }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (current.aiGenerated || current.adult) {
+                        Text(listOfNotNull("AI-generated".takeIf { current.aiGenerated }, "18+".takeIf { current.adult }).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (current.hasSound) {
                         Text(ListenText.NOT_WITH_SEND, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) }, Modifier.heightIn(min = 48.dp)) {
@@ -242,10 +260,13 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                     }
                     FilmLine(current.film, onSearch)
                     SourceCreditLine(credit)
-                    TextButton({ report = true }, Modifier.heightIn(min = 48.dp)) { Text("Report this sticker") }
-                    // Each tag is a search: Discover opens on the stickers that carry it.
-                    if (tags.isNotEmpty()) ChipRow(tags, selected = { false }, label = { "#$it" }, onClick = onSearch,
-                        modifier = Modifier.bleed(Spacing.lg))
+                    if (tags.isNotEmpty()) {
+                        TextButton({ showTags = !showTags }, Modifier.heightIn(min = 48.dp)) {
+                            Text(if (showTags) "Hide tags" else "Tags")
+                        }
+                        if (showTags) ChipRow(tags, selected = { false }, label = { "#$it" }, onClick = onSearch,
+                            modifier = Modifier.bleed(Spacing.lg))
+                    }
                     SectionRow("More like this", Modifier.padding(top = Spacing.sm))
                     when {
                         relatedFailed -> LoadFailed({ relatedAttempt++ })

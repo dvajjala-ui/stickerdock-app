@@ -145,32 +145,34 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             PaperAppBar(if (headerGone) current.name else "", onBack = onBack) {
-                IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Rename") }, { menu = false; rename = true })
-                    if (current.count < StickerRules.MAX_PACK) DropdownMenuItem({ Text("Add stickers") }, { menu = false; picking = true })
-                    if (!current.vault) DropdownMenuItem({ Text("Share pack") }, { menu = false; host.sharePack(packId) })
-                    if (!current.vault) DropdownMenuItem({ Text("Save pack file (.wastickers)") }, { menu = false; host.savePackFile(packId) })
-                    if (!current.vault && stickers.isNotEmpty()) DropdownMenuItem({ Text("Save all to gallery") }, {
-                        menu = false; host.saveStickersToPhone(stickers.map { it.id })
-                    })
-                    if (current.fromDiscover) DropdownMenuItem(
-                        { Text(if (current.followUpdates) "Stop getting new stickers" else "Get new stickers automatically") }, {
-                            menu = false
-                            library.setFollowUpdates(packId, !current.followUpdates)
-                            scope.notify(snackbar, if (current.followUpdates) "This pack won't change by itself any more"
-                                else "New stickers from Discover will arrive in this pack")
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Rename") }, { menu = false; rename = true })
+                        if (current.count < StickerRules.MAX_PACK) DropdownMenuItem({ Text("Add stickers") }, { menu = false; picking = true })
+                        if (!current.vault) DropdownMenuItem({ Text("Share pack") }, { menu = false; host.sharePack(packId) })
+                        if (!current.vault) DropdownMenuItem({ Text("Save pack file (.wastickers)") }, { menu = false; host.savePackFile(packId) })
+                        if (!current.vault && stickers.isNotEmpty()) DropdownMenuItem({ Text("Save all to gallery") }, {
+                            menu = false; host.saveStickersToPhone(stickers.map { it.id })
                         })
-                    if (!current.vault) DropdownMenuItem({ Text("WhatsApp details") }, { menu = false; details = true })
-                    if (!current.vault && added.isNotEmpty()) DropdownMenuItem({ Text("Refresh in WhatsApp") }, { menu = false; library.bump(packId); scope.notify(snackbar, "WhatsApp will reload this pack") })
-                    if (current.onShelf && !current.vault && added.isNotEmpty()) DropdownMenuItem({ Text("Remove from WhatsApp") }, {
-                        menu = false
-                        library.setShelf(packId, false)
-                        scope.notify(snackbar, "Removed from WhatsApp. If it still shows in WhatsApp, delete it there.") {
-                            library.setShelf(packId, true)
-                        }
-                    })
-                    DropdownMenuItem({ Text("Delete pack") }, { menu = false; confirmDelete = true })
+                        if (current.fromDiscover) DropdownMenuItem(
+                            { Text(if (current.followUpdates) "Stop getting new stickers" else "Get new stickers automatically") }, {
+                                menu = false
+                                library.setFollowUpdates(packId, !current.followUpdates)
+                                scope.notify(snackbar, if (current.followUpdates) "This pack won't change by itself any more"
+                                    else "New stickers from Discover will arrive in this pack")
+                            })
+                        if (!current.vault) DropdownMenuItem({ Text("WhatsApp details") }, { menu = false; details = true })
+                        if (!current.vault && added.isNotEmpty()) DropdownMenuItem({ Text("Refresh in WhatsApp") }, { menu = false; library.bump(packId); scope.notify(snackbar, "WhatsApp will reload this pack") })
+                        if (current.onShelf && !current.vault && added.isNotEmpty()) DropdownMenuItem({ Text("Remove from WhatsApp") }, {
+                            menu = false
+                            library.setShelf(packId, false)
+                            scope.notify(snackbar, "Removed from WhatsApp. If it still shows in WhatsApp, delete it there.") {
+                                library.setShelf(packId, true)
+                            }
+                        })
+                        DropdownMenuItem({ Text("Delete pack") }, { menu = false; confirmDelete = true })
+                    }
                 }
             }
         },

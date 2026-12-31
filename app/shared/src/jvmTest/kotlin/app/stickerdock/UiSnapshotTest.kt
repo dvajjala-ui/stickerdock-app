@@ -582,7 +582,7 @@ class UiSnapshotTest {
                 val sticker = hasContentDescription("Boss aa gaya") and hasClickAction()
                 waitUntil(timeoutMillis = 10_000) { onAllNodes(sticker).fetchSemanticsNodes().isNotEmpty() }
                 onAllNodes(sticker).onFirst().tapTile()
-                awaitText("Back to Discover")
+                awaitText("More like this")
                 back()
                 awaitText("boss")
                 tab("Home")
