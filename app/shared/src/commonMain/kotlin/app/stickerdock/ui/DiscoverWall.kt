@@ -19,7 +19,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,11 +56,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import app.stickerdock.core.Rating
 import app.stickerdock.discover.RemoteSticker
 import coil3.compose.AsyncImage
@@ -75,7 +76,6 @@ internal object WallText {
     const val NEW = "New today"
     const val PACKS = "Packs"
     const val MORE = "More like this"
-    const val REPORT = "Report"
 }
 
 /** What a tile of the wall lies on: one quiet tone a step off the page, so cut-outs and stills both get a clean edge. */
@@ -204,28 +204,37 @@ internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: Coroutine
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val whole = Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.padding(vertical = Spacing.lg)
         if (low) Row(whole, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            PeekCard(app, sticker, onOpen, Modifier.width(260.dp))
-            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onVoice, onDismiss)
+            PeekCard(app, sticker, onOpen, onReport, Modifier.width(260.dp))
+            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss)
         } else Column(whole.fillMaxWidth(0.9f).widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // The picture gives way on a small screen; the list never does.
-            PeekCard(app, sticker, onOpen, Modifier.weight(1f, fill = false).fillMaxWidth())
-            PeekActions(app, sticker, scope, onOpen, onSave, onReport, onVoice, onDismiss)
+            PeekCard(app, sticker, onOpen, onReport, Modifier.weight(1f, fill = false).fillMaxWidth())
+            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss)
         }
     }
 }
 
 @Composable
-private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, modifier: Modifier) {
+private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, onReport: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val listen = rememberListen(app, sticker)
+    var menu by remember { mutableStateOf(false) }
     val source = listOfNotNull(creditLine(sticker.credit), "AI-generated".takeIf { sticker.aiGenerated }).joinToString(" · ")
     Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
-        Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
-            sticker.caption?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = Spacing.sm)) {
+                sticker.caption?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (source.isNotEmpty()) Text(source, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (source.isNotEmpty()) Text(source, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Report this sticker") }, { menu = false; onReport() })
+                }
+            }
         }
         Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 340.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
             .background(wallTint()).clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
@@ -240,7 +249,7 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
 
 @Composable
 private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, onOpen: () -> Unit, onSave: () -> Unit,
-                        onReport: () -> Unit, onVoice: (() -> Unit)?, onDismiss: () -> Unit) {
+                        onVoice: (() -> Unit)?, onDismiss: () -> Unit) {
     val snackbar = LocalSnackbar.current
     var sending by remember { mutableStateOf(false) }
     val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
@@ -261,7 +270,6 @@ private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineS
         }
         if (onVoice != null) PeekAction(DockIcons.Mic, SoundText.ADD, onClick = onVoice)
         PeekAction(DockIcons.Similar, WallText.MORE, onClick = onOpen)
-        PeekAction(FlagIcon, WallText.REPORT, onClick = onReport)
     }
 }
 
@@ -273,13 +281,4 @@ private fun PeekAction(icon: ImageVector, label: String, enabled: Boolean = true
         Icon(icon, null, Modifier.size(22.dp), tint = color)
         Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
     }
-}
-
-/** A flag, in the strokes of [DockIcons]. */
-private val FlagIcon: ImageVector by lazy {
-    ImageVector.Builder("Flag", 24.dp, 24.dp, 24f, 24f).apply {
-        path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-            moveTo(6f, 20.5f); verticalLineTo(4.5f); horizontalLineTo(18.5f); lineTo(15.5f, 9.25f); lineTo(18.5f, 14f); horizontalLineTo(6f)
-        }
-    }.build()
 }

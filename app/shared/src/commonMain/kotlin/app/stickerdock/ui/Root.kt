@@ -567,7 +567,7 @@ private fun HomeScreen(
                     IconButton(onOpenSettings) { Icon(DockIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurface) }
                 }
             } else if (tab == HomeTab.HOME) {
-                // Home draws its own name at the head of its list, so it scrolls away and leaves the room to the stickers.
+                // Home starts with search, below the system status bar.
                 Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars))
             } else if (tab == HomeTab.DISCOVER && app.discover.configured) {
                 // Discover starts with its search field: a title over it only pushed the stickers down.
@@ -608,13 +608,13 @@ private fun HomeScreen(
             val inVault = tab == HomeTab.MINE && app.vaultOpen
             tabs.SaveableStateProvider(if (inVault) "vault" else tab.name) {
                 when (tab) {
-                    HomeTab.HOME -> ReactionHome(app, content, onFindReply,
+                    HomeTab.HOME -> ReactionHome(app, content,
                         onLibrary = onOpenMineView,
                         onDiscover = { words ->
                             if (words != null) app.discoverUi.request = DiscoverRequest(query = words)
                             onSelectTab(HomeTab.DISCOVER)
                         },
-                        onWhatsApp = onOpenWhatsApp, onOpenPack = onOpenPack)
+                    )
                     HomeTab.DISCOVER -> DiscoverScreen(app, content, scope, onOpenRemotePack, onOpenRemoteSticker)
                     HomeTab.MINE -> LibraryScreen(
                         app, content, onOpenPack, scope, if (inVault) 0 else packsRequest,
@@ -716,7 +716,7 @@ private fun CreateSheet(
 @Composable
 private fun CreateTile(title: String, subtitle: String, color: Color, onColor: Color, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     PeelSticker(color, modifier.height(128.dp).clickable(role = Role.Button, onClick = onClick),
-        flap = MaterialTheme.colorScheme.surface, fold = 20.dp) {
+        flap = onColor.copy(alpha = 0.28f), fold = 20.dp) {
         Column(Modifier.fillMaxSize().padding(Spacing.md), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, Modifier.size(34.dp), tint = onColor)
             Column {

@@ -42,7 +42,6 @@ import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.HomeMotion
 import app.stickerdock.ui.HomeText
 import app.stickerdock.ui.MOODS
-import app.stickerdock.ui.PackStep
 import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerGestures
 import coil3.ImageLoader
@@ -116,34 +115,16 @@ class HomeScreenTest {
         }
     }
 
-    @Test fun aPackGoesToWhatsAppInOneTapAndSaysWhenItIsThere() {
+    @Test fun packsAreReachedFromMineAndHomeKeepsTheReadyRow() {
         val library = library()
         val ids = (1..4).map { library.add("Pack sticker $it", still = it) }
-        val ready = library.createPack("Office Ke Dukh", StickerKind.STATIC).also { library.addToPack(it, ids) }
-        val there = library.createPack("Chai Time", StickerKind.STATIC).also { library.addToPack(it, ids) }
-        library.createPack("Too small", StickerKind.STATIC).also { library.addToPack(it, ids.take(1)) }
-        val host = Host().apply { whatsApp.value = whatsApp.value.copy(added = mapOf(there to setOf("0:com.whatsapp"))) }
-        home(host, library) {
-            waitFor(hasScrollToNodeAction())
-            waitFor(hasText("Pack", substring = true) or hasText("Just added"))
-            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToKey("pack-$ready")
-            press(hasContentDescription(PackStep.ADD.spoken("Office Ke Dukh")) and hasClickAction())
-            assertEquals(listOf(ready), host.addedToAll)
-            waitFor(hasText(PackStep.ADDED.label))
-            assertTrue(onAllNodes(hasContentDescription(PackStep.ADD.spoken("Too small")) and hasClickAction()).fetchSemanticsNodes().isEmpty(),
-                "a pack WhatsApp would refuse offers no button")
-        }
-    }
-
-    /** The name at the top scrolls away; the search field stays. */
-    @Test fun theSearchFieldStaysWhileHomeScrolls() {
-        val library = library()
-        (1..12).forEach { library.add("Sticker $it", still = it) }
-        home(Host(), library, height = 1000) {
+        library.addToPack(library.createPack("Office Ke Dukh", StickerKind.STATIC), ids)
+        home(Host(), library) {
             waitFor(hasText(HomeText.HERO_TITLE))
-            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToKey("whatsapp")
-            onAllNodes(hasText("Search your stickers", substring = true)).onFirst().assertIsDisplayed()
-            assertTrue(onAllNodes(hasText(HomeText.HERO_TITLE)).fetchSemanticsNodes().isEmpty())
+            assertTrue(onAllNodes(hasText("Your packs")).fetchSemanticsNodes().isEmpty())
+            press(hasText("Mine") and hasClickAction())
+            press(hasText("Packs ·", substring = true) and hasClickAction())
+            waitFor(hasText("Office Ke Dukh"))
         }
     }
 
@@ -195,7 +176,7 @@ class HomeScreenTest {
                 if (kind == "mood") press(hasText("gussa") and hasClickAction())
                 shot("")
                 if (kind == "full" || kind == "large-font") {
-                    onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToKey("whatsapp")
+                    onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToKey("hero")
                     shot("-end")
                 }
             }

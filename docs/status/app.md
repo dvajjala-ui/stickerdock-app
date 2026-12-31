@@ -3,6 +3,8 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+**Local mobile UX branch, pending phone review:** Home keeps search, mood circles and Ready to Send. The row now includes small libraries and prioritizes moving stickers. Mine holds the library and packs, while Reply to a chat stays in Create and Profile. Tapping the Profile picture opens the editor.
+
 **On the review branch, not released, 30 Dec.** What of it was seen on the owner's phone stands under "Seen on the owner's S24".
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
 - A sticker made in the maker, still or moving, shows "Edit sticker" in Mine. Saving makes a new sticker; the first one stays. It doesn't work

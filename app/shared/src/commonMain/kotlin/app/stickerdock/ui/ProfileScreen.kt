@@ -98,11 +98,10 @@ internal fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Avatar(app, size = 76.dp)
+            Avatar(app, size = 76.dp, onEdit = { editingName = true })
             Column(Modifier.weight(1f)) {
                 Text(app.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                OutlinedButton(onClick = { editingName = true }) { Text("Edit profile") }
             }
         }
 
@@ -208,17 +207,14 @@ private fun TwinHalf(label: String, sticker: @Composable () -> Unit) {
     }
 }
 
-/** A local illustration by default. Tap it to meet the next character, or tap a photo to replace it. */
+/** A local illustration by default. Tapping the portrait opens the profile editor. */
 @Composable
-private fun Avatar(app: AppModel, size: Dp) {
+private fun Avatar(app: AppModel, size: Dp, onEdit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val path by app.host.avatar.collectAsState()
     Box(Modifier.size(size).semantics(mergeDescendants = true) {
-        contentDescription = if (path == null) "Change illustration" else "Change profile photo"
-    }.clickable(role = Role.Button) {
-        if (path != null) app.host.pickAvatar()
-        else app.cycleDefaultAvatar()
-    }) {
+        contentDescription = "Edit profile"
+    }.clickable(role = Role.Button, onClick = onEdit)) {
         Box(Modifier.fillMaxSize().clip(CircleShape)) {
             val photo = path
             if (photo == null) ProfilePortrait(app.defaultAvatar, Modifier.fillMaxSize())
@@ -226,7 +222,7 @@ private fun Avatar(app: AppModel, size: Dp) {
         }
         Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(colors.surface)
             .padding(4.dp), contentAlignment = Alignment.Center) {
-            Icon(if (path == null) DockIcons.ChevronRight else DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
+            Icon(DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
         }
     }
 }

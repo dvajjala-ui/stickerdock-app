@@ -540,7 +540,7 @@ class DiscoverFlowTest {
         peek()
         assertTrue(host.shared.isEmpty() && !shows("Report this sticker"), "a hold neither sends nor opens the page")
         assertTrue(host.prefs.getBoolean("discover_peeked"))
-        val rows = listOf("Send", "Save", "Like", WallText.MORE, WallText.REPORT).map { top(it) }
+        val rows = listOf("Send", "Save", "Like", WallText.MORE).map { top(it) }
         assertEquals(rows.sorted(), rows, "Send first, then the rest in this order")
         val heart = hasText("Like") and hasClickAction() and isEnabled()
         await("the like row to be ready") { onAllNodes(heart).fetchSemanticsNodes().isNotEmpty() }
@@ -554,7 +554,8 @@ class DiscoverFlowTest {
         closed()
         await("the sticker in the library") { library.counts().values.sum() == 1L }
         peek()
-        tap(WallText.REPORT, substring = false)
+        tapDescribed("More")
+        tap("Report this sticker", substring = false)
         waitFor("Report this sticker", substring = false)
         tap("Cancel", substring = false)
         await("the report to close") { !shows("Report this sticker") }

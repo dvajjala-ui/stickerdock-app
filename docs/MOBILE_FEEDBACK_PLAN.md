@@ -8,18 +8,18 @@ This plan follows the latest feedback in TODO.md. Work on the app branch stays s
 - Verify narrow, wide, light, dark, accessibility, and related-sticker navigation before considering this complete.
 
 ## 2. Home and navigation
-- Compare a persistent destination bar with a separate sticker action bar and a compact navigation alternative. Check how each works on short screens and in landscape.
-- Design Home around Ready to Send, the requested circles and search. Resolve the existing Find a reply requirement and provide clear paths into Mine.
+- Compare the options in [sticker-detail-navigation.md](research/sticker-detail-navigation.md). Prototype the two leading options and check short screens, large type, and landscape.
+- Home now centers search, moods, and Ready to Send. Reply remains available from Create and Profile. Review this layout on the owner’s phone.
 - Review profile editing, the circular artwork, animated sticker availability, headings, Back, search focus, and preservation of each tab’s state.
 
 ## 3. Visual system
 - Audit light and dark contrast, card folds, borders, padding, active navigation indicators, and accessibility at 320 dp through tablet sizes.
-- Compare a few palettes and Home concepts, including the profile-card and companion ideas, before adopting one.
+- Compare [three light and dark palettes](research/palette-exploration.md). Explore Home concepts, including the profile-card and companion ideas, before adopting one.
 
 ## 4. Catalogue, reports, and payloads
-- Trace every catalogue field through browsing, search, saving, accessibility, source credit, moderation, sound, and recommendations. Give the backend owner a field-by-field list supported by measurements and usage checks.
-- More like this calls related_stickers or related_packs, falling back to recent items in the same category when the call is unavailable, fails, or returns no matches. Verify the deployed service separately.
-- Specify separate customer request IDs and internal report IDs with the backend owner, including status lookup, email wording, migration, and abuse handling.
+- Review [catalogue payload candidates](research/catalogue-payload-review.md). Measure real response sizes and verify every endpoint and other consumer before changing the contract.
+- More like this calls related_stickers or related_packs, falling back to recent items in the same category when the call is unavailable, fails, or returns no matches. Read-only checks of the configured catalogue returned five general related stickers for one general sticker and five general related packs for one general pack. Check the relevance separately.
+- Agree [customer request IDs and internal report IDs](research/report-identifiers-handoff.md) with the backend owner, including status lookup, email wording and migration.
 
 ## 5. Verification
 - Run shared JVM and Android tests, the Android debug build, and iPhone cross-compilation. Review on the owner’s phone later, including Back, menu position, sound, report status, and WhatsApp Business.

@@ -82,8 +82,6 @@ import app.stickerdock.library.StickerFilter
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.ForYouText
 import app.stickerdock.ui.HOME_STICKERS
-import app.stickerdock.ui.HomeCards
-import app.stickerdock.ui.HomeShelf
 import app.stickerdock.ui.HomeText
 import app.stickerdock.ui.KeyboardPanel
 import app.stickerdock.ui.Onboarding
@@ -227,9 +225,9 @@ class UiSnapshotTest {
             onAllNodes(hasContentDescription("Make a sticker") and hasClickAction()).onFirst().performClick()
             tap("Use pictures as they are")
             assertEquals(1, host.imageImports)
-            // On a screen this short the start card fills Home and the reply button waits under it.
-            scrollHome("reply")
-            tap(HomeText.REPLY_TITLE)
+            // The reply finder is available from Profile and Create.
+            tab("Profile")
+            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
             if (System.getenv("STICKERDOCK_SNAPSHOTS") == "1") shot("reply-entry-320dp")
             action("Warm").assertIsDisplayed().performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("No warm stickers in your library yet.")).fetchSemanticsNodes().isNotEmpty() }
@@ -318,7 +316,8 @@ class UiSnapshotTest {
                     StickerDockRoot(host, library, discover, dark = true)
                 }
             }
-            tap(HomeText.REPLY_TITLE)
+            tab("Profile")
+            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
             tap("Choose screenshot")
             tap("Can we move the call to tomorrow?")
             onAllNodes(hasText("Copy reply") and hasClickAction()).assertCountEquals(0)
@@ -494,50 +493,35 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            awaitText("Just added")
             awaitText(HomeText.HERO_TITLE)
             val tiles = onAllNodes(hasContentDescription("Reaction ", substring = true) and hasClickAction())
             // A grid tile is a third of the screen, 104 dp; the big row's are 152 dp and their Send buttons 48 dp.
             fun grid() = tiles.fetchSemanticsNodes().filter { it.size.width in 200..216 }
-            waitUntil(timeoutMillis = 5_000) { grid().size == HOME_STICKERS }
-            assertTrue(grid().count { it.positionInRoot.y < 1400 - 120 } >= 3, "the first row starts above the dock")
+            assertTrue(grid().isEmpty(), "the library grid lives in Mine")
         }
     }
 
-    /** Home sends: a reaction fills the grid with your own matches, a tab goes back, and it never lists public packs. */
-    @Test fun homeReactionsAndTabsFillTheGridWithYourOwnStickers() {
+    /** Home keeps search and mood results while the full library stays in Mine. */
+    @Test fun homeReactionsShowMatchingStickersAndReturnToReadyToSend() {
         val library = libraryWith(emptyList())
-        val ids = (1..3).map { i -> (library.addSticker(TestWebp.vp8(salt = i), Origin.IMPORT, label = "Sent $i") as AddResult.Added).id }
-        ids.forEach(library::markUsed)
-        val liked = (library.addSticker(TestWebp.vp8(salt = 4), Origin.IMPORT, label = "Pyaar wala") as AddResult.Added).id
-        library.setFavorite(liked, true)
+        library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Pyaar wala")
         val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
         val discover = DiscoverClient.create("", "")
-        fun ComposeUiTest.has(label: String) = onAllNodes(hasContentDescription(label) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
         clearLinkInbox()
         runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            awaitText(HomeShelf.RECENT.label)
-            waitUntil(timeoutMillis = 5_000) { has("Sent 1") }
-            assertFalse(has("Pyaar wala"), "Recent holds only what was sent")
-            tap(HomeShelf.LIKED.label)
-            waitUntil(timeoutMillis = 5_000) { has("Pyaar wala") && !has("Sent 1") }
-            tap(HomeShelf.RECENT.label)
-            waitUntil(timeoutMillis = 5_000) { has("Sent 1") }
+            awaitText(HomeText.HERO_TITLE)
             tap("pyaar")
-            waitUntil(timeoutMillis = 5_000) { has("Pyaar wala") && !has("Sent 1") }
-            // Nothing for a reaction: one tap shows everything again.
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Pyaar wala") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             tap("gussa")
             awaitText("Nothing for “gussa” yet")
             tap("Show all")
-            waitUntil(timeoutMillis = 5_000) { has("Sent 1") }
-            onAllNodes(hasText("Fresh packs")).assertCountEquals(0)
-            // The line under the grid opens the same list, whole, in Mine.
-            action(HomeShelf.RECENT.all).performScrollTo().performClick()
-            waitUntil(timeoutMillis = 5_000) { has("Sent 1") && !has("Pyaar wala") }
-            onAllNodes(hasText("Mine") and !hasClickAction()).onFirst().assertIsDisplayed()
+            awaitText(HomeText.HERO_TITLE)
+            onAllNodes(hasText("Your packs")).assertCountEquals(0)
+            tab("Mine")
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Pyaar wala") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
@@ -751,13 +735,13 @@ class UiSnapshotTest {
         assertTrue(count { r, g, b -> r < 90 && g < 90 && b > 180 } > 500, "and the others")
     }
 
-    /** Home shows last month's card in the first days of a month; a tap opens that month and the X puts the card away. */
-    @Test fun homeShowsLastMonthsCardUntilItsX() {
-        fun noon(month: Int, day: Int) = java.time.LocalDateTime.of(2023, month, day, 12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        var clock = noon(11, 20)
-        val library = libraryWith(emptyList(), now = { clock++ })
-        (1..4).map { i -> (library.addSticker(TestWebp.vp8(salt = i), Origin.IMPORT, label = "Card $i") as AddResult.Added).id }.forEach(library::markUsed)
-        clock = noon(12, 2)
+    /** Monthly recap stays reachable from Profile while Home remains focused on sending. */
+    @Test fun monthlyRecapIsAvailableFromProfile() {
+        val library = libraryWith(emptyList())
+        repeat(4) { i ->
+            val id = (library.addSticker(TestWebp.vp8(salt = i + 1), Origin.IMPORT, label = "Card $i") as AddResult.Added).id
+            library.markUsed(id)
+        }
         val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
         val discover = DiscoverClient.create("", "")
         clearLinkInbox()
@@ -765,23 +749,12 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            scrollHome("month")
-            awaitText("November 2023 in stickers")
-            waitForIdle()
-            shot("month-card")
-            press(hasText("November 2023 in stickers") and hasClickAction())
-            awaitText(MonthRecap.TITLE)
+            awaitText(HomeText.HERO_TITLE)
+            onAllNodes(hasText(MonthRecap.TITLE)).assertCountEquals(0)
+            tab("Profile")
+            action(MonthRecap.TITLE).performScrollTo().performClick()
             awaitText("You used 4 stickers 4 times")
         }
-        runDesktopComposeUiTest(720, 1400, testTimeout = 3.minutes) {
-            setContent {
-                CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
-            }
-            scrollHome("month")
-            press(hasContentDescription(MonthRecap.CLOSE))
-            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("November 2023 in stickers")).fetchSemanticsNodes().isEmpty() }
-        }
-        assertEquals("202311", host.prefs.getString(MonthRecap.KEY_CLOSED))
     }
 
     /** The picture leaves the phone: a sticker from Discover stands on it with its source, or not at all, and 18+ never does. */
@@ -896,7 +869,7 @@ class UiSnapshotTest {
         }
     }
 
-    @Test fun replyIsAvailableFromHomeAndCreateEvenAfterClosingTheWhatsAppCard() {
+    @Test fun replyIsAvailableFromProfileAndCreate() {
         val library = libraryWith(emptyList())
         library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Arre yaar")
         val host = FakeHost().apply {
@@ -909,25 +882,10 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            awaitText(HomeText.REPLY_TITLE)
-            assertTrue(heightOf("lol") >= 44.dp, "the lol mood chip is ${heightOf("lol")} tall")
-            scrollList().performScrollToKey("whatsapp")
-            press(hasContentDescription(HomeCards.CLOSE_WHATSAPP) and hasClickAction())
-            assertTrue(host.prefs.getBoolean(HomeCards.KEY_WHATSAPP_CLOSED))
-            awaitText("Card closed. You can bring it back in Settings.")
-            scrollList().performScrollToKey("search")
-            tap(HomeText.REPLY_TITLE)
-            awaitText("Find a reply")
-            back()
             // Profile has its own permanent door to the reply finder (TODO 28).
             tab("Profile")
             action(HomeText.REPLY_TITLE).performScrollTo().performClick()
             awaitText("Find a reply")
-            back()
-            tab("Profile")  // the Settings gear lives on Profile now
-            press(hasContentDescription("Settings") and hasClickAction())
-            action("WhatsApp status on Home").performScrollTo().performClick()
-            assertFalse(host.prefs.getBoolean(HomeCards.KEY_WHATSAPP_CLOSED))
             back()
             tab("Discover")
             press(hasContentDescription("Make a sticker") and hasClickAction())
@@ -962,8 +920,8 @@ class UiSnapshotTest {
             onAllNodes(hasText(excerpt)).assertCountEquals(0)
             onAllNodes(hasText("Copy reply") and hasClickAction()).assertCountEquals(0)
             back()
-            awaitText(HomeText.REPLY_TITLE)
-            tap(HomeText.REPLY_TITLE)
+            tab("Profile")
+            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
             onAllNodes(hasText(line)).assertCountEquals(0)
         }
     }
@@ -1086,9 +1044,10 @@ class UiSnapshotTest {
             onNode(hasContentDescription(" Stickers", substring = true)).assertIsDisplayed()
             onAllNodes(hasText("Vault")).onFirst().assertIsDisplayed()
             val originalPortrait = profilePortrait(host.prefs)
-            val portrait = hasContentDescription("Change illustration") and hasClickAction()
+            val portrait = hasContentDescription("Edit profile") and hasClickAction()
             onNode(portrait).assertIsDisplayed()
             press(portrait)
+            tap("Try another illustration")
             assertEquals(nextPortrait(originalPortrait).toString(), host.prefs.getString(PROFILE_PORTRAIT))
             // Liked opens Mine's Liked view.
             tap("Liked")
@@ -1153,16 +1112,15 @@ class UiSnapshotTest {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
             tab("Profile")
-            tap("Edit profile")
+            press(hasContentDescription("Edit profile") and hasClickAction())
             tap("Add photo")
             waitUntil(timeoutMillis = 5_000) { host.avatarState.value != null }
-            press(hasContentDescription("Change profile photo") and hasClickAction())
             // Edit profile offers Remove photo only once one is set, and it clears the avatar.
-            tap("Edit profile")
+            press(hasContentDescription("Edit profile") and hasClickAction())
             awaitText("Remove photo")
             tap("Remove photo")
             waitUntil(timeoutMillis = 5_000) { host.avatarState.value == null }
-            onNode(hasContentDescription("Change illustration")).assertIsDisplayed()
+            onNode(hasContentDescription("Edit profile")).assertIsDisplayed()
         }
     }
 
@@ -1267,8 +1225,8 @@ class UiSnapshotTest {
                             StickerDockRoot(host, library, discover, dark = false)
                         }
                     }
-                    val labels = listOf("lol", HomeText.REPLY_TITLE, HomeText.FIRST_PACK, HomeText.KEYBOARD_ON) +
-                        if (withPack) listOf("Office Ke Dukh") else listOf(HomeText.START_TITLE, "Add from WhatsApp", "Make one")
+                    val labels = listOf("lol") +
+                        if (withPack) listOf(HomeText.HERO_TITLE) else listOf(HomeText.START_TITLE, "Add from WhatsApp", "Make one")
                     awaitText(labels.last())
                     labels.forEach { label -> assertNotCutOff(label, "font scale $fontScale") }
                 }

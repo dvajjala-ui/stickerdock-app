@@ -29,13 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,15 +52,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.stickerdock.core.Rating
 import app.stickerdock.core.StickerKind
-import app.stickerdock.library.PackInfo
 import app.stickerdock.library.StickerItem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Icons only Home uses, on the same 24 grid and 2 dp round stroke as [DockIcons]. */
 internal object HomeIcons {
@@ -231,96 +225,12 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
                     val face = faces?.get(word)
                     // The word says it; a screen reader need not name the picture too.
                     // The disc does not cut the sticker: a caption in its corner would lose its ends.
-                    if (face != null) LiveSticker(app, face, Modifier.fillMaxSize().padding(1.dp), word in playing)
+                    if (face != null) LiveSticker(app, face, Modifier.fillMaxSize().clip(CircleShape).padding(2.dp), word in playing)
                     else if (faces != null) Text(emoji, Modifier.clearAndSetSemantics {}, fontSize = emojiSize)
                 }
                 Text(word, style = MaterialTheme.typography.labelMedium, maxLines = 1,
                     color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-    }
-}
-
-/** Recent, Liked and New, each with its icon. 48 dp to touch, in a pill drawn 42 dp tall. */
-@Composable
-internal fun ShelfTabs(shelves: List<HomeShelf>, selected: HomeShelf?, modifier: Modifier = Modifier, onPick: (HomeShelf) -> Unit) {
-    // At a large font the word needs the room more than the icon does.
-    val icons = LocalDensity.current.fontScale < 1.5f
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        shelves.forEach { shelf ->
-            val on = shelf == selected
-            val tone = if (on) MaterialTheme.sd.onInk else MaterialTheme.colorScheme.onSurfaceVariant
-            Box(Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) { onPick(shelf) },
-                contentAlignment = Alignment.Center) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(RoundedCornerShape(Radius.pill))
-                    .background(if (on) MaterialTheme.sd.ink else MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-                    if (icons) Icon(shelf.icon, null, Modifier.size(18.dp), tint = tone)
-                    Text(shelf.label, style = MaterialTheme.typography.labelLarge, color = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-}
-
-private val HomeShelf.icon: ImageVector get() = when (this) {
-    HomeShelf.RECENT -> DockIcons.Clock
-    HomeShelf.LIKED -> DockIcons.Heart
-    HomeShelf.NEW -> DockIcons.Library
-}
-
-/**
- * One of your packs in a compact row: its name and size, one tap to WhatsApp ([PackStep]) at the end of that line, and
- * its first five stickers with no boxes around them. The first moving one plays, to show what kind of pack it is.
- */
-@Composable
-internal fun HomePackRow(app: AppModel, pack: PackInfo, step: PackStep, modifier: Modifier = Modifier, onAdd: () -> Unit, onOpen: () -> Unit) {
-    val stickers by produceState<List<StickerItem>?>(null, pack.id, pack.dataVersion, pack.count) {
-        value = withContext(Dispatchers.Default) { app.library.packPreview(pack.id) }
-    }
-    val interaction = remember { MutableInteractionSource() }
-    Column(modifier.fillMaxWidth().clickable(interaction, indication = null, onClickLabel = PackGestures.OPEN, role = Role.Button, onClick = onOpen)
-        .pressScale(interaction).padding(vertical = Spacing.xs)) {
-        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Column(Modifier.weight(1f)) {
-                Text(pack.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(buildString {
-                    append("${pack.count} ${stickerWord(pack.count)}")
-                    if (pack.rating == Rating.ADULT) append(" · 18+")
-                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            when (step) {
-                PackStep.NONE -> {}
-                PackStep.ADDED -> PackStepPill(step, Modifier)
-                else -> PackStepPill(step, Modifier.clickable(role = Role.Button, onClick = rememberSingleClick(onClick = onAdd))
-                    .semantics { contentDescription = step.spoken(pack.name) })
-            }
-        }
-        // The row keeps its height while the stickers are read, so the page does not grow under the finger. A pack with
-        // fewer than five leaves the rest blank.
-        if (pack.count > 0) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val live = remember(stickers) { playingIds(stickers.orEmpty(), HomeMotion.PACK) }
-            repeat(PACK_CARD_THUMBS) { i ->
-                Box(Modifier.weight(1f).aspectRatio(1f)) {
-                    stickers?.getOrNull(i)?.let { LiveSticker(app, it, Modifier.fillMaxSize(), it.id in live) }
-                }
-            }
-        }
-    }
-}
-
-/** Drawn 36 dp tall, 48 dp to touch. */
-@Composable
-private fun PackStepPill(step: PackStep, modifier: Modifier) {
-    val sd = MaterialTheme.sd
-    val added = step == PackStep.ADDED
-    val tone = if (added) MaterialTheme.colorScheme.onSurfaceVariant else sd.onSuccessSoft
-    Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(Radius.pill)).background(if (added) Color.Transparent else sd.successSoft)
-            .padding(horizontal = Spacing.md),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(if (added) HomeIcons.Check else DockIcons.Chat, null, Modifier.size(18.dp), tint = if (added) sd.success else tone)
-            Text(step.label, style = MaterialTheme.typography.labelLarge, color = tone)
         }
     }
 }

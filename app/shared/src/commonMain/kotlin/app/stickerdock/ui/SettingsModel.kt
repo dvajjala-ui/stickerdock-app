@@ -35,7 +35,6 @@ enum class SettingId(val group: SettingsGroup, val title: String, val summary: S
     KEYBOARD_TEST(SettingsGroup.WHATSAPP, "Try the keyboard", "Open your keyboard and give the stickers a go."),
     THEME(SettingsGroup.APPEARANCE, "Theme", "Choose light, dark, or follow your phone."),
     REDUCE_MOTION(SettingsGroup.APPEARANCE, "Reduce motion", "Use still previews and simpler transitions."),
-    HOME_CARDS(SettingsGroup.APPEARANCE, "WhatsApp status on Home", "Show the WhatsApp setup and keyboard card on Home."),
     LIBRARY_STORAGE(SettingsGroup.LIBRARY, "Sticker storage", "Space used by the stickers in Mine."),
     DUPLICATES(SettingsGroup.LIBRARY, "Find duplicates", "Merge copies of the same sticker and keep their pack places."),
     AUTO_TAG(SettingsGroup.LIBRARY, "Words on stickers", "Read printed words on this phone so search can find them."),

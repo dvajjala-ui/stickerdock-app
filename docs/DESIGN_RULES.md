@@ -12,13 +12,13 @@ What the owner decided and what research settled. Screens may change; these stay
 
 ## The screens
 - Four tabs (Home, Discover, Mine, Profile) with Create in the middle.
-- **Home:** the person's own stickers, moving, ready to send. It must not look like Discover.
+- **Home:** search, moods, and the person's own stickers ready to send. Moving stickers lead when available.
 - **Discover:** stickers on the first screen; packs only as one-row strips between them.
 - **A pack** shows its first five real stickers and its one action. With fewer, the rest stays empty: no grey boxes.
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
 - On a pack's page the action is Remove, so a sticker is never deleted from the library by mistake. Deleting can be undone.
 - A pack needs three stickers for WhatsApp. A smaller one is filled with the person's own stickers, and we say so. Never invisible ones.
-- The way to "Find a reply" (on Home "Reply to a chat") can't be closed. A banner that somebody closed does not come back.
+- The way to "Find a reply" stays available from Create and Profile. A banner that somebody closed does not come back.
 - First run: at most two short pages, every step can be skipped, and nothing blocks the way to Discover.
 
 ## Words
