@@ -24,7 +24,7 @@ If somebody already turned sync on, its page stays for them, so they can still t
 |---|---|---|---|
 | Reply to a chat | Home and Profile | Not with a screenshot | A main idea of the app. The redesign decides its place |
 | For you, Top this week | Discover | For you was visible on the S24. Top this week is unverified | A row shows only when it has stickers |
-| Your month in stickers | Profile, and Home on the first seven days of a month | Not yet | The owner asked for it. It counts on the phone, and only the picture a person shares leaves it |
+| Your month in stickers | Profile, and Home on the first seven days of a month | Yes, on 31 Dec, from Profile | The owner asked for it. It counts on the phone, and only the picture a person shares leaves it |
 | Words on stickers | Settings, Library | No | Makes search in Mine better, and works on the phone itself |
 | Add to WhatsApp Business | Add to WhatsApp | No | Many people use Business. It needs one real try |
 | Back up my stickers (ZIP) and restore | Settings, Account | No | The only copy a person can make without sync |

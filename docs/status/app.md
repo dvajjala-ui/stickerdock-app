@@ -90,6 +90,10 @@ the sound of the video it is made from, a recording, or a file. It goes to Whats
 - 31 Dec, later, same phone, build `36ec423`: a moving sticker from a drawn GIF opened again with "Edit sticker", its words and chosen part as they
   were, and saved with another style beside the first; a drawn video saved with its sound and opened again with "Keep its sound"; the maker
   scrolling at the very edge. Trimmed from 2.0 to 1.5 s in a second edit, its sound became 1.5 s too.
+- 31 Dec, 10:00, same phone, build `3f4485b`: the library went over to the new database with all its stickers and packs; "Your month in stickers" with
+  nothing used, then with one test sticker; the shared picture, 1080 x 1920 and painted to its edges. "Share" to another app was never counted as a use on
+  Android, unlike "Send" and the iPhone; it is now. Not yet seen on a phone: Home's card (from 1 January), and a picture with moving or Discover stickers.
+  GitHub's Android and iPhone runs passed for `3f4485b`.
 - 24 Dec: a ZIP saved from Telegram with 34 files (22 WebM, 8 `.tgs`, 4 WebP) came in whole, see-through edges clean. Stopped and killed half-way,
   it went on by itself and brought nothing in twice.
 - 23 Dec: people without a name send stickers in; two of theirs reached the public catalogue with the right credit. The same person continues

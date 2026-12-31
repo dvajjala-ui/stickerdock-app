@@ -413,8 +413,9 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
     override fun shareStickersAsImages(stickerIds: List<String>) {
         if (stickerIds.any { graph.library.sticker(it)?.vault == true }) return showMessage("Private vault stickers stay on this phone")
         activity.lifecycleScope.launch {
-            val files = withContext(Dispatchers.IO) { stickerIds.mapNotNull(::portableImage) }
-            if (files.isEmpty()) return@launch showMessage("Nothing to share")
+            val images = withContext(Dispatchers.IO) { stickerIds.mapNotNull { id -> portableImage(id)?.let { id to it } } }
+            if (images.isEmpty()) return@launch showMessage("Nothing to share")
+            val files = images.map { it.second }
             val uris = files.map { FileProvider.getUriForFile(activity, "${activity.packageName}.files", it.first) }
             val mime = files.map { it.second }.distinct().singleOrNull() ?: "image/*"
             val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
@@ -422,7 +423,8 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
             send.setType(mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = android.content.ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
             graph.events.record("share", "share sheet opened for ${uris.size} sticker(s) as $mime")
-            openChooser(send, "Share to…")
+            // They count as used once an app is picked, as with "Send" and as on iPhone.
+            openChooser(send, "Share to…", usedIds = images.map { it.first })
         }
     }
 
