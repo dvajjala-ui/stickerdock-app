@@ -1,13 +1,17 @@
 # Codex Mobile UX Work — Full Verification & Review
 
-Reviewed on **31 Dec 2026** across `F:\dwarkesh\stickerdock-app` (`main` at `f93429b`) and Codex's worktree **`F:\dwarkesh\stickerdock-app-mobile-ux`** (branch `fix/mobile-sticker-ux`).  
-*(Note: `F:\dwarkesh\stickerdock-app-saved-sticker-fix` at `c2d910e` is a separate branch for saved Discover credit & confirmed takedowns.)*
+Reviewed on **31 Dec 2026** across **`main`** (after Codex pushed `b8a1efe` and `bb57ffa` to `origin/main`, followed by this review doc commit `c0ce244`), Codex's worktree `F:\dwarkesh\stickerdock-app-mobile-ux`, and the separate unmerged branch `F:\dwarkesh\stickerdock-app-saved-sticker-fix` (`c2d910e`).
 
-**Commits inspected in `fix/mobile-sticker-ux`:**
+**Commits verified line-by-line on `main`:**
 1. **`b8a1efe`** — *Simplify sticker detail and anchor menus* (6 files)
 2. **`bb57ffa`** — *Focus Home and research mobile navigation* (21 files: UI code, tests, `DESIGN_RULES.md`, `status/app.md`, and 4 new research docs)
 
-**Verification scope:** Static code & diff review only. Gradle unit tests, Android debug APK build, iOS cross-compile, and real-phone testing have **not** been run on these two commits yet.
+**Observed test & build scope in `F:\dwarkesh\stickerdock-app-mobile-ux\app` (before `bb57ffa` commit at `19:05:00`):**
+- `shared` JVM tests at `19:02:52`: **filtered run of 2 suites only** (`DiscoverFlowTest`: 30/30 passed; `HomeAndDiscoverModelTest`: 17/17 passed). The remaining shared suites (`UiSnapshotTest`, `HomeScreenTest`, `SettingsDeepLinkWhatsNewTest`, `PlainAppTextTest`, `ContractTest`) were **not re-run locally** after `bb57ffa`.
+- `androidApp:testDebugUnitTest` at `18:57:05`: 10 suites, 59/59 passed (ran before `bb57ffa`).
+- `androidApp-debug.apk` built at `19:02:07`; `iosArm64` test compile timestamp `18:39:39` (before both `b8a1efe` and `bb57ffa`).
+- Real-phone testing on `bb57ffa` has **not** been done yet (`docs/status/app.md` line 6 still says *"Local mobile UX branch, pending phone review"*, though it is now on `main`).
+- `c2d910e` (`fix/saved-discover-credit-takedown`): 0 local test XML results found in that worktree.
 
 ---
 
@@ -84,7 +88,10 @@ Reviewed on **31 Dec 2026** across `F:\dwarkesh\stickerdock-app` (`main` at `f93
    - `SearchPill` still has no Back interception to clear focus (`focusManager.clearFocus()`) when the keyboard hides, so the blinking cursor and clear icon stay active and the next Back exits the screen/app.
 10. **Palette exploration gaps (`palette-exploration.html` & `Brand.kt:401`):**
     - The 3 palette prototypes still use almost the same light-blue (`#DCEAF0`/`#D6E9F3`/`#DCE8F1`) and skin-tone (`#F1D8CA`/`#EEDDD0`/`#F3D9CB`) card colours behind stickers that you asked for alternatives to.
+    - **Dark-mode preview bug in `palette-exploration.html`:** The dark screens reuse the exact same bright light-mode pastel `--card` and `--soft` hexes (`#DCEAF0` & `#F1D8CA`), and `.mood` hardcodes dark text `#20231f`.
     - Dark-mode active tab pill (`Brand.kt:401`: `48.dp × 28.dp` `Radius.pill` in `Volt.Base`) has not been redesigned or tested yet.
+11. **`docs/status/app.md` wording (`L6`):**
+    - Still starts with *"Local mobile UX branch, pending phone review:"* even though Codex pushed `bb57ffa` to `main` (which also triggers `.github/workflows/app.yml` and `.github/workflows/release.yml`).
 
 ---
 
@@ -161,13 +168,26 @@ Then verify on the owner's phone: `⋮` menu edge alignment, 320 dp layout, Back
 
 ---
 
-## 5. Other Pending Branches & Overall Backlog
+## 5. Other Unmerged Branches (`c2d910e` Full Review) & Overall Backlog
 
-### Unmerged Branches Checked on 31 Dec
+### `fix/saved-discover-credit-takedown` (`c2d910e` — 14 files, full diff verified)
+This branch has **two separate halves** bundled into one commit:
+1. **Saved Discover Credit (CONFLICTS with your decision to drop credit/source):**
+   - Adds `saved_discover_source(sticker_id, remote_id, credit)` table (`11.sqm`, `Library.sq`), `discoverCreditsFlow`, `legacyDiscoverIds` + `backfillDiscoverSource` (`/rest/v1/discover_stickers`), `SourceCredit.licence` (`"Licence: ..."`), `SyncManager` credit lookup, and `LibraryScreen.kt:882` (`StickerSheet`) credit lines.
+   - **Recommendation:** **Do NOT merge** the credit half; dropping `saved_discover_source` keeps DB schema `11.sqm` clean and avoids extra startup network backfill calls.
+2. **Confirmed Permanent Takedowns (NEEDED, with bugs to fix before merging):**
+   - Adds `discover_takedown(remote_id, sha256)` (`11.sqm`), proposed `discover_sticker_takedowns` RPC (`contracts/catalogue.json`), `applyDiscoverTakedown`, and guards in `availableStickerById`, `AndroidHost.shareStickers` + `portableImage`, `KeyboardData.fileFor`, `SendFirst.sendRemote`, and `undoDelete` (`Library.kt:780`).
+   - **Bugs found in `c2d910e`:**
+     - **Re-upload hash bypass on likes (`Library.kt:522` & `559`):** `toggleDiscoverLike` and `applyAccountLikes` call `isDiscoverTakenDown(remoteId)` **without `sha256`**, so if the same taken-down image is re-published under a new `remoteId`, `isDiscoverTakenDown(newId)` returns `false`. Fix by passing `sha256` to `isDiscoverTakenDown(remoteId, sha256)` (and in `addSticker` at `Library.kt:276`).
+     - **Sync trigger dependency (`DiscoverClient.kt:392`):** `refreshSavedStickers()` is only called inside `DiscoverSaver.refreshFollowed()`, so takedown checks need to run on app refresh even when no packs are followed.
+     - **Redundant SQL `coalesce` (`Library.sq:213`):** `discoverCredits` filters `credit IS NOT NULL` yet wraps `coalesce(credit, '')`.
+     - **Zero local test XMLs found** in `F:\dwarkesh\stickerdock-app-saved-sticker-fix` (`DiscoverSaverTest` hasn't been executed locally there yet), and the backend `discover_sticker_takedowns` RPC is still proposed.
+
+### All Branches Checked on 31 Dec
 | Branch / Worktree | Head | What is in it | Status & Action Needed |
 |---|---|---|---|
-| `fix/mobile-sticker-ux` (`stickerdock-app-mobile-ux`) | `bb57ffa` | Sticker detail cleanup, anchored menus, trimmed Home, Profile avatar edit dialog, 4 research docs | **Hold from `main`** until bugs in Sections 1–4 are fixed, tests pass, and owner approves release. |
-| `fix/saved-discover-credit-takedown` (`stickerdock-app-saved-sticker-fix`) | `c2d910e` | Saves Discover `credit` locally + enforces permanent confirmed takedowns (`11.sqm`, proposed `discover_sticker_takedowns` RPC in `contracts/catalogue.json`) | **Split before merging:** Keep confirmed-takedown enforcement (once backend RPC is ready), **drop** the saved-credit UI/copying half if removing `credit`. |
+| `main` (`stickerdock-app`) | `c0ce244` | Now includes `b8a1efe` + `bb57ffa` (pushed by Codex) + these two review `.md` files | **Needs follow-up fix commit** on `main` for bugs in Sections 1–4 + full test & phone check. |
+| `fix/saved-discover-credit-takedown` (`stickerdock-app-saved-sticker-fix`) | `c2d910e` | Saved Discover `credit` + permanent confirmed takedowns (`11.sqm`, `contracts/catalogue.json`) | **Split before merging:** Keep takedown enforcement (after fixing `sha256` checks & backend RPC), **drop** the saved-credit half. |
 | `origin/claude/app-redesign-26e4cb` | `b488c35` | Stale 29 Dec branch (missing 30–31 Dec work now on `main`) | Archive/ignore — do not merge onto `main`. |
 
 ### Remaining Pending Items Outside `fix/mobile-sticker-ux`
