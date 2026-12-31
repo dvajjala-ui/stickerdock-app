@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -833,27 +832,4 @@ internal fun SourceCreditLine(credit: SourceCredit?, modifier: Modifier = Modifi
             }
         }
     }
-}
-
-@Composable
-internal fun ReportDialog(app: AppModel, type: String, id: String, scope: CoroutineScope, onDone: () -> Unit, onDismiss: () -> Unit) {
-    val snackbar = LocalSnackbar.current
-    val reasons = listOf("copyright" to "It's my content / copyright", "person" to "It shows me or someone without consent",
-        "hate" to "Hateful or abusive", "sexual" to "Sexual or explicit", "minor" to "Involves a child", "other" to "Something else")
-    AlertDialog(onDismiss, title = { Text("Report this $type") },
-        text = {
-            Column {
-                reasons.forEach { (key, label) ->
-                    TextButton({
-                        onDismiss(); onDone()
-                        scope.launch {
-                            val ok = runCatching { app.discover.report(type, id, key, "") }.isSuccess
-                            scope.notify(snackbar, if (ok) "Thanks. We'll review it quickly."
-                                else "Couldn't send the report. Check your connection and try again.")
-                        }
-                    }, Modifier.heightIn(min = 48.dp)) { Text(label) }
-                }
-            }
-        },
-        confirmButton = {}, dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
 }

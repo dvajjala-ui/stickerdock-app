@@ -11,6 +11,7 @@ import app.stickerdock.host.Prefs
 import app.stickerdock.library.Library
 import app.stickerdock.library.StickerFiles
 import app.stickerdock.sync.SyncManager
+import app.stickerdock.ui.MyReports
 import co.touchlab.sqliter.DatabaseConfiguration
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +43,9 @@ internal class IosGraph private constructor() {
 
     /** Discover is optional: empty Info.plist values (the default) keep the app fully offline. */
     val discover: DiscoverClient = DiscoverClient.create(info("StickerDockDiscoverURL"), info("StickerDockDiscoverKey"))
+
+    /** One per process: a report on its way and its number outlive the screen it was sent from. */
+    val reports: MyReports by lazy { MyReports(prefs, discover, library::nowMillis) }
 
     /** Shared likes and the online copy, on the same server as Discover; null without one. Off until turned on in Settings. */
     val sync: SyncManager? by lazy {

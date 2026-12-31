@@ -23,6 +23,13 @@ object LocalDates {
     /** Days from 1 January 1970 to the first of [month]. */
     fun epochDay(year: Int, month: Int): Long = Formats.daysFromCivil(year, month, 1)
 
+    /** "2:30 pm" */
+    fun time(epochMillis: Long, offsetMillis: Long = utcOffsetMillis(epochMillis)): String {
+        val minutes = ((epochMillis + offsetMillis).mod(86_400_000L) / 60_000).toInt()
+        val hour = minutes / 60
+        return "${if (hour % 12 == 0) 12 else hour % 12}:${(minutes % 60).toString().padStart(2, '0')} ${if (hour < 12) "am" else "pm"}"
+    }
+
     fun day(epochMillis: Long, offsetMillis: Long = utcOffsetMillis(epochMillis)): Day {
         // Days to a Gregorian date (Howard Hinnant's algorithm), the reverse of the one in Formats.
         val z = (epochMillis + offsetMillis).floorDiv(86_400_000L) + 719_468

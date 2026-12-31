@@ -58,6 +58,7 @@ fun SettingsScreen(
     onOpenVault: () -> Unit,
     onOpenWhatsNew: () -> Unit = {},
     onOpenSync: () -> Unit = {},
+    onOpenReports: () -> Unit = {},
 ) {
     val host = app.host
     val scope = rememberCoroutineScope()
@@ -137,6 +138,7 @@ fun SettingsScreen(
                                     storageBytes = app.library.libraryStickerBytes()
                                 }
                                 SettingId.HOW_IT_WORKS -> ActionRow(id) { showGuide = true }
+                                SettingId.MY_REPORTS -> ActionRow(id, onClick = onOpenReports)
                                 SettingId.AUTO_TAG -> AutoTagRow(app)
                                 SettingId.DIAGNOSTICS -> ActionRow(id) { diagnostics = host.diagnostics() }
                             }

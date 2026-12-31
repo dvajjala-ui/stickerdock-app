@@ -319,8 +319,11 @@ sources. Then sketch three openings of at most five seconds that show what a sti
 
 **In short:** after a report the person sees a number and "you will get an answer within 24 hours".
 
-**Do here:** after sending, show the number with a copy button. Ask for an email only if the person wants the answer by mail, and say what it is used for. Keep a list "My reports" on the phone. The number comes from
-the database function; until it exists, change nothing here.
+**Built on 31 Dec, not released:** after sending, the app shows the number, until when an answer comes, and a copy button. Settings, Help, "My reports" lists the
+last 50 with what became of each. The phone keeps the number, the kind, the reason and the day, not what was reported.
+
+**Open:** the answer by email is built and hidden (`FeatureReady.REPORT_MAIL`). The database holds report mails back until `report_clock.mail` is on, and that
+waits for the new Gmail script. Switch both on together. Then one real report from the phone to the admin.
 
 **Done when:** a report from the phone shows a number, and the same number stands in the admin.
 

@@ -2,13 +2,18 @@ package app.stickerdock
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
@@ -18,6 +23,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
@@ -25,12 +31,14 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -57,6 +65,9 @@ import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.DiscoverPackPage
 import app.stickerdock.ui.DiscoverStickerPage
 import app.stickerdock.ui.ListenText
+import app.stickerdock.ui.MyReports
+import app.stickerdock.ui.ReportDialog
+import app.stickerdock.ui.ReportText
 import app.stickerdock.ui.SoundText
 import app.stickerdock.ui.HidePackText
 import app.stickerdock.ui.StickerDockRoot
@@ -91,6 +102,8 @@ import org.jetbrains.skia.EncodedImageFormat
 import java.net.InetSocketAddress
 import java.util.Properties
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -120,6 +133,16 @@ class DiscoverFlowTest {
         @Volatile var wall = 0
         /** "Sticker 2" and the pack it is in have a sound. */
         @Volatile var sound = false
+        /** "Sticker 2" has no words but a reaction, and "Sticker 3" has nothing of its own. */
+        @Volatile var wordless = false
+        /** What became of the one report this backend knows. */
+        @Volatile var reportState = "open"
+        /** Until when it promises an answer. */
+        @Volatile var due = "2099-01-01T09:00:00+00:00"
+        /** What it says instead of taking a report. */
+        @Volatile var refusal: String? = null
+        /** A report is only answered once this opens. */
+        @Volatile var hold: CountDownLatch? = null
         /** Draws real-looking pictures, for the screenshots. */
         @Volatile var art = false
         /** Every request, as `path?query`. */
@@ -133,6 +156,11 @@ class DiscoverFlowTest {
             """{"id":"${STICKER.replace('0', '0' + i)}","file_path":"$i.webp","caption":"Sticker $i","category":"office",
                 "sha256":"${app.stickerdock.core.Sha256.hex(TestWebp.vp8(salt = i))}",
                 "tags":["office","monday"],"credit":{"site":"Imgflip","url":"https://imgflip.com/i/$i"}}"""
+        }
+        private val wordlessStickers get() = stickers.replace("\"caption\":\"Sticker 2\"", "\"caption\":null,\"reaction\":\"facepalm\"").let { rows ->
+            val last = rows.lastIndexOf("{\"id\"")
+            rows.take(last) + rows.drop(last).replace("\"caption\":\"Sticker 3\",\"category\":\"office\"", "\"caption\":\"\"")
+                .replace("[\"office\",\"monday\"]", "[]")
         }
         private val movingStickers get() = stickers.replace("\"caption\":\"Sticker 2\"", "\"kind\":\"animated\",\"caption\":\"Sticker 2\"")
 
@@ -202,9 +230,20 @@ class DiscoverFlowTest {
                         "sound_path=" in query -> if (sound) "[$sounding]" else "[]"
                         wall > 0 -> wallPage(query)
                         "kind=eq.animated" in query -> "[]"
+                        wordless -> wordlessStickers
                         else -> if (moving) movingStickers else stickers
                     })
-                    path == "/rest/v1/rpc/discover_pack_stickers" -> exchange.json(stickers)
+                    path == "/rest/v1/rpc/discover_pack_stickers" -> exchange.json(if (wordless) wordlessStickers else stickers)
+                    path == "/rest/v1/rpc/submit_report" -> thread(isDaemon = true) {
+                        hold?.await()
+                        val message = refusal
+                        // The phone may have hung up while it waited for the answer.
+                        runCatching {
+                            if (message == null) exchange.json("""[{"ticket":"SD-7K3QX","due_at":"$due"}]""")
+                            else exchange.send(400, "application/json", """{"code":"P0001","details":null,"hint":null,"message":"$message"}""".encodeToByteArray())
+                        }
+                    }
+                    path == "/rest/v1/rpc/report_status" -> exchange.json("""[{"ticket":"SD-7K3QX","state":"$reportState","due_at":"$due"}]""")
                     path == "/rest/v1/rpc/search_stickers" -> exchange.json(if ("office" in body) stickers else "[]")
                     else -> exchange.send(404, "application/json", """{"code":"PGRST202","message":"Could not find the function"}""".encodeToByteArray())
                 }
@@ -220,10 +259,21 @@ class DiscoverFlowTest {
             responseBody.use { it.write(body) }
         }
 
-        override fun close() = server.stop(0)
+        override fun close() {
+            hold?.countDown()
+            server.stop(0)
+        }
+    }
+
+    private class TestClipboard : ClipboardManager {
+        private var text: AnnotatedString? = null
+
+        override fun getText(): AnnotatedString? = text
+        override fun setText(annotatedString: AnnotatedString) { text = annotatedString }
     }
 
     private class Host : HostActions {
+        val clipboard = TestClipboard()
         val addedToWhatsApp = mutableListOf<String>()
         /** What reached the share sheet, one entry per sticker shared. */
         val shared = CopyOnWriteArrayList<ByteArray>()
@@ -296,7 +346,9 @@ class DiscoverFlowTest {
             val discover = DiscoverClient.create(feed.url, "dev")
             runDesktopComposeUiTest(width, height, testTimeout = 3.minutes) {
                 setContent {
-                    CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = dark) }
+                    CompositionLocalProvider(LocalDensity provides Density(2f), LocalClipboardManager provides host.clipboard) {
+                        StickerDockRoot(host, library, discover, dark = dark)
+                    }
                 }
                 script(feed, host, library)
             }
@@ -460,6 +512,19 @@ class DiscoverFlowTest {
         assertEquals(3, host.shared.size)
     }
 
+    /** Phone check, 8 Dec: a screen reader said only "Sticker" for one without words, though more is known about it. */
+    @Test fun aStickerWithoutWordsIsReadOutByWhatIsKnownAboutIt() = flow { feed, _, _ ->
+        feed.wordless = true
+        openDiscover()
+        tile("Sticker 1")
+        tile("Sticker: facepalm, office, monday")
+        openPack("Big feelings")
+        tile("Sticker: facepalm, office, monday")
+        tile("Sticker from Big feelings")
+        tapTile("Sticker: facepalm, office, monday")
+        await("its page") { onAllNodes(hasContentDescription("Sticker: facepalm, office, monday") and !hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     /** Owner, 24 Dec: Discover like Instagram, where holding a tile holds the picture up. */
     @Test fun aHoldOnTheWallShowsTheStickerLargeWithSendSaveAndLike() = flow { _, host, library ->
         openDiscover()
@@ -495,6 +560,152 @@ class DiscoverFlowTest {
         peek()
         onAllNodes(hasContentDescription("Sticker 1") and hasClickAction() and hasAnyAncestor(isDialog())).onFirst().performClick()
         waitFor("Report this sticker")
+    }
+
+    /** Task 48, owner 28 Dec: a report has a number, and My reports says what became of it. */
+    @Test fun aReportGetsANumberAndMyReportsTellsWhatBecameOfIt() = flow { feed, host, _ ->
+        fun ComposeUiTest.openReports() {
+            await("My reports in Settings") { onAllNodes(hasText("My reports") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasText("My reports") and hasClickAction()).onFirst().performScrollTo().performClick()
+        }
+        openDiscover()
+        tapTile("Sticker 1")
+        waitFor("Report this sticker", substring = false)
+        tap("Report this sticker", substring = false)
+        waitFor("Hateful or abusive", substring = false)
+        feed.down = true
+        tap("Hateful or abusive", substring = false)
+        waitFor(ReportText.FAILED, substring = false)
+        assertNull(host.prefs.getString(MyReports.KEY))
+        feed.down = false
+        tap("Hateful or abusive", substring = false)   // the reasons are still there, to try again
+        waitFor("SD-7K3QX", substring = false)
+        assertTrue(shows(ReportText.SENT, substring = false) && shows("You'll get an answer by 1 Jan 2099"))
+        assertFalse(shows(ReportText.MAIL), "no mail is promised while none is sent")
+        val sent = feed.posted.last { it.first.endsWith("/submit_report") }.second
+        assertTrue("\"target_type\":\"sticker\"" in sent && "\"reason\":\"hate\"" in sent && "contact_email" !in sent, sent)
+        tap(ReportText.COPY, substring = false)
+        waitFor("Copied", substring = false)
+        assertEquals("SD-7K3QX", host.clipboard.getText()?.text)
+        tap("Done", substring = false)
+        await("the number to close") { !shows("SD-7K3QX") }
+
+        tapDescribed("Back")
+        waitFor(TypeChipText.TYPE, substring = false)
+        tap("Profile", substring = false)
+        await("the way to Settings") { onAllNodes(hasContentDescription("Settings") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        tapDescribed("Settings")
+        openReports()
+        waitFor("SD-7K3QX", substring = false)
+        waitFor("Waiting for an answer, by 1 Jan 2099")
+        assertTrue(shows("Hateful or abusive"))
+        tapDescribed("Back")
+        feed.reportState = "removed"
+        openReports()
+        waitFor("We took it down. Thank you for telling us.", substring = false)
+    }
+
+    private fun ComposeUiTest.reportSticker1() {
+        openDiscover()
+        tapTile("Sticker 1")
+        waitFor("Report this sticker", substring = false)
+        tap("Report this sticker", substring = false)
+        waitFor("Hateful or abusive", substring = false)
+        tap("Hateful or abusive", substring = false)
+    }
+
+    /** Someone who closes the dialog while the report is on its way still gets to see its number. */
+    @Test fun aReportWhoseDialogIsClosedEarlySaysItsNumberAfterwards() = flow { feed, host, _ ->
+        val gate = CountDownLatch(1)
+        feed.hold = gate
+        reportSticker1()
+        waitFor("Sending…", substring = false)
+        tap("Close", substring = false)
+        await("the dialog to close") { !shows("Sending…") }
+        assertFalse(shows("SD-7K3QX"))
+        gate.countDown()
+        waitFor("Report sent. Its number is SD-7K3QX.", substring = false)
+        assertTrue("SD-7K3QX" in host.prefs.getString(MyReports.KEY).orEmpty())
+    }
+
+    /** Turning the phone can build the screens anew. The report goes on, its number is said, and the list keeps what it had. */
+    @Test fun aReportOutlivesTheScreenItWasSentFrom() {
+        for (arrives in listOf(true, false)) flow { feed, host, library ->
+            host.prefs.putString(MyReports.KEY, """[{"ticket":"SD-OLDER","type":"pack","reason":"hate","sentAt":1000,"state":"kept"}]""")
+            var turned by mutableStateOf(0)
+            val discover = DiscoverClient.create(feed.url, "dev")
+            setContent {
+                val process = rememberCoroutineScope()   // on a phone it lives as long as the app
+                val reports = remember { MyReports(host.prefs, discover, library::nowMillis, process) }
+                CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                    key(turned) { StickerDockRoot(host, library, discover, dark = false, reports = reports) }
+                }
+            }
+            val gate = CountDownLatch(1)
+            feed.hold = gate
+            reportSticker1()
+            waitFor("Sending…", substring = false)
+            turned++
+            await("the new screen") { !shows("Sending…") }
+            if (!arrives) feed.refusal = "something broke"
+            gate.countDown()
+            waitFor(if (arrives) "Report sent. Its number is SD-7K3QX." else ReportText.FAILED, substring = false)
+            val kept = host.prefs.getString(MyReports.KEY).orEmpty()
+            assertEquals(arrives, "SD-7K3QX" in kept)
+            assertTrue("SD-OLDER" in kept)
+        }
+    }
+
+    /** What the server turns down is no fault of the connection, and the words say so. */
+    @Test fun aRefusedReportSaysWhy() = flow { feed, _, _ ->
+        feed.refusal = "nothing to report"
+        reportSticker1()
+        waitFor("This isn't in Discover any more, so there is nothing left to report.", substring = false)
+        feed.refusal = "too many reports, try again later"
+        tap("Hateful or abusive", substring = false)
+        waitFor("There are too many reports right now. Try again later.", substring = false)
+        feed.refusal = "permission denied"
+        tap("Hateful or abusive", substring = false)
+        waitFor(ReportText.FAILED, substring = false)
+    }
+
+    /** A repeated report keeps the time it was first given, which can be over. */
+    @Test fun noAnswerIsPromisedForATimeThatIsOver() = flow { feed, _, _ ->
+        feed.due = "1970-01-01T00:00:00+00:00"
+        reportSticker1()
+        waitFor("SD-7K3QX", substring = false)
+        assertTrue(shows("We're still looking at it. Find it in Settings, under My reports.", substring = false), screen())
+        assertFalse(shows("You'll get an answer by"))
+    }
+
+    /** The mail part is built and waits for the switch. A small phone, where the keyboard and the text need the room most. */
+    @Test fun anAnswerByMailIsAskedForOnlyWhenWanted() = flow(width = 640, height = 1136) { feed, host, library ->
+        val client = DiscoverClient.create(feed.url, "dev")
+        lateinit var app: AppModel
+        setContent {
+            val scope = rememberCoroutineScope()
+            app = remember { AppModel(host, library, client, reports = MyReports(host.prefs, client, library::nowMillis, scope)) }
+            CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                StickerDockTheme(false) { ReportDialog(app, "pack", PACK, onDismiss = {}, byMail = true) }
+            }
+        }
+        waitFor("Something else", substring = false)
+        tap("Something else", substring = false)
+        waitFor("SD-7K3QX", substring = false)
+        assertFalse(shows("Your email"), "no address is asked for unless it is wanted")
+        tap(ReportText.MAIL, substring = false)
+        waitFor(ReportText.MAIL_USE, substring = false)
+        val field = onAllNodes(hasSetTextAction()).onFirst()
+        field.performTextInput("me@example")
+        val send = hasText("Send email") and hasClickAction()
+        onAllNodes(send).onFirst().assertIsNotEnabled()
+        field.performTextInput(".org")
+        onAllNodes(send).onFirst().performScrollTo().performClick()
+        waitFor("We'll write to me@example.org.", substring = false)
+        val posts = feed.posted.filter { it.first.endsWith("/submit_report") }.map { it.second }
+        assertEquals(listOf(false, true), posts.map { "\"contact_email\":\"me@example.org\"" in it })
+        assertEquals(1, app.reports.list.size)
+        assertFalse("example.org" in host.prefs.getString(MyReports.KEY).orEmpty(), "the address is not kept on the phone")
     }
 
     /** Task 38, owner 28 Dec: voice stickers are easy to find, and a voice of one's own is four taps away. */

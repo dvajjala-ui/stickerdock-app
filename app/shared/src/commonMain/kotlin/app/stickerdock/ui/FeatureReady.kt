@@ -12,4 +12,6 @@ internal object FeatureReady {
     const val PACK_HISTORY = false
     const val OTHER_APP_PACKS = false
     const val NEW_SYNC_SETUP = false
+    /** The database keeps report mails back until `report_clock.mail` is on, so the app must not promise one before. */
+    const val REPORT_MAIL = false
 }

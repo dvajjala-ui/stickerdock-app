@@ -406,7 +406,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     if (likedFromDiscover.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "liked-discover-heading") { SectionRow("From Discover") }
                         items(likedFromDiscover, key = { "liked-discover-${it.id}" }) { sticker ->
-                            StickerTile(app.discover.imageUrl(sticker.filePath), sticker.caption ?: "Sticker", favorite = true,
+                            StickerTile(app.discover.imageUrl(sticker.filePath), sticker.spokenName(), favorite = true,
                                 animated = sticker.animated, sound = sticker.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                                 onLike = { toggleRemoteLike(app, sticker) }, onClick = { onOpenRemoteSticker(sticker) },
                                 onLongClick = {

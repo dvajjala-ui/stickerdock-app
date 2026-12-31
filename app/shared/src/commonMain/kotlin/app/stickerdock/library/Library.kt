@@ -56,6 +56,13 @@ fun interface PackChangeListener { fun onPacksChanged(packIds: Collection<String
 
 enum class Origin { IMPORT, CREATE, DISCOVER, SHARE, RESTORE }
 
+/** A sticker without words, for a screen reader: what is known about it, else the pack it is in, else just [what] it is. */
+internal fun spokenHint(what: String, hints: List<String>, packName: String?): String = when {
+    hints.isNotEmpty() -> "$what: ${hints.joinToString(", ")}"
+    !packName.isNullOrBlank() -> "$what from ${PackNames.clean(packName)}"
+    else -> what
+}
+
 data class StickerItem(
     val id: String,
     val sha256: String,
@@ -90,12 +97,7 @@ data class StickerItem(
         val named = AutoTags.displayName(label).ifBlank { autoCaption }.trim()
         if (named.isNotEmpty()) return named
         val what = if (kind == StickerKind.ANIMATED) "Moving sticker" else "Sticker"
-        val hints = spokenHints()
-        return when {
-            hints.isNotEmpty() -> "$what: ${hints.joinToString(", ")}"
-            !packName.isNullOrBlank() -> "$what from ${PackNames.clean(packName)}"
-            else -> what
-        }
+        return spokenHint(what, spokenHints(), packName)
     }
 
     /** No name, caption, search words or emojis: only the pack it is in can tell it apart ([spokenName]). */

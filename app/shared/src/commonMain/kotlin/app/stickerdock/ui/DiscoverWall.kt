@@ -231,7 +231,7 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
             .background(wallTint()).clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
                 onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
             contentAlignment = Alignment.Center) {
-            AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.caption ?: "Sticker",
+            AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.spokenName(),
                 Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             if (listen != null) ListenPill(listen, sticker.soundMs, Modifier.align(Alignment.BottomCenter))
         }

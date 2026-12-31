@@ -41,7 +41,7 @@ fun MainViewController(): UIViewController {
     val creatorPanel: (@Composable () -> Unit)? = graph.creator?.let { client -> { CreatorPanel(client, creatorPhone) } }
     val controller = ComposeUIViewController {
         Box(Modifier.fillMaxSize()) {
-            StickerDockRoot(host, graph.library, graph.discover, creatorPanel = creatorPanel, sync = graph.sync)
+            StickerDockRoot(host, graph.library, graph.discover, creatorPanel = creatorPanel, sync = graph.sync, reports = graph.reports)
             MessageOverlay(host)
         }
     }

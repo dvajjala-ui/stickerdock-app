@@ -40,6 +40,7 @@ enum class SettingId(val group: SettingsGroup, val title: String, val summary: S
     DUPLICATES(SettingsGroup.LIBRARY, "Find duplicates", "Merge copies of the same sticker and keep their pack places."),
     AUTO_TAG(SettingsGroup.LIBRARY, "Words on stickers", "Read printed words on this phone so search can find them."),
     HOW_IT_WORKS(SettingsGroup.HELP, "How it works", "Find, make and send stickers."),
+    MY_REPORTS(SettingsGroup.HELP, "My reports", "The numbers of what you reported in Discover, and our answers."),
     DIAGNOSTICS(SettingsGroup.HELP, "Report a problem", "See app details you can copy and send us if something isn't working."),
 }
 

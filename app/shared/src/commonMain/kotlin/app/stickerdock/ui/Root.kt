@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,8 @@ import app.stickerdock.sync.SyncManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -101,6 +104,7 @@ import kotlinx.serialization.Serializable
 @Serializable object DuplicatesRoute
 @Serializable object WhatsNewRoute
 @Serializable object SyncRoute
+@Serializable object MyReportsRoute
 /** What packs held each time they went to WhatsApp, by month. */
 @Serializable object PackHistoryRoute
 /** A Discover pack's page and a Discover sticker's page; each is pushed, so Back steps through what was opened. */
@@ -108,7 +112,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class RemoteStickerRoute(val id: String)
 
 /** UI-wide state and services. */
-class AppModel(val host: HostActions, val library: Library, val discover: DiscoverClient, val sync: SyncManager? = null) {
+class AppModel(val host: HostActions, val library: Library, val discover: DiscoverClient, val sync: SyncManager? = null,
+               val reports: MyReports = MyReports(host.prefs, discover, library::nowMillis)) {
     val saver = DiscoverSaver(library, discover)
     val discoverUi = DiscoverUi(discover, host.prefs).apply { likeCounts = LikeCounts(discover)::likeCounts }
     var adultEnabled by mutableStateOf(host.prefs.getBoolean(KEY_ADULT))
@@ -229,7 +234,8 @@ fun CoroutineScope.notifyAction(snackbar: SnackbarHostState, message: String, ac
 
 /**
  * [dark] forces a theme (tests, previews); by default the user's Appearance choice applies, and "Auto"
- * follows the system.
+ * follows the system. [reports] is the app's one list of reports, which outlives this screen; tests and previews leave
+ * it out, and the screen then has its own.
  */
 @Composable
 fun StickerDockRoot(
@@ -239,8 +245,12 @@ fun StickerDockRoot(
     dark: Boolean? = null,
     creatorPanel: (@Composable () -> Unit)? = null,
     sync: SyncManager? = null,
+    reports: MyReports? = null,
 ) {
-    val app = remember(host, library, discover, sync) { AppModel(host, library, discover, sync) }
+    val own = rememberCoroutineScope()
+    val app = remember(host, library, discover, sync, reports) {
+        AppModel(host, library, discover, sync, reports ?: MyReports(host.prefs, discover, library::nowMillis, own))
+    }
     LaunchedEffect(sync) { sync?.watch() }
     LaunchedEffect(app) { ThemeModeState.mode = app.themeMode }
     LaunchedEffect(host) {
@@ -258,6 +268,16 @@ fun StickerDockRoot(
         val tabs = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
+        // How a report ended whose dialog was gone by then. It is crossed off only once it was shown, so a screen that is
+        // built anew in between says it again.
+        LaunchedEffect(app.reports) {
+            while (true) {
+                val words = snapshotFlow { app.reports.untold.firstOrNull() }.filterNotNull().first()
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(words, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
+                app.reports.told(words)
+            }
+        }
         val startDestination = remember(host) {
             if (host.prefs.getBoolean(AppModel.KEY_WELCOME)) HomeRoute else WelcomeRoute
         }
@@ -438,7 +458,8 @@ fun StickerDockRoot(
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(app, onBack = goBack, onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
-                        onOpenWhatsApp = openWhatsApp, onOpenWhatsNew = { nav.navigate(WhatsNewRoute) }, onOpenSync = { nav.navigate(SyncRoute) }, onOpenVault = {
+                        onOpenWhatsApp = openWhatsApp, onOpenWhatsNew = { nav.navigate(WhatsNewRoute) }, onOpenSync = { nav.navigate(SyncRoute) },
+                        onOpenReports = { nav.navigate(MyReportsRoute) }, onOpenVault = {
                             tab = HomeTab.MINE
                             nav.popBackStack<HomeRoute>(inclusive = false)
                         })
@@ -457,6 +478,7 @@ fun StickerDockRoot(
                 }
                 composable<WhatsNewRoute> { WhatsNewScreen(app, onBack = goBack) }
                 composable<SyncRoute> { SyncScreen(app, onBack = goBack) }
+                composable<MyReportsRoute> { MyReportsScreen(app, onBack = goBack) }
                 composable<PackHistoryRoute> { PackHistoryScreen(app, onBack = goBack, onOpenPack = openPack) }
                 composable<RemotePackRoute> { entry ->
                     // Only pop while this page is still on top: a double Back must not take Home with it.

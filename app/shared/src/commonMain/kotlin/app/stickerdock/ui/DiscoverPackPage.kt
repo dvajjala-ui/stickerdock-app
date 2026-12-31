@@ -265,7 +265,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
             items(shown.orEmpty(), key = { it.id }) { s ->
                 Box {
-                    StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated, sound = s.hasSound,
+                    StickerTile(client.imageUrl(s.filePath), s.spokenName(current.title), animated = s.animated, sound = s.hasSound,
                         onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                         onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                         onClick = { ui.keep(s, shown.orEmpty()); onOpenSticker(s) },
@@ -291,7 +291,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
         }
     }
-    if (report) ReportDialog(app, "pack", current.id, scope, onDone = {}, onDismiss = { report = false })
+    if (report) ReportDialog(app, "pack", current.id, onDismiss = { report = false })
 }
 
 /**

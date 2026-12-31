@@ -212,7 +212,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                             .background(if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
                             .holdToShare(onTap = listen?.toggle) { if (!sending) SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
                             contentAlignment = Alignment.Center) {
-                            AsyncImage(client.imageUrl(current.filePath), current.caption ?: "Sticker", Modifier.size(200.dp),
+                            AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.size(200.dp),
                                 contentScale = ContentScale.Fit)
                         }
                     }
@@ -255,7 +255,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             }
             if (more == null && !relatedFailed) items(placeholderCount, key = { "wait-$it" }) { StickerTilePlaceholder() }
             items(more.orEmpty(), key = { it.id }) { s ->
-                StickerTile(client.imageUrl(s.filePath), s.caption ?: "Sticker", animated = s.animated, sound = s.hasSound,
+                StickerTile(client.imageUrl(s.filePath), s.spokenName(), animated = s.animated, sound = s.hasSound,
                     onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                     onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                     onClick = { ui.keep(s, more.orEmpty()); onOpenSticker(s) },
@@ -263,5 +263,5 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             }
         }
     }
-    if (report) ReportDialog(app, "sticker", current.id, scope, onDone = {}, onDismiss = { report = false })
+    if (report) ReportDialog(app, "sticker", current.id, onDismiss = { report = false })
 }

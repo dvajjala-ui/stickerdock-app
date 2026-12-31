@@ -269,7 +269,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     fun WallTile(sticker: RemoteSticker, size: Modifier, row: List<RemoteSticker>, big: Boolean = false) = Box(size) {
         // Tap = the sticker's page, hold = a quick look, Save (a TalkBack action too). 18+ asks for age first. Only the
         // big sticker of a band plays, and none does with Reduce motion on.
-        StickerTile(rememberArt(client.imageUrl(sticker.filePath), play = big && !reduceMotion), sticker.caption ?: "Sticker",
+        StickerTile(rememberArt(client.imageUrl(sticker.filePath), play = big && !reduceMotion), sticker.spokenName(),
             Modifier.fillMaxSize(), animated = sticker.animated, sound = sticker.hasSound, blurred = sticker.adult && !adult, square = false,
             shape = RectangleShape, tint = wallTint(), artPadding = 2.dp,
             onClickLabel = StickerGestures.OPEN, onLongClickLabel = WallText.PEEK,
@@ -437,7 +437,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
             onReport = { peek = null; report = sticker }, onDismiss = { if (peek === held) peek = null },
             onVoice = voice?.let { add -> { peek = null; add(sticker) } })
     }
-    report?.let { ReportDialog(app, "sticker", it.id, scope, onDone = {}, onDismiss = { report = null }) }
+    report?.let { ReportDialog(app, "sticker", it.id, onDismiss = { report = null }) }
     if (askAge) AgeGateDialog(
         onConfirm = {
             app.setAdult(true); askAge = false

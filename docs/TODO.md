@@ -43,6 +43,7 @@ For tracking status, repo pointers, and earlier task numbers, see [OWNER_TASKS.m
 ## User features needing backend support
 - [ ] **1)** Allow and make it easy for users to upload references for pictures and stickers. *(Also requires backend support.)*
 - [ ] **2)** When a user reports, add functionality with a ticket number, like "Your report has been submitted and will get a response within 24 hours." *(Ticket generation, email sending, 24-hour auto-takedown, and admin options belong to backend/admin.)*
+  - *Built 31 Dec, not released: the number after a report, and "My reports" in Settings. The answer by email waits for the mail switch.*
 
 ## Guest upload and cross-user testing
 - [ ] Test the functionality for cross-users, with login and without login, to see if it works. Also, have functionality where a guest user can upload without worrying about logging in (quick and fast). Also, test reports and the 24-hour limit so we can test the flow.

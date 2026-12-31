@@ -31,6 +31,9 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
   with a picture to share the size of a status. It opens from Profile, and Home shows last month's card on the first seven days. All of it is counted on
   the phone. The picture never has an 18+ sticker, and one from Discover only with its source named. Uses are counted by day from this build on: before
   it only a sticker's last use was kept, so an older month says how many stickers, not how often.
+- A report gets a number (both phones): it is shown with a copy button and the time an answer comes by. "My reports" in Settings lists them with what
+  became of each. Only tested on the computer, 31 Dec (513 shared and 59 Android tests, 0 failed; the debug APK was built and the iPhone code compiles): no report was sent to the live system. The live database answers the status call. The answer by
+  email is built but hidden until the database sends mails.
 - "Not for me" on a Discover pack (its page's menu, or a long press on its row) takes it out of Discover's lists on this phone, with Undo.
   A search still finds it, and its page offers "Show this pack again".
 
@@ -116,6 +119,7 @@ been seen on a real iPhone.
   tab, and verify the Home actions and maker footer with a narrow screen, landscape, and screen readers.
 - **iPhone, all of it.** First: does WhatsApp take a sticker pasted from our keyboard as a sticker or as a photo, still and moving? Then Apple's
   cut-out, the file picker and sending a sticker in. The full list is in [IOS.md](../IOS.md). Needs an Apple Developer account (owner).
+- **A report from start to end:** send one from the phone, see its number, find the same number in the admin, answer it, and read the answer in "My reports".
 - **New on 30 Dec, tested only on computers so far:** a backup that keeps edits, a sticker saved with only emoji on it, and a second photo
   in a saved sticker.
 - **New since 23 Dec:** rankings and "Top this week", "For you", likes on two phones, pack history by month, film packs, smoother long animations.

@@ -17,7 +17,6 @@ import app.stickerdock.android.imports.isSharedArchive
 import app.stickerdock.core.DeepLinkInbox
 import app.stickerdock.creator.CreatorClient
 import app.stickerdock.creator.CreatorPanel
-import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.host.ReplyShare
 import app.stickerdock.ui.StickerDockRoot
 
@@ -40,7 +39,6 @@ class MainActivity : ComponentActivity() {
             // Pick up stickers whose words haven't been read yet (older imports, or a pass that was cut short).
             app.stickerdock.android.tags.AutoTagWorker.enqueue(this)
         }
-        val discover = DiscoverClient.create(BuildConfig.DISCOVER_URL, BuildConfig.DISCOVER_ANON_KEY)
         val companion = Dual.isCompanion(this)
         val creator = if (companion) null else CreatorClient.create(BuildConfig.DISCOVER_URL, BuildConfig.DISCOVER_ANON_KEY)
         creatorClient = creator
@@ -48,7 +46,8 @@ class MainActivity : ComponentActivity() {
         val creatorPanel: (@Composable () -> Unit)? = if (creator == null) null else { { CreatorPanel(creator, creatorPhone) } }
         setContent {
             if (companion) CompanionScreen(host)
-            else StickerDockRoot(host, graph.library, discover, creatorPanel = creatorPanel, sync = graph.sync)
+            else StickerDockRoot(host, graph.library, graph.discover, creatorPanel = creatorPanel, sync = graph.sync,
+                reports = graph.reports)
         }
     }
 

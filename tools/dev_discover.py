@@ -5,7 +5,8 @@ Serves the same endpoints DiscoverClient uses:
   GET  /rest/v1/discover_packs      (limit, rating=eq.general, id=eq.x)
   POST /rest/v1/rpc/discover_pack_stickers   {"p_pack": id}
   POST /rest/v1/rpc/search_stickers          {"q", "include_adult", "max_rows"}
-  POST /rest/v1/rpc/report_content           (logged, 204)
+  POST /rest/v1/rpc/submit_report            (a made-up number)
+  POST /rest/v1/rpc/report_status            (always open)
   GET  /storage/v1/object/public/stickers/<file>
 
 Feed folder layout (written by `python -m stickerworker export-feed` or by hand):
@@ -18,6 +19,7 @@ Usage:  python tools/dev_discover.py FEED_DIR [--port 8787]   then   adb reverse
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import pathlib
@@ -27,6 +29,10 @@ from urllib.parse import parse_qs, urlparse
 
 FEED: dict = {}
 ROOT = pathlib.Path(".")
+
+
+def _tomorrow() -> str:
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).isoformat()
 
 
 def _public(sticker: dict) -> dict:
@@ -95,9 +101,11 @@ class Handler(BaseHTTPRequestHandler):
                     if (adult or s.get("rating") == "general")
                     and q in " ".join([s.get("caption") or "", " ".join(s.get("tags") or []), s.get("category") or ""]).lower()]
             return self._json([_public(s) for s in hits[: int(args.get("max_rows", 60))]])
-        if self.path == "/rest/v1/rpc/report_content":
-            print("REPORT", args, file=sys.stderr)
-            self.send_response(204); self.end_headers(); return
+        if self.path == "/rest/v1/rpc/submit_report":
+            print("submit_report", file=sys.stderr)   # never what was sent: an email address can be in it
+            return self._json([{"ticket": "SD-DEVXX", "due_at": _tomorrow()}])
+        if self.path == "/rest/v1/rpc/report_status":
+            return self._json([{"ticket": args.get("p_ticket"), "state": "open", "due_at": _tomorrow()}])
         self._json({"message": "not found"}, 404)
 
     def log_message(self, fmt: str, *values) -> None:

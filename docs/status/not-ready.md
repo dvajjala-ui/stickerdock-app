@@ -15,6 +15,7 @@ Hiding takes away the way in. It deletes no code and nothing a person made or sa
 | Your sticker week | Card on Home | No | Not needed to find or send a sticker |
 | Pack history by month | Profile | No | Same |
 | Packs from other sticker apps | Import in Mine, when the phone finds packs | No | The Sticker.ly test found no packs. Check a supported app before showing this route |
+| The answer to a report by email | After a report is sent | No | The database sends no report mails yet. The number and "My reports" are shown |
 
 If somebody already turned sync on, its page stays for them, so they can still turn it off or get their stickers back.
 

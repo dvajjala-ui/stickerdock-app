@@ -9,6 +9,7 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.library.AddResult
 import app.stickerdock.library.Library
 import app.stickerdock.library.Origin
+import app.stickerdock.library.spokenHint
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestRetry
@@ -20,18 +21,23 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -64,6 +70,14 @@ data class RemoteSticker(
     val animated get() = kind.equals("animated", true)
     val adult get() = rating.equals("adult", true)
     val hasSound get() = !soundPath.isNullOrEmpty()
+
+    /** What a screen reader says: its words, else what it shows and when it is sent, its tags, an emoji or its topic, else its pack. */
+    fun spokenName(packName: String? = null): String {
+        caption?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val words = (listOfNotNull(reaction, occasion) + tags).map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(3)
+        val hints = words.ifEmpty { emojis.filter { it.isNotBlank() }.take(3) }.ifEmpty { listOfNotNull(category?.takeIf { it.isNotBlank() }) }
+        return spokenHint(if (animated) "Moving sticker" else "Sticker", hints, packName)
+    }
 }
 
 /** A published pack (backend view `discover_packs`). */
@@ -103,8 +117,38 @@ private data class ReportArgs(
     @SerialName("target_type") val targetType: String,
     @SerialName("target_id") val targetId: String,
     val reason: String,
-    val details: String,
+    @SerialName("contact_email") val contactEmail: String? = null,
 )
+
+@Serializable
+private data class TicketArgs(@SerialName("p_ticket") val ticket: String)
+
+/** What the server says about a report: its number, until when it is answered, and what became of it. */
+@Serializable
+data class ReportReceipt(val ticket: String, @SerialName("due_at") val dueAt: String? = null, val state: String = OPEN) {
+    companion object {
+        const val OPEN = "open"
+        /** Hidden until somebody has checked it. */
+        const val DOWN_FOR_NOW = "down_for_now"
+        const val REMOVED = "removed"
+        const val KEPT = "kept"
+    }
+}
+
+/** The server is there and takes no report: what was reported is [gone], or else too many came in at once. */
+class ReportRefused(val gone: Boolean) : Exception("Report refused")
+
+private val reportJson = Json { explicitNulls = false }
+
+/**
+ * A report's body, which can be read only once. Android's network library sends an ordinary one again by itself when the
+ * connection breaks, and a report must never go out twice (see [DiscoverClient.report]).
+ */
+private class OnceOnly(private val bytes: ByteArray) : OutgoingContent.WriteChannelContent() {
+    override val contentType = ContentType.Application.Json
+    override val contentLength = bytes.size.toLong()
+    override suspend fun writeTo(channel: ByteWriteChannel) = channel.writeFully(bytes)
+}
 
 /**
  * Discover's sticker order: best first, then newest. `feed_score` is the worker's stored rank (words on the sticker,
@@ -201,11 +245,32 @@ class DiscoverClient private constructor(internal val base: String, private val 
             contentType(ContentType.Application.Json); setBody(SearchArgs(query, includeAdult, limit))
         }.body()
 
-    suspend fun report(targetType: String, targetId: String, reason: String, details: String) {
-        val response = client().post("$base/rest/v1/rpc/report_content") {
-            contentType(ContentType.Application.Json); setBody(ReportArgs(targetType, targetId, reason, details.take(500)))
+    /**
+     * Reports a sticker or pack. The same person reporting the same thing again gets the number it already has. Never
+     * repeated by itself: the server knows a person by the network they are on, so a report sent again after a change from
+     * Wi-Fi to mobile counts as a second person, and a few people are enough to hide a sticker.
+     */
+    suspend fun report(targetType: String, targetId: String, reason: String, email: String? = null): ReportReceipt {
+        val response = client().post("$base/rest/v1/rpc/submit_report") {
+            setBody(OnceOnly(reportJson.encodeToString(ReportArgs(targetType, targetId, reason, email)).encodeToByteArray()))
         }
-        check(response.status.isSuccess()) { "Report failed (${response.status.value})" }
+        if (!response.status.isSuccess()) {
+            // The database's own words for the two reports it turns down (submit_report).
+            val said = response.bodyAsText()
+            if ("nothing to report" in said) throw ReportRefused(gone = true)
+            if ("too many reports" in said) throw ReportRefused(gone = false)
+            error("Report failed (${response.status.value})")
+        }
+        return response.body<List<ReportReceipt>>().first()
+    }
+
+    /** What became of the report with this number; null when the server does not know the number. */
+    suspend fun reportStatus(ticket: String): ReportReceipt? {
+        val response = client().post("$base/rest/v1/rpc/report_status") {
+            contentType(ContentType.Application.Json); setBody(TicketArgs(ticket))
+        }
+        check(response.status.isSuccess()) { "Report status unavailable (${response.status.value})" }
+        return response.body<List<ReportReceipt>>().firstOrNull()
     }
 
     /**
@@ -271,10 +336,10 @@ class DiscoverClient private constructor(internal val base: String, private val 
                 install(HttpTimeout) { requestTimeoutMillis = 20_000; connectTimeoutMillis = 10_000 }
                 // After the app sits idle the pooled connection is often dead, and the first request failed with
                 // "Couldn't load Discover" although the network was fine. One quick retry opens a fresh connection.
-                // Reports are not repeated: a retry there could file the same report twice.
+                // A report is not repeated: the server could count it as a second person's (see report).
                 install(HttpRequestRetry) {
                     retryOnExceptionIf(maxRetries = 1) { request, cause ->
-                        cause !is kotlinx.coroutines.CancellationException && !request.url.encodedPath.endsWith("/report_content")
+                        cause !is kotlinx.coroutines.CancellationException && !request.url.encodedPath.endsWith("/submit_report")
                     }
                     constantDelay(millis = 250)
                 }

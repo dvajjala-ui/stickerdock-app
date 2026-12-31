@@ -6,10 +6,12 @@ import android.net.Uri
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import app.stickerdock.android.diagnostics.EventLog
 import app.stickerdock.db.StickerDatabase
+import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.library.Library
 import app.stickerdock.library.PackChangeListener
 import app.stickerdock.library.StickerFiles
 import app.stickerdock.sync.SyncManager
+import app.stickerdock.ui.MyReports
 import androidx.sqlite.db.SupportSQLiteDatabase
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -63,6 +65,11 @@ class AppGraph private constructor(val context: Context) {
     val sync: SyncManager? by lazy {
         SyncManager.create(BuildConfig.DISCOVER_URL, BuildConfig.DISCOVER_ANON_KEY, library, AndroidPrefs(context))
     }
+
+    val discover: DiscoverClient by lazy { DiscoverClient.create(BuildConfig.DISCOVER_URL, BuildConfig.DISCOVER_ANON_KEY) }
+
+    /** One per process: a report on its way and its number outlive a main screen that is built anew. */
+    val reports: MyReports by lazy { MyReports(AndroidPrefs(context), discover, library::nowMillis) }
 
     val stickerAuthority: String get() = "${context.packageName}.stickers"
     val syncAuthority: String get() = "${context.packageName}.sync"

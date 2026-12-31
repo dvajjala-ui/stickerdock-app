@@ -87,7 +87,7 @@ class StickerKeyboardService : InputMethodService(), LifecycleOwner, ViewModelSt
         typed = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
         revision++
         val accepted = EditorInfoCompat.getContentMimeTypes(info)
-        AppGraph.get(this).events.record("keyboard", "field in ${info.packageName} accepts [${accepted.joinToString()}] inputType=${info.inputType}")
+        AppGraph.get(this).events.record("keyboard", "field accepts [${accepted.joinToString()}] inputType=${info.inputType}")
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -111,7 +111,7 @@ class StickerKeyboardService : InputMethodService(), LifecycleOwner, ViewModelSt
         val mime = StickerMime.choose(accepted, sticker.animated)
         val events = AppGraph.get(this).events
         if (mime == null) {
-            events.record("keyboard", "${info.packageName} accepts no sticker type [${accepted.joinToString()}]")
+            events.record("keyboard", "field accepts no sticker type [${accepted.joinToString()}]")
             Toast.makeText(this, "This text box doesn't accept stickers", Toast.LENGTH_SHORT).show()
             return
         }
@@ -121,7 +121,7 @@ class StickerKeyboardService : InputMethodService(), LifecycleOwner, ViewModelSt
         val content = InputContentInfoCompat(uri, ClipDescription(sticker.label.ifBlank { "Sticker" }, arrayOf(mime)), null)
         val ok = InputConnectionCompat.commitContent(connection, info, content,
             InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
-        events.record("keyboard", "commit ${sticker.id} to ${info.packageName} as $mime ok=$ok")
+        events.record("keyboard", "commit ${sticker.id} as $mime ok=$ok")
         if (ok) data.markUsed(sticker)
     }
 

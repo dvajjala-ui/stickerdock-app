@@ -12,7 +12,7 @@
       "emojis": {"type": "text[]", "always": true, "about": "At most three, for WhatsApp; may be empty"},
       "file_path": {"type": "text", "always": true, "about": "Path in the public bucket: /storage/v1/object/public/stickers/<file_path>"},
       "sha256": {"type": "text", "always": true, "about": "Of the file, 64 lower-case hex characters"},
-      "credit": {"type": "jsonb", "always": false, "about": "Where the picture came from: site, url, author, licence. Any of them may be missing. Must be shown when present"},
+      "credit": {"type": "jsonb", "always": false, "about": "Source site, URL, author and licence. An editorial_channel, when present, names the StickerDock channel that published it. Show the source credit and the channel when given"},
       "ai_generated": {"type": "boolean", "always": true, "about": "Whether the picture itself was made by AI"},
       "published_at": {"type": "timestamp with time zone", "always": false, "about": "When it was published"},
       "feed_score": {"type": "integer", "always": true, "about": "Order of the feed, highest first; the number itself means nothing"},
@@ -60,6 +60,8 @@
     "pack_previews": {"args": ["p_packs", "per_pack", "include_adult"], "returns": ["pack_id", "file_path", "position"]},
     "sticker_like_counts": {"args": ["ids"], "returns": ["sticker_id", "likes"]},
     "count_sticker_use": {"args": ["p_sticker", "p_kind"], "returns": null},
-    "report_content": {"args": ["target_type", "target_id", "reason", "details"], "returns": null}
+    "report_content": {"args": ["target_type", "target_id", "reason", "details"], "returns": null},
+    "submit_report": {"args": ["target_type", "target_id", "reason", "details", "contact_email"], "returns": ["ticket", "due_at"]},
+    "report_status": {"args": ["p_ticket"], "returns": ["ticket", "state", "due_at"]}
   }
 }

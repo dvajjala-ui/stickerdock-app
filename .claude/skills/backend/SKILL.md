@@ -12,7 +12,7 @@ storage (`/storage/v1`). The app talks to it with plain HTTPS and the public key
 ## How things happen
 - **Discover:** a sticker or pack appears once it is published and disappears when it is hidden or taken down. A saved copy on the
   phone stays the person's own. Pictures come from the public `stickers` bucket at `file_path`; `sha256` tells if the person has one already.
-- **Reports:** `report_content` is sent once, never repeated by itself; if it fails, say so. Reports from enough different people hide an item.
+- **Reports:** `submit_report` answers with a number and the time an answer is due; a repeat report from the same network can return the same open number. If it fails, say so and let the person retry. `report_status` says what became of a number. Reports from enough different people hide an item.
 - **Likes, sync, backup, sending in:** the phone signs in without a name or email (sending in: or by email code), then calls `account.json`'s actions.
 - **A sticker somebody sends in** is not public at once. It is checked elsewhere, some hours later. `my_submissions` says how it went. The app
   shows that answer and never predicts it.
