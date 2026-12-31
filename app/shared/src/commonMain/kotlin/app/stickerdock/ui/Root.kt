@@ -497,7 +497,6 @@ fun StickerDockRoot(
                 composable<RemoteStickerRoute> { entry ->
                     DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
                         onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
-                        onBackToDiscover = { if (nav.currentBackStackEntry?.id == entry.id) showHome(HomeTab.DISCOVER) },
                         onOpenSticker = openRemoteSticker, onSearch = { showInDiscover(DiscoverRequest(query = it)) })
                 }
             }

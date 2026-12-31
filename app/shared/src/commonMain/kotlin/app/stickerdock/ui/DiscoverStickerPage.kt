@@ -79,7 +79,7 @@ private class StickerRelatedState : ViewModel() {
  * returns to this one; holding one shares it.
  */
 @Composable
-internal fun DiscoverStickerPage(app: AppModel, stickerId: String, onBack: () -> Unit, onBackToDiscover: () -> Unit,
+internal fun DiscoverStickerPage(app: AppModel, stickerId: String, onBack: () -> Unit,
                                  onOpenSticker: (RemoteSticker) -> Unit, onSearch: (String) -> Unit) {
     // Opened from a row or the wall, a swipe goes on to the sticker beside it; the row is kept with the page, so Back
     // from a related sticker finds the same one.
@@ -87,12 +87,12 @@ internal fun DiscoverStickerPage(app: AppModel, stickerId: String, onBack: () ->
     val pager = rememberPagerState(trail.indexOf(stickerId)) { trail.size }
     LaunchedEffect(pager.settledPage) { if (trail[pager.settledPage] != stickerId) app.discoverUi.noteSwiped() }
     HorizontalPager(pager, Modifier.fillMaxSize(), key = { trail[it] }) { page ->
-        StickerPage(app, trail[page], canSwipe = trail.size > 1, onBack, onBackToDiscover, onOpenSticker, onSearch)
+        StickerPage(app, trail[page], canSwipe = trail.size > 1, onBack, onOpenSticker, onSearch)
     }
 }
 
 @Composable
-private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onBack: () -> Unit, onBackToDiscover: () -> Unit,
+private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onBack: () -> Unit,
                         onOpenSticker: (RemoteSticker) -> Unit, onSearch: (String) -> Unit) {
     val client = app.discover
     val ui = app.discoverUi
