@@ -27,12 +27,12 @@ import app.stickerdock.resources.dm_sans_semibold
 import org.jetbrains.compose.resources.Font
 
 /**
- * StickerDock design system — "Ink & Lime": the launcher icon's ink, lime and off-white paper, a step calmer than the icon
- * itself so the stickers are the loudest thing on a screen. Ink and volt carry the brand; one electric violet marks the AI features
+ * StickerDock design system, version 2 (docs/DESIGN_V2.md): plain black or white, so the stickers bring the colour, and mango
+ * for the one main action of a screen. By day a chosen thing is ink, because mango on white is too pale. One electric violet marks the AI features
  * (Find a reply, made-for-you); WhatsApp green means "added"; magenta is the 18+ lane.
  *
  * Screens read semantic tokens — never raw hex — through [MaterialTheme.colorScheme] for Material primitives and
- * [MaterialTheme.sd] for StickerDock's own (volt, pop, success, adult …). Spacing, [Radius] and [Elevation] keep one
+ * [MaterialTheme.sd] for StickerDock's own (accent, pop, success, adult …). Spacing, [Radius] and [Elevation] keep one
  * compact rhythm: the old type scale was a serif editorial one (40/34/28 sp heads) that made every screen feel big
  * and slow; this one is a tight sans scale sized for a phone held in one hand.
  */
@@ -41,31 +41,25 @@ import org.jetbrains.compose.resources.Font
 // Raw palette — the only place literal colours live.
 // ---------------------------------------------------------------------------------------------------------------------
 private object Ink {
-    val Black = Color(0xFF15160F)     // headlines, primary buttons in light mode
-    val Body = Color(0xFF15160F)
-    val Muted = Color(0xFF5E6056)     // secondary text
-    val Faint = Color(0xFFC9CABF)     // hairlines, outlines
+    val Black = Color(0xFF111113)     // text, primary buttons in light mode
+    val Muted = Color(0xFF66666D)     // secondary text, 5.7:1 on white
+    val Faint = Color(0xFFC9C9D0)     // hairlines, outlines
 }
 
 private object Paper {
-    val Base = Color(0xFFF6F5F1)      // app background
-    val White = Color(0xFFFFFFFF)     // cards
-    val Low = Color(0xFFFBFAF6)
-    val Container = Color(0xFFECEBE4) // the one quiet tile behind stickers, and cards
-    val High = Color(0xFFE8E7DF)
-    val Highest = Color(0xFFDFDED5)
+    val White = Color(0xFFFFFFFF)     // the page, and what is raised above it
+    val Tile = Color(0xFFF3F3F5)      // the one quiet tile behind stickers, and cards
+    val High = Color(0xFFE8E8EC)
+    val Highest = Color(0xFFDEDEE3)
 }
 
-private object Volt {
-    val Base = Color(0xFFDDF58C)      // fills, never text on light paper
-    val Night = Color(0xFFCBEF5E)     // the same lime on a dark screen
-    val Deep = Color(0xFFB8E03C)
-    val Ink = Color(0xFF15160F)
-    val Tab = Color(0xFF2B331A)       // the open tab at night: a lime glow instead of a lamp
-    val OnTab = Color(0xFFD4F56E)
-    val Soft = Color(0xFFEEFFC2)
-    val Shadow = Color(0xFF3C4A12)    // dark-mode volt container
-    val OnShadow = Color(0xFFEAFFB0)
+private object Mango {
+    val Base = Color(0xFFFFAB2E)      // fills, never text or a ring on white: 1.9:1
+    val Deep = Color(0xFFE8921A)
+    val On = Color(0xFF1F1200)        // 9.6:1 on it
+    val Soft = Color(0xFFFFEFD6)
+    val Shadow = Color(0xFF3D2A0B)    // dark-mode container
+    val OnShadow = Color(0xFFFFE2B5)
 }
 
 private object Pop {                  // electric violet — AI and "made for you"
@@ -88,7 +82,7 @@ private object Green {                // "added to WhatsApp"
 
 private object Amber {
     val Base = Color(0xFFB86E00)
-    val Light = Color(0xFFFFC266)
+    val Light = Color(0xFFFFDD75)      // yellower than the accent, so a warning is not taken for a button
     val Soft = Color(0xFFFFEBC7)
     val OnSoft = Color(0xFF462A00)
     val SoftDark = Color(0xFF4A3410)
@@ -104,14 +98,14 @@ private object Magenta {              // the 18+ lane
 
 // Dark counterparts — ink paper, so the icon's black ground carries into the app at night.
 private object InkD {
-    val Base = Color(0xFF101110)
-    val Low = Color(0xFF181A18)
-    val Container = Color(0xFF1F211F)
-    val High = Color(0xFF2C2F2B)
-    val Highest = Color(0xFF363935)
-    val Text = Color(0xFFF1F2EC)
-    val Muted = Color(0xFFA0A398)
-    val Faint = Color(0xFF3A3C33)
+    val Base = Color(0xFF0B0B0C)
+    val Tile = Color(0xFF18181A)
+    val Raised = Color(0xFF1E1E21)
+    val High = Color(0xFF26262A)
+    val Highest = Color(0xFF303035)
+    val Text = Color(0xFFF5F5F6)
+    val Muted = Color(0xFF9B9BA1)     // 7.1:1 on the page
+    val Faint = Color(0xFF3A3A40)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -119,14 +113,11 @@ private object InkD {
 // ---------------------------------------------------------------------------------------------------------------------
 @Immutable
 data class SdColors(
-    /** Brand lime fill and the ink that sits on it (both modes). */
-    val volt: Color,
-    val onVolt: Color,
-    /** The open tab, and its icon and word. */
-    val tab: Color,
-    val onTab: Color,
-    /** The bar the tabs stand on: a step off the page. */
-    val bar: Color,
+    /** Mango: the one main action of a screen, and at night what is chosen. [onAccent] sits on it. */
+    val accent: Color,
+    val onAccent: Color,
+    /** What lies above the page: the floating bar and sheets. */
+    val raised: Color,
     /** What a sticker lies on, everywhere: one quiet tone, so the sticker brings the colour. */
     val tile: Color,
     /** The strongest neutral: ink in light mode, near-white in dark. For the wordmark and bold chips. */
@@ -156,27 +147,27 @@ data class SdColors(
 )
 
 internal val LightSdColors = SdColors(
-    volt = Volt.Base, onVolt = Volt.Ink, tab = Volt.Base, onTab = Volt.Ink, bar = Paper.White, tile = Paper.Container,
+    accent = Mango.Base, onAccent = Mango.On, raised = Paper.White, tile = Paper.Tile,
     ink = Ink.Black, onInk = Paper.White,
     pop = Pop.Base, onPop = Paper.White, popSoft = Pop.Soft, onPopSoft = Pop.OnSoft,
-    accentPressed = Volt.Deep, accentSoft = Volt.Soft, onAccentSoft = Volt.Ink,
+    accentPressed = Mango.Deep, accentSoft = Mango.Soft, onAccentSoft = Mango.On,
     success = Green.Base, successSoft = Green.Soft, onSuccessSoft = Green.OnSoft,
     warning = Amber.Base, warningSoft = Amber.Soft, onWarningSoft = Amber.OnSoft,
     adult = Magenta.Base, onAdult = Magenta.OnBase,
-    sleeve = Ink.Black, onSleeve = Volt.Base,
+    sleeve = Ink.Black, onSleeve = Mango.Base,
     hairline = Ink.Faint,
 )
 
 internal val DarkSdColors = SdColors(
-    volt = Volt.Night, onVolt = Volt.Ink, tab = Volt.Tab, onTab = Volt.OnTab, bar = InkD.Low, tile = InkD.Container,
+    accent = Mango.Base, onAccent = Mango.On, raised = InkD.Raised, tile = InkD.Tile,
     ink = InkD.Text, onInk = InkD.Base,
     // White on Pop.Light was 2.1:1 (screen review 9 Dec); Pop.OnSoft on it is 7.2:1.
     pop = Pop.Light, onPop = Pop.OnSoft, popSoft = Pop.SoftDark, onPopSoft = Pop.OnSoftDark,
-    accentPressed = Volt.Deep, accentSoft = Volt.Shadow, onAccentSoft = Volt.OnShadow,
+    accentPressed = Mango.Deep, accentSoft = Mango.Shadow, onAccentSoft = Mango.OnShadow,
     success = Green.Light, successSoft = Green.SoftDark, onSuccessSoft = Green.OnSoftDark,
     warning = Amber.Light, warningSoft = Amber.SoftDark, onWarningSoft = Amber.OnSoftDark,
     adult = Magenta.Light, onAdult = Magenta.OnLight,
-    sleeve = Volt.Night, onSleeve = Volt.Ink,
+    sleeve = Mango.Base, onSleeve = Mango.On,
     hairline = InkD.Faint,
 )
 
@@ -203,8 +194,8 @@ object Spacing {
 object Radius {
     val sm = 10.dp
     val md = 14.dp
-    val lg = 20.dp
-    val xl = 28.dp
+    val lg = 18.dp
+    val xl = 26.dp
     val pill = 50.dp
 }
 
@@ -216,44 +207,44 @@ object Elevation {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Material colour schemes. Light: ink is the primary (black buttons with volt-free white text read instantly), volt is
-// the container (selected tab, chips, highlights). Dark: volt is the primary on ink.
+// Material colour schemes. Light: ink is the primary (black buttons with white text), mango the container. Dark: mango
+// is the primary on black.
 // ---------------------------------------------------------------------------------------------------------------------
 private val Light = lightColorScheme(
     primary = Ink.Black, onPrimary = Paper.White,
-    primaryContainer = Volt.Base, onPrimaryContainer = Volt.Ink,
+    primaryContainer = Mango.Base, onPrimaryContainer = Mango.On,
     secondary = Pop.Base, onSecondary = Paper.White,
     secondaryContainer = Pop.Soft, onSecondaryContainer = Pop.OnSoft,
     tertiary = Green.Base, onTertiary = Paper.White,
     tertiaryContainer = Green.Soft, onTertiaryContainer = Green.OnSoft,
-    background = Paper.Base, onBackground = Ink.Body,
-    surface = Paper.Base, onSurface = Ink.Body,
-    surfaceVariant = Paper.Container, onSurfaceVariant = Ink.Muted,
-    surfaceContainerLowest = Paper.White, surfaceContainerLow = Paper.White,
-    surfaceContainer = Paper.Container, surfaceContainerHigh = Paper.High, surfaceContainerHighest = Paper.Highest,
+    background = Paper.White, onBackground = Ink.Black,
+    surface = Paper.White, onSurface = Ink.Black,
+    surfaceVariant = Paper.Tile, onSurfaceVariant = Ink.Muted,
+    surfaceContainerLowest = Paper.White, surfaceContainerLow = Paper.Tile,
+    surfaceContainer = Paper.Tile, surfaceContainerHigh = Paper.High, surfaceContainerHighest = Paper.Highest,
     surfaceTint = Ink.Black,
-    inverseSurface = Ink.Black, inverseOnSurface = Paper.Base, inversePrimary = Volt.Base,
-    outline = Ink.Faint, outlineVariant = Color(0xFFE2E1D8),
+    inverseSurface = Ink.Black, inverseOnSurface = Paper.White, inversePrimary = Mango.Base,
+    outline = Ink.Faint, outlineVariant = Paper.High,
     error = Color(0xFFC0261C), onError = Paper.White,
     errorContainer = Color(0xFFFCDCD7), onErrorContainer = Color(0xFF5A110B),
     scrim = Color(0xFF000000),
 )
 
 private val Dark = darkColorScheme(
-    primary = Volt.Night, onPrimary = Volt.Ink,
-    primaryContainer = Volt.Shadow, onPrimaryContainer = Volt.OnShadow,
+    primary = Mango.Base, onPrimary = Mango.On,
+    primaryContainer = Mango.Shadow, onPrimaryContainer = Mango.OnShadow,
     secondary = Pop.Light, onSecondary = Color(0xFF1C0F5C),
     secondaryContainer = Pop.SoftDark, onSecondaryContainer = Pop.OnSoftDark,
     tertiary = Green.Light, onTertiary = Color(0xFF00391F),
     tertiaryContainer = Green.SoftDark, onTertiaryContainer = Green.OnSoftDark,
     background = InkD.Base, onBackground = InkD.Text,
     surface = InkD.Base, onSurface = InkD.Text,
-    surfaceVariant = InkD.Container, onSurfaceVariant = InkD.Muted,
-    surfaceContainerLowest = Color(0xFF0A0B08), surfaceContainerLow = InkD.Low,
-    surfaceContainer = InkD.Container, surfaceContainerHigh = InkD.High, surfaceContainerHighest = InkD.Highest,
-    surfaceTint = Volt.Night,
+    surfaceVariant = InkD.Raised, onSurfaceVariant = InkD.Muted,
+    surfaceContainerLowest = InkD.Base, surfaceContainerLow = InkD.Tile,
+    surfaceContainer = InkD.Raised, surfaceContainerHigh = InkD.High, surfaceContainerHighest = InkD.Highest,
+    surfaceTint = Mango.Base,
     inverseSurface = InkD.Text, inverseOnSurface = InkD.Base, inversePrimary = Ink.Black,
-    outline = Color(0xFF5C5E53), outlineVariant = InkD.High,
+    outline = Color(0xFF5C5C63), outlineVariant = InkD.High,
     error = Color(0xFFFFB4AB), onError = Color(0xFF5A110B),
     errorContainer = Color(0xFF5A110B), onErrorContainer = Color(0xFFFCDCD7),
     scrim = Color(0xFF000000),

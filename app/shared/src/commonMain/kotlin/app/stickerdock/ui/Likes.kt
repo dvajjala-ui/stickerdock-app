@@ -49,7 +49,7 @@ internal fun LikeBurst(likes: Int, modifier: Modifier = Modifier) {
     if (shade.value > 0f) Box(modifier.graphicsLayer { scaleX = size.value; scaleY = size.value; alpha = shade.value }, contentAlignment = Alignment.Center) {
         // An ink heart behind the bright one keeps it in sight on any picture.
         Icon(DockIcons.HeartFilled, null, Modifier.size(104.dp), tint = MaterialTheme.sd.ink)
-        Icon(DockIcons.HeartFilled, null, Modifier.size(88.dp), tint = MaterialTheme.sd.volt)
+        Icon(DockIcons.HeartFilled, null, Modifier.size(88.dp), tint = MaterialTheme.sd.accent)
     }
 }
 

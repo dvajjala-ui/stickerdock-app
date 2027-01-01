@@ -246,7 +246,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (selecting && mode == LibraryMode.STICKERS) BottomAppBar {
+            if (selecting && mode == LibraryMode.STICKERS) BottomAppBar(Modifier.padding(bottom = LocalDockSpace.current)) {
                 IconButton(endSelection) { Icon(Icons.Filled.Clear, "Stop selecting") }
                 PickedCount(selection.size, "Tap or hold and drag", Modifier.weight(1f))
                 // Gallery's "All": picks every sticker on screen and below, or drops them all when all are picked.
@@ -265,7 +265,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     StickerMoreMenu(app, selected, scope, withFavorite = true, canDeleteForever = true,
                         menuLabel = "More actions", onDone = endSelection)
                 }
-            } else if (pickingPacks) BottomAppBar {
+            } else if (pickingPacks) BottomAppBar(Modifier.padding(bottom = LocalDockSpace.current)) {
                 IconButton(endPackPick) { Icon(Icons.Filled.Clear, "Stop selecting") }
                 PickedCount(packPick.size, "Tap packs to pick them", Modifier.weight(1f))
                 val allIds = visiblePacks.map { it.id }
@@ -281,6 +281,8 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
             }
         },
     ) { inner ->
+        // The bar for picking stands above the floating tabs and has already taken that space off the lists.
+        val end = Spacing.xl + if (selecting || pickingPacks) 0.dp else LocalDockSpace.current
         Column(Modifier.padding(inner).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SearchPill(query, { query = it }, if (mode == LibraryMode.PACKS) "Search your packs" else "Search stickers, moods, words",
                 Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm), onSearch = { focus.clearFocus() })
@@ -368,7 +370,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     // While selecting, hold and drag across the grid to pick a run of stickers, like Gallery.
                     modifier = if (selecting) Modifier.dragToSelect(gridState, stickers.map { it.id }, selection) { selection = it }
                         else Modifier,
-                    state = gridState, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
+                    state = gridState, contentPadding = PaddingValues(top = Spacing.xs, bottom = end),
                     horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
                 ) {
                     items(stickers, key = { it.id }) { item ->
@@ -417,7 +419,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     "Start a pack" to { newPack = true },
                     if (app.vaultOpen) null
                     else (if (host.canOpenWhatsAppFolder) "Bring in my WhatsApp stickers" else HomeText.FOLDER) to host::importPhoneFolder)
-                else -> LazyColumn(contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                else -> LazyColumn(contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = end), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     tidy?.takeIf { !it.isEmpty && it.key != dismissedTidy && query.isBlank() && !app.vaultOpen && !pickingPacks }?.let { summary ->
                         item(key = "tidy") {
                             TidyPacksCard(summary, busy = tidying, onDismiss = {
@@ -452,7 +454,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     }
 
     // The rows' own colour, so the sheet is one piece. It scrolls: sideways, half of the rows are below the edge.
-    if (showImport) ModalBottomSheet(onDismissRequest = { showImport = false }, containerColor = MaterialTheme.colorScheme.surface) {
+    if (showImport) ModalBottomSheet(onDismissRequest = { showImport = false }, containerColor = MaterialTheme.sd.raised) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl)) {
             Text("Add stickers", Modifier.padding(horizontal = Spacing.xxl, vertical = Spacing.sm), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (mode == LibraryMode.PACKS) ListItem(headlineContent = { Text("Start a new pack") },
@@ -657,7 +659,7 @@ private fun LikedPacks(app: AppModel, query: String, onOpen: (RemotePack) -> Uni
         result?.isFailure == true -> LoadFailed({ retry++ }, Modifier.padding(Spacing.lg))
         packs == null -> Text("Loading liked packs…", Modifier.padding(Spacing.lg))
         packs.isEmpty() -> EmptyState("No liked packs to show", "Available packs that match your settings and search show up here.")
-        else -> LazyColumn(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+        else -> LazyColumn(contentPadding = PaddingValues(Spacing.lg, Spacing.sm, Spacing.lg, Spacing.sm + LocalDockSpace.current)) {
             items(packs, key = { it.id }) { pack ->
                 ListItem(
                     headlineContent = { Text(pack.title) },
@@ -829,7 +831,7 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
     // Open fully: half-open, the action row sat at the screen's bottom edge, under the navigation bar.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editing by rememberSaveable(item.id) { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = close, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = MaterialTheme.sd.raised) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // Hoisted above the preview so the big heart on the sticker and the Like action below share one state.

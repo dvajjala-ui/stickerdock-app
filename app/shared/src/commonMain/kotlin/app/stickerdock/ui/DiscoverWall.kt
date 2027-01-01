@@ -173,7 +173,7 @@ internal fun ForYouStrip(pick: ForYouPick, stickers: List<RemoteSticker>, onSeeA
 @Composable
 internal fun TopStickersStrip(days: Int, stickers: List<RemoteSticker>, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
     StickerStrip(stickers, ranked = true, label = {
-        StripLabel(TopText.stickers(days), null, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt, null, null, it)
+        StripLabel(TopText.stickers(days), null, MaterialTheme.sd.accent, MaterialTheme.sd.onAccent, null, null, it)
     }, tile)
 
 /** What was published in the last day, newest first. */

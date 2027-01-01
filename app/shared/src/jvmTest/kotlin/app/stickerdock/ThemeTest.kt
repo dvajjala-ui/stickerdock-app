@@ -101,7 +101,7 @@ class ThemeTest {
         setContent {
             listOf(false, true).forEach { dark ->
                 StickerDockTheme(dark = dark) {
-                    ratios["lime, ${if (dark) "dark" else "light"}"] = contrastRatio(MaterialTheme.sd.onVolt, MaterialTheme.sd.volt)
+                    ratios["lime, ${if (dark) "dark" else "light"}"] = contrastRatio(MaterialTheme.sd.onAccent, MaterialTheme.sd.accent)
                 }
             }
         }

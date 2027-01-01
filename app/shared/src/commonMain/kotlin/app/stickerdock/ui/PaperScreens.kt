@@ -67,7 +67,7 @@ internal fun PaperAppBar(title: String, onBack: (() -> Unit)? = null, onSettings
 }
 
 /**
- * First run: the brand collage, one promise, one button. Ink ground in both modes so the volt stickers pop the way the
+ * First run: the brand collage, one promise, one button. Ink ground in both modes so the mango stickers pop the way the
  * launcher icon does.
  */
 @Composable
@@ -93,7 +93,7 @@ internal fun PaperWelcome(onExplore: () -> Unit, onImport: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge, color = onGround.copy(alpha = 0.72f))
             Spacer(Modifier.height(Spacing.sm))
             Button(onExplore, Modifier.fillMaxWidth().height(52.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = sd.volt, contentColor = sd.onVolt)) {
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = sd.accent, contentColor = sd.onAccent)) {
                 Text("Let's go", style = MaterialTheme.typography.titleMedium)
             }
             TextButton(onImport, Modifier.fillMaxWidth().height(48.dp)) {

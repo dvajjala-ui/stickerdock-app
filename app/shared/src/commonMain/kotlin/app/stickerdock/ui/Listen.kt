@@ -141,7 +141,7 @@ internal fun VoiceSheet(app: AppModel, stickerId: String, onDismiss: () -> Unit)
     val scope = LocalAppScope.current ?: rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface) {
+        containerColor = MaterialTheme.sd.raised) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             LiveSticker(app, item, Modifier.size(148.dp), playing = true)

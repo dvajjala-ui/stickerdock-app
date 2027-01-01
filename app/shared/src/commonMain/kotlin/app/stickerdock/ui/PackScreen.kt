@@ -236,7 +236,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         }
     }
 
-    if (details) ModalBottomSheet(onDismissRequest = { details = false }, containerColor = MaterialTheme.colorScheme.surface) {
+    if (details) ModalBottomSheet(onDismissRequest = { details = false }, containerColor = MaterialTheme.sd.raised) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) {
             val othersOffered = offered.count { it.whatsAppReady && it.id != current.id }
             WhatsAppAddCard(app, current.id, current.count, current.whatsAppReady, whatsApp.targets, added,
@@ -285,7 +285,7 @@ private fun PackHeader(app: AppModel, pack: PackInfo, targets: List<WhatsAppTarg
     val cover = remember(pack.trayStickerId, pack.dataVersion) { pack.trayStickerId?.let(app.library::sticker) }
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        PeelSticker(MaterialTheme.sd.volt, Modifier.size(84.dp), flap = MaterialTheme.colorScheme.background, fold = 18.dp) {
+        PeelSticker(MaterialTheme.sd.accent, Modifier.size(84.dp), flap = MaterialTheme.colorScheme.background, fold = 18.dp) {
             if (cover != null) AsyncImage(app.model(cover), null, Modifier.fillMaxSize().padding(Spacing.sm), contentScale = ContentScale.Fit)
             else StickerFace(48.dp)
         }
@@ -369,7 +369,7 @@ private fun SelectionBar(count: Int, onClear: () -> Unit, onLeft: (() -> Unit)?,
             if (onRight != null) IconButton(onRight) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move later", tint = on) }
             if (onFront != null) TextButton(onFront) { Text("To front", color = on) }
             if (onCover != null) TextButton(onCover) { Text("Cover", color = on) }
-            if (onRemove != null) TextButton(onRemove) { Text("Remove", color = MaterialTheme.sd.volt) }
+            if (onRemove != null) TextButton(onRemove) { Text("Remove", color = MaterialTheme.colorScheme.inversePrimary) }
         }
     }
 }

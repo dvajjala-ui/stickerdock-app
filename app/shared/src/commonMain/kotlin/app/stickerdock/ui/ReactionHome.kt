@@ -159,7 +159,7 @@ internal fun ReactionHome(
     val cardColumns = if (wide) 4 else 2
     val cards = remember(hero, cardColumns) { hero.chunked(cardColumns) }
     val playing by rememberPlayingCards(list, cards, HomeMotion.HERO)
-    LazyColumn(modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = Spacing.xl),
+    LazyColumn(modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         val sections = homeSections(loaded, term.isNotEmpty(), hero.isNotEmpty(), app.discover.configured)
         sections.forEach { section ->
@@ -308,8 +308,8 @@ private fun HomeLink(title: String, description: String?, onClick: () -> Unit, m
             .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.sm)).background(MaterialTheme.sd.volt), contentAlignment = Alignment.Center) {
-            Icon(DockIcons.Discover, null, Modifier.size(22.dp), tint = MaterialTheme.sd.onVolt)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.sm)).background(MaterialTheme.sd.accent), contentAlignment = Alignment.Center) {
+            Icon(DockIcons.Discover, null, Modifier.size(22.dp), tint = MaterialTheme.sd.onAccent)
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)

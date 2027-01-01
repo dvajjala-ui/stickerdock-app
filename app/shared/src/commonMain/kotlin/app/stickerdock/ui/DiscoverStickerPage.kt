@@ -227,7 +227,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         }
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(),
             state = grid,
-            contentPadding = PaddingValues(bottom = Spacing.xl),
+            contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
                 Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -277,7 +277,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     if (report) ReportDialog(app, "sticker", current.id, onDismiss = { report = false })
 }
 
-/** One thing to do with the sticker above: an icon over its word. [main] is the one in ink (lime at night). */
+/** One thing to do with the sticker above: an icon over its word. [main] is the one in ink (mango at night). */
 @Composable
 internal fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, main: Boolean = false, enabled: Boolean = true,
                         iconColor: Color? = null, semantics: SemanticsPropertyReceiver.() -> Unit = {}, onClick: () -> Unit) {

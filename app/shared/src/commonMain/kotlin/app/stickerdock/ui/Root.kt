@@ -505,13 +505,11 @@ fun StickerDockRoot(
                         if (it != HomeTab.MINE) app.vaultOpen = false
                         showHome(it)
                     }, onFindReply = { replyShare = null; openFindReply() }) { dock ->
-                        Column(Modifier.weight(1f)) {
-                            Box(Modifier.weight(1f)) {
-                                DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
-                                    onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
-                                    onOpenSticker = openRemoteSticker, onSearch = { showInDiscover(DiscoverRequest(query = it)) })
-                            }
-                            dock()
+                        Box(Modifier.weight(1f)) {
+                            DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
+                                onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
+                                onOpenSticker = openRemoteSticker, onSearch = { showInDiscover(DiscoverRequest(query = it)) })
+                            Box(Modifier.align(Alignment.BottomCenter)) { dock() }
                         }
                     }
                 }
@@ -538,7 +536,7 @@ internal enum class HomeTab(val label: String, val title: String) {
 }
 
 /**
- * The tabs and the + menu around a page: the bar under it, or at its left on a phone held sideways. [page] places the bar it is
+ * The tabs and the + menu around a page: the bar floating over its end, or at its left on a phone held sideways. [page] places the bar it is
  * given; sideways that bar is empty, because the rail stands outside.
  */
 @Composable
@@ -555,7 +553,9 @@ private fun DockFrame(app: AppModel, tab: HomeTab, onSelectTab: (HomeTab) -> Uni
     val side = isLowAndWide()
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         if (side) DockRail(items, selected = tab.name, onSelect = select, onCreate = { createOpen = true })
-        page { if (!side) DockBar(items, selected = tab.name, onSelect = select, onCreate = { createOpen = true }) }
+        CompositionLocalProvider(LocalDockSpace provides if (side) 0.dp else dockSpace()) {
+            page { if (!side) DockBar(items, selected = tab.name, onSelect = select, onCreate = { createOpen = true }) }
+        }
     }
     if (createOpen) CreateSheet(
         whatsAppFolder = app.host.canOpenWhatsAppFolder,
@@ -646,7 +646,9 @@ private fun HomeScreen(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // The page runs on behind the floating bar; its list keeps the bar's height free at its end.
+        CompositionLocalProvider(LocalDockSpace provides padding.calculateBottomPadding()) {
+        Box(Modifier.padding(top = padding.calculateTopPadding()).consumeWindowInsets(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val content = Modifier.widthIn(max = ScreenWidth).fillMaxSize()
             val inVault = tab == HomeTab.MINE && app.vaultOpen
             tabs.SaveableStateProvider(if (inVault) "vault" else tab.name) {
@@ -674,6 +676,7 @@ private fun HomeScreen(
                     )
                 }
             }
+        }
         }
     }
     }
@@ -723,14 +726,14 @@ private fun CreateSheet(
 ) {
     val sd = MaterialTheme.sd
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface) {
+        containerColor = sd.raised) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("Make a sticker", style = MaterialTheme.typography.headlineSmall)
             if (onDraft != null) CreateRow(DraftText.RESUME, DraftText.RESUME_LINE, DockIcons.Clock, onDraft)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                // Lime beside ink, the app icon's pair. Not the AI violet: neither uses AI (screen review 9 Dec).
-                CreateTile("Photo", "Cut out + caption", sd.volt, sd.onVolt, DockIcons.Cutout, Modifier.weight(1f), onPhoto)
+                // Mango beside ink. Not the AI violet: neither uses AI (screen review 9 Dec).
+                CreateTile("Photo", "Cut out + caption", sd.accent, sd.onAccent, DockIcons.Cutout, Modifier.weight(1f), onPhoto)
                 CreateTile("Video / GIF", "A moving sticker", sd.ink, sd.onInk, DockIcons.Motion, Modifier.weight(1f), onVideo)
             }
             CreateRow("Text sticker", "Type a line and pick a look. No photo needed", DockIcons.Lettering, onText)

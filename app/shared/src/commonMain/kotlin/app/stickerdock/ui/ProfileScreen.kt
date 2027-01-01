@@ -93,10 +93,10 @@ internal fun ProfileScreen(
     var editingName by remember { mutableStateOf(false) }
     var monthOpen by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalDockSpace.current)) {
         Row(
             Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(sd.volt.copy(alpha = 0.24f), colors.background)))
+                .background(Brush.verticalGradient(listOf(sd.accent.copy(alpha = 0.24f), colors.background)))
                 .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),

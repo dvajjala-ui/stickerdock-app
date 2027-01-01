@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +37,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -118,7 +123,7 @@ import org.jetbrains.compose.resources.painterResource
 // Mark and wordmark
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The app icon, in the app: volt sticker with a peeled corner on an ink tile. */
+/** The app icon, in the app: sticker with a peeled corner on an ink tile. */
 @Composable
 fun LogoMark(size: Dp = 30.dp, modifier: Modifier = Modifier) {
     Image(painterResource(Res.drawable.logo_mark), null, modifier.size(size), contentScale = ContentScale.Fit)
@@ -139,8 +144,8 @@ fun Wordmark(modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("stickerdock", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, letterSpacing = (-0.9).sp),
                 color = MaterialTheme.sd.ink)
-            // The volt full stop: the one splash of brand colour in the bar.
-            Box(Modifier.padding(start = 2.dp, bottom = 5.dp).size(7.dp).clip(CircleShape).background(MaterialTheme.sd.volt)
+            // The mango full stop: the one splash of brand colour in the bar.
+            Box(Modifier.padding(start = 2.dp, bottom = 5.dp).size(7.dp).clip(CircleShape).background(MaterialTheme.sd.accent)
                 .border(1.2.dp, MaterialTheme.sd.ink, CircleShape))
         }
     }
@@ -265,7 +270,7 @@ fun SearchPill(
     )
 }
 
-/** A compact chip: ink when selected (volt in dark), quiet container otherwise. 34 dp tall, 48 dp touch via padding. */
+/** A compact chip: ink when selected (mango in dark), quiet container otherwise. 34 dp tall, 48 dp touch via padding. */
 @Composable
 fun DockChip(
     label: String,
@@ -383,16 +388,39 @@ fun DockTopBar(title: String? = null, actions: @Composable RowScope.() -> Unit =
 data class DockItem(val key: String, val label: String, val icon: ImageVector, val avatarPath: String? = null)
 
 /**
- * 64 dp bar (Material's is 80 dp) with a rounded square around the open tab, and a raised Create button at the
- * centre — the Sticker.ly-style "plus in the middle" pattern from the research, in our own colours.
+ * How much of a page's end lies under the floating [DockBar]: the page's list adds it to its end padding, so its last
+ * row can be scrolled clear of the bar. 0 where no bar floats.
+ */
+val LocalDockSpace = compositionLocalOf { 0.dp }
+
+private val DockHeight = 56.dp
+private val DockAbove = 8.dp
+private val DockBelow = 6.dp
+
+/** What [DockBar] takes of the screen's height, Android's own buttons included. */
+@Composable
+fun dockSpace(): Dp =
+    DockAbove + DockHeight + DockBelow + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+/**
+ * A 56 dp pill that floats over the page, so the stickers go on behind it. Each tab is an icon with its word, the open
+ * one in full ink and a heavier line; Create is the mango button at the centre.
  */
 @Composable
 fun DockBar(items: List<DockItem>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.sd.bar)) {
-        HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
+    val pill = RoundedCornerShape(Radius.pill)
+    Box(
+        // The page fades out towards Android's own buttons, so they stay readable over a wall of stickers.
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to colors.background.copy(alpha = 0f), 0.7f to colors.background.copy(alpha = 0.9f), 1f to colors.background))
+            .windowInsetsPadding(WindowInsets.navigationBars).padding(start = Spacing.md, end = Spacing.md, top = DockAbove, bottom = DockBelow),
+        contentAlignment = Alignment.Center,
+    ) {
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp),
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().height(DockHeight).shadow(8.dp, pill).clip(pill)
+                .background(MaterialTheme.sd.raised).border(1.dp, colors.outlineVariant, pill)
+                // A tap between two tabs stays on the bar instead of opening the sticker behind it.
+                .pointerInput(Unit) {}.padding(horizontal = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val half = items.size / 2
@@ -414,12 +442,12 @@ fun isLowAndWide(): Boolean {
 @Composable
 fun DockRail(items: List<DockItem>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
     Column(
-        Modifier.fillMaxHeight().background(MaterialTheme.sd.bar)
+        Modifier.fillMaxHeight().background(MaterialTheme.sd.raised)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).width(72.dp),
     ) {
         val half = items.size / 2
         items.take(half).forEach { DockTab(it, it.key == selected, Modifier.weight(1f).fillMaxWidth()) { onSelect(it.key) } }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CreateButton(onCreate, raise = 0.dp) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CreateButton(onCreate) }
         items.drop(half).forEach { DockTab(it, it.key == selected, Modifier.weight(1f).fillMaxWidth()) { onSelect(it.key) } }
     }
 }
@@ -427,44 +455,53 @@ fun DockRail(items: List<DockItem>, selected: String, onSelect: (String) -> Unit
 @Composable
 private fun DockTab(item: DockItem, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val color = if (selected) MaterialTheme.sd.onTab else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier.selectable(selected, interaction, indication = null, role = Role.Tab, onClick = onClick).pressScale(interaction),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(min = 56.dp).height(54.dp).clip(RoundedCornerShape(Radius.lg - 3.dp))
-                .background(if (selected) MaterialTheme.sd.tab else Color.Transparent).padding(horizontal = 2.dp),
+            Modifier.widthIn(min = 48.dp).height(50.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             if (item.avatarPath != null) {
                 // Sticker.ly shows the profile photo as its own tab icon; the host only hands back a path that exists.
                 AsyncImage(localModel(item.avatarPath), null,
-                    Modifier.size(22.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            } else Icon(item.icon, null, Modifier.size(22.dp), tint = color)
+                    Modifier.size(22.dp).then(if (selected) Modifier.border(1.5.dp, color, CircleShape) else Modifier).clip(CircleShape),
+                    contentScale = ContentScale.Crop)
+            } else Icon(remember(item.icon, selected) { if (selected) item.icon.heavier() else item.icon }, null, Modifier.size(22.dp), tint = color)
             // Grows with the phone's font size only as far as the tab is wide: "Discover" lost its last letter at 1.6.
-            val label = MaterialTheme.typography.labelSmall
+            val label = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp)
             val size = with(LocalDensity.current) { minOf(label.fontSize.toPx(), 13.dp.toPx()).toSp() }
-            Text(item.label, Modifier.padding(top = 3.dp), style = label.copy(fontSize = size, lineHeight = size * 1.2f), maxLines = 1,
+            Text(item.label, Modifier.padding(top = 2.dp), style = label.copy(fontSize = size, lineHeight = size * 1.2f), maxLines = 1,
                 color = color, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-private fun CreateButton(onClick: () -> Unit, raise: Dp = 6.dp) {
+private fun CreateButton(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(
-        Modifier.offset(y = -raise).size(50.dp).pressScale(interaction).shadow(6.dp, CircleShape)
-            .clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+        // Drawn 42 dp wide, 48 dp to touch.
+        Modifier.minimumInteractiveComponentSize().size(42.dp).pressScale(interaction)
+            .clip(CircleShape).background(MaterialTheme.sd.accent)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Make a sticker" },
         contentAlignment = Alignment.Center,
     ) {
-        // Volt plus on ink in light mode; in dark mode ink is near-white, so the plus turns ink-black.
-        Icon(DockIcons.Plus, null, Modifier.size(26.dp), tint = if (isDarkSd()) MaterialTheme.sd.onVolt else MaterialTheme.sd.volt)
+        Icon(DockIcons.Plus, null, Modifier.size(24.dp), tint = MaterialTheme.sd.onAccent)
     }
 }
+
+/** The same icon with a third more line, for the open tab: it differs in more than its colour. */
+private fun ImageVector.heavier(): ImageVector =
+    ImageVector.Builder("$name open", defaultWidth, defaultHeight, viewportWidth, viewportHeight).also { to ->
+        root.filterIsInstance<VectorPath>().forEach {
+            to.addPath(it.pathData, fill = it.fill, stroke = it.stroke, strokeLineWidth = it.strokeLineWidth * 1.35f,
+                strokeLineCap = it.strokeLineCap, strokeLineJoin = it.strokeLineJoin)
+        }
+    }.build()
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Icons — drawn for StickerDock on a 24 grid with 2 dp round strokes, so the dock doesn't look like every other app.
@@ -813,12 +850,12 @@ fun StickerCollage(modifier: Modifier = Modifier) {
             flap = flap, fold = 18.dp) {
             Text("arre\nyaar!", color = sd.onPop, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         }
-        PeelSticker(sd.volt, Modifier.align(Alignment.Center).size(big)
+        PeelSticker(sd.accent, Modifier.align(Alignment.Center).size(big)
             .graphicsLayer { rotationZ = 4f - 2f * middle.value; translationY = -4.dp.toPx() * middle.value },
             flap = flap, fold = 22.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 StickerFace(big * 0.52f)
-                Text("sahi hai", color = sd.onVolt, style = MaterialTheme.typography.titleLarge)
+                Text("sahi hai", color = sd.onAccent, style = MaterialTheme.typography.titleLarge)
             }
         }
         PeelSticker(CollageCoral, Modifier.align(Alignment.CenterEnd)

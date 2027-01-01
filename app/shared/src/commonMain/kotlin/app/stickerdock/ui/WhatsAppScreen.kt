@@ -95,7 +95,7 @@ fun WhatsAppScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Un
                     if (!host.knowsKeyboardState || !state.keyboardEnabled) {
                         Button(host::openKeyboardSettings, Modifier.heightIn(min = 48.dp)) { Text("Turn on") }
                     }
-                    // Outline and label in the card's own ink: the default grey outline was near-invisible on volt.
+                    // Outline and label in the card's own ink: the default grey outline was near-invisible on mango.
                     else CardOutlinedButton(host::pickKeyboard) { Text(if (state.keyboardSelected) "In use ✓" else "Switch to it") }
                     TextButton(host::openKeyboardTest, Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {

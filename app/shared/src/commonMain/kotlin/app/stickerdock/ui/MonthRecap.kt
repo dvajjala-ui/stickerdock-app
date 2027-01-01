@@ -149,7 +149,8 @@ internal fun MonthRecapSheet(app: AppModel, first: Int? = null, onDismiss: () ->
     val months by produceState<List<Int>?>(null, adult) { value = withContext(Dispatchers.Default) { app.library.usedMonths(adult) } }
     var chosen by rememberSaveable { mutableStateOf(first) }
     val shown = chosen?.takeIf { it in months.orEmpty() } ?: months?.firstOrNull()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.sd.raised) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(MonthRecap.TITLE, style = MaterialTheme.typography.titleLarge)
@@ -225,7 +226,7 @@ internal fun MonthPicture(app: AppModel, month: StickerMonth, stickers: List<Mon
         val density = LocalDensity.current.density * (maxWidth / 360.dp)
         CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
             Column(Modifier.fillMaxSize().background(PictureInk).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(MonthRecap.name(month.month), color = sd.volt, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
+                Text(MonthRecap.name(month.month), color = sd.accent, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.headlineLarge)
                 Text(MonthRecap.line(month), color = PicturePaper, fontSize = 20.sp, lineHeight = 26.sp, style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),

@@ -212,9 +212,9 @@ fun StickerTile(
         // Small marks leave room for the sticker art.
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (cover) Badge("Cover", MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
+            if (cover) Badge("Cover", MaterialTheme.sd.accent, MaterialTheme.sd.onAccent)
             KindMark(moving = animated, sound = sound)
-            if (favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
+            if (favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.accent, MaterialTheme.sd.onAccent)
         }
         if (selected) Box(Modifier.align(Alignment.TopStart).padding(Spacing.xs).size(20.dp).clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
@@ -388,7 +388,7 @@ fun StatusPill(text: String, color: Color, textColor: Color, modifier: Modifier 
 }
 
 /**
- * An outlined button for coloured cards (the volt keyboard card, the start card). Material's outline colour is a
+ * An outlined button for coloured cards (the mango keyboard card, the start card). Material's outline colour is a
  * hairline grey that vanishes on a fill (phone check 8 Dec, "Switch to it"); this one draws the outline and the
  * label in the card's own content colour, which the theme keeps at 4.5:1 or better against the card.
  */
@@ -415,7 +415,7 @@ fun contrastRatio(a: Color, b: Color): Float {
 @Composable
 fun whatsAppButtonColors(): ButtonColors {
     val fill = MaterialTheme.sd.success
-    val label = if (contrastRatio(Color.White, fill) >= 4.5f) Color.White else MaterialTheme.sd.onVolt
+    val label = if (contrastRatio(Color.White, fill) >= 4.5f) Color.White else MaterialTheme.sd.onAccent
     return ButtonDefaults.buttonColors(containerColor = fill, contentColor = label)
 }
 
@@ -474,7 +474,7 @@ fun ImportBanner(progress: ImportProgress, onCancel: () -> Unit, onDismiss: () -
  */
 @Composable
 fun EmptyState(title: String, body: String, primary: Pair<String, () -> Unit>? = null, secondary: Pair<String, () -> Unit>? = null) {
-    Column(Modifier.fillMaxWidth().padding(Spacing.xxl), horizontalAlignment = Alignment.CenterHorizontally,
+    Column(Modifier.fillMaxWidth().padding(bottom = LocalDockSpace.current).padding(Spacing.xxl), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         StickerFace(64.dp, Modifier.graphicsLayer { rotationZ = -6f })
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)

@@ -78,13 +78,13 @@ internal object HomeIcons {
     val Check: ImageVector by lazy { stroked("Check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
 }
 
-/** A section's heading: an icon on a volt tile, the title, and where the rest is. */
+/** A section's heading: an icon on a mango tile, the title, and where the rest is. */
 @Composable
 internal fun HomeTitle(icon: ImageVector, title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Box(Modifier.size(28.dp).clip(RoundedCornerShape(Radius.sm)).background(MaterialTheme.sd.volt), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.sd.onVolt)
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(Radius.sm)).background(MaterialTheme.sd.accent), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.sd.onAccent)
         }
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         if (action != null) Row(
@@ -148,7 +148,7 @@ internal fun HomeSticker(
         Row(Modifier.align(Alignment.TopEnd).padding(Spacing.xs), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             // The state above already says both to a screen reader.
             KindMark(moving = moving && (!playing || LocalReduceMotion.current), sound = sound, Modifier.clearAndSetSemantics {})
-            if (item.favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.volt, MaterialTheme.sd.onVolt)
+            if (item.favorite) IconBadge(DockIcons.HeartFilled, TileBadges.LIKED, MaterialTheme.sd.accent, MaterialTheme.sd.onAccent)
         }
     }
 }
@@ -216,7 +216,7 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 Box(Modifier.pressScale(interaction).size(64.dp).clip(shape)
-                    .background(if (on) MaterialTheme.sd.volt else MaterialTheme.sd.tile)
+                    .background(if (on) MaterialTheme.sd.accent else MaterialTheme.sd.tile)
                     .then(if (on) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier),
                     contentAlignment = Alignment.Center) {
                     val face = faces?.get(word)

@@ -318,7 +318,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         // Behind a sticker held up, the wall steps back. Android before 12 draws no blur; the dialog's shade is enough there.
         .then(if (peek != null) Modifier.blur(20.dp) else Modifier)) {
     LazyColumn(Modifier.fillMaxSize(), state = list,
-        contentPadding = PaddingValues(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(WallGap)) {
+        contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current), verticalArrangement = Arrangement.spacedBy(WallGap)) {
         item(key = "header") {
             val side = Modifier.padding(horizontal = Spacing.lg)
             Column(Modifier.padding(top = Spacing.sm)) {
