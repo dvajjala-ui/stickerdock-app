@@ -287,7 +287,7 @@ internal object HomeText {
 
 @Composable
 private fun NoResults(term: String, discover: Boolean, onDiscover: () -> Unit, clear: String, onClear: () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.colorScheme.surfaceContainerLow)
         .padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Nothing for “$term” yet", style = MaterialTheme.typography.titleMedium)
         Text(HomeText.NO_RESULTS,
@@ -304,7 +304,7 @@ private fun NoResults(term: String, discover: Boolean, onDiscover: () -> Unit, c
 @Composable
 private fun HomeLink(title: String, description: String?, onClick: () -> Unit, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {

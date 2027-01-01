@@ -867,6 +867,8 @@ class DiscoverFlowTest {
         await("both counts") { described("2 stickers saved") && described("1 Made by you") }
         tapDescribed("1 Made by you")
         await("only the made one in Mine") { described("Apna wala") && !described("Boss aa gaya") }
+        // Its chip stands past the edge of a narrow phone, and the row moves to show which filter is on.
+        await("the filter that is on") { onAllNodes(hasText("Made by you") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Opt-in, like UiSnapshotTest: draws the wall in light and dark, on a phone and sideways, to look at. */

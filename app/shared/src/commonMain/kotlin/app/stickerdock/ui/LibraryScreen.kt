@@ -749,7 +749,7 @@ private fun SavedTrayBar(app: AppModel, packs: List<PackInfo>, whatsApp: WhatsAp
     }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).clip(RoundedCornerShape(Radius.lg))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(Spacing.md),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(SavedTray.summary(lanes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

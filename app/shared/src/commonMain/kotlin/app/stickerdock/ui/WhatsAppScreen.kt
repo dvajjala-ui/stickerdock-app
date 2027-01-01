@@ -282,7 +282,7 @@ private fun PackTargetsRow(app: AppModel, pack: PackInfo, state: WhatsAppState, 
     val addedTo = state.added[pack.id].orEmpty()
     val cover = remember(pack.trayStickerId, pack.dataVersion) { pack.trayStickerId?.let(app.library::sticker) }
     Card(onClick = { onOpenPack(pack.id) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.padding(start = Spacing.md, top = Spacing.md, bottom = Spacing.sm, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 if (cover != null) AsyncImage(app.model(cover), null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)

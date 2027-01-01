@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -65,6 +66,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -305,7 +307,17 @@ fun <T> ChipRow(
     /** Something of its own at the head of the row, before the chips (Discover's Type chip). */
     lead: (@Composable () -> Unit)? = null,
 ) {
-    LazyRow(modifier.fillMaxWidth(), contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val row = rememberLazyListState()
+    val on = items.indexOfFirst(selected)
+    // The chip that is on can be picked from elsewhere, as "Made by you" on Profile does, so the row brings it into view.
+    LaunchedEffect(on) {
+        if (on < 0) return@LaunchedEffect
+        val at = if (lead == null) on else on + 1
+        val info = snapshotFlow { row.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
+        val chip = info.visibleItemsInfo.firstOrNull { it.index == at }
+        if (chip == null || chip.offset < info.viewportStartOffset || chip.offset + chip.size > info.viewportEndOffset) row.animateScrollToItem(at)
+    }
+    LazyRow(modifier.fillMaxWidth(), row, contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (lead != null) item { lead() }
         items(items) { item -> DockChip(label(item), selected(item), { onClick(item) }, leading = leading(item), big = big) }
     }
