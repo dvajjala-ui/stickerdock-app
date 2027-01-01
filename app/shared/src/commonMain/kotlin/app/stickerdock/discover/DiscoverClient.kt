@@ -16,11 +16,13 @@ import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
@@ -79,6 +81,10 @@ data class RemoteSticker(
         return spokenHint(if (animated) "Moving sticker" else "Sticker", hints, packName)
     }
 }
+
+/** All of [RemoteSticker] but its credit and its sound's format, which nothing in the app reads. `ContractTest` keeps the two in step. */
+internal const val STICKER_COLUMNS = "id,kind,rating,category,caption,tags,emojis,file_path,sha256,ai_generated,published_at," +
+    "film,reaction,occasion,sound_path,sound_sha256,sound_ms"
 
 /** A published pack (backend view `discover_packs`). */
 @Serializable
@@ -208,9 +214,17 @@ class DiscoverClient private constructor(internal val base: String, private val 
     internal suspend fun stickersByIds(ids: Collection<String>): List<RemoteSticker> {
         val valid = ids.filter(::plainId).distinct()
         if (valid.isEmpty()) return emptyList()
-        return client().get("$base/rest/v1/discover_stickers") {
-            parameter("select", "*"); parameter("id", "in.(${valid.joinToString(",")})"); parameter("rating", "eq.general")
-        }.body()
+        return stickerRows { parameter("id", "in.(${valid.joinToString(",")})"); parameter("rating", "eq.general") }.body()
+    }
+
+    /**
+     * Reads published stickers, asking only for the columns the app uses ([STICKER_COLUMNS]): a page is a quarter smaller
+     * than with all of them. A server that no longer has one of them refuses; then the app asks for all it has.
+     */
+    internal suspend fun stickerRows(narrow: HttpRequestBuilder.() -> Unit): HttpResponse {
+        suspend fun ask(columns: String) = client().get("$base/rest/v1/discover_stickers") { parameter("select", columns); narrow() }
+        val rows = ask(STICKER_COLUMNS)
+        return if (rows.status == HttpStatusCode.BadRequest) ask("*") else rows
     }
 
     private fun plainId(id: String) =

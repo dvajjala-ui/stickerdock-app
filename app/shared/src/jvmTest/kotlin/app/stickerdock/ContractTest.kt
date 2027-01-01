@@ -3,6 +3,7 @@ package app.stickerdock
 import app.stickerdock.discover.DiscoverClient
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
+import app.stickerdock.discover.STICKER_COLUMNS
 import app.stickerdock.discover.SourceCredit
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -57,6 +58,8 @@ class ContractTest {
             assertEquals(emptySet(), descriptor.elementNames.toSet() - views.part(view).keys, "$view lacks these")
         check(RemoteSticker.serializer().descriptor, "discover_stickers")
         check(RemotePack.serializer().descriptor, "discover_packs")
+        // What the app asks for by name: all it knows, but for two it never reads. A missing name would leave a field empty for good.
+        assertEquals(RemoteSticker.serializer().descriptor.elementNames.toSet() - setOf("credit", "sound_format"), STICKER_COLUMNS.split(",").toSet())
     }
 
     @Test fun theAppCallsOnlyWhatTheContractsName() {

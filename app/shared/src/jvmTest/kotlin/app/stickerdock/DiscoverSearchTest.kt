@@ -7,6 +7,7 @@ import app.stickerdock.discover.DiscoverSearch
 import app.stickerdock.discover.MotionFilter
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
+import app.stickerdock.discover.STICKER_COLUMNS
 import app.stickerdock.discover.SearchHistory
 import app.stickerdock.discover.SearchText
 import app.stickerdock.discover.SourceCredit
@@ -345,7 +346,15 @@ class DiscoverSearchTest {
         val s = search { rows(dated("a", "2026-12-30T10:00:00+00:00"), dated("b", "2026-12-29T18:00:01.25+00:00"),
             dated("c", "2026-12-29T17:59:59+00:00"), dated("d", null), dated("e", "2026-12-30T10:00:00+00:00", "adult")) }
         assertEquals(listOf("a", "b"), s.newest(since = Formats.epochMillis("2026-12-29T18:00:00+00:00")!!).map { it.id })
-        assertEquals(mapOf("select" to "*", "order" to "published_at.desc,id.desc", "limit" to "24", "rating" to "eq.general"), calls.single().params)
+        assertEquals(mapOf("select" to STICKER_COLUMNS, "order" to "published_at.desc,id.desc", "limit" to "24", "rating" to "eq.general"), calls.single().params)
+    }
+
+    /** A page is smaller without what the app never reads. A server that dropped a column still fills Discover. */
+    @Test fun stickersAreAskedForByColumnAndAServerWithoutOneIsAskedForEverything() = runBlocking {
+        val s = search { if (it.params["select"] == "*") rows("{\"id\":\"a\",\"file_path\":\"a.webp\"}") else HttpStatusCode.BadRequest to "{}" }
+        assertEquals(listOf("a"), s.feed(includeAdult = false).map { it.id })
+        assertEquals(listOf(STICKER_COLUMNS, "*"), calls.map { it.params["select"] })
+        assertEquals(1, calls.map { it.params - "select" }.toSet().size, "the same question both times")
     }
 
     @Test fun feedAndPacksSendStillOrMovingAsAKindFilter() = runBlocking {
@@ -357,7 +366,7 @@ class DiscoverSearchTest {
         val (moving, all, still, office) = calls.map { it.params }
         assertEquals("discover_stickers", calls[0].path)
         // Best first (the worker's rank plus freshness), then newest; id keeps pages from overlapping.
-        assertEquals(mapOf("select" to "*", "order" to "feed_score.desc,published_at.desc,id.desc", "limit" to "30", "offset" to "60",
+        assertEquals(mapOf("select" to STICKER_COLUMNS, "order" to "feed_score.desc,published_at.desc,id.desc", "limit" to "30", "offset" to "60",
             "category" to "eq.memes", "kind" to "eq.animated"), moving)
         assertFalse("kind" in all, "All sends no kind filter")
         assertEquals("eq.general", all["rating"])

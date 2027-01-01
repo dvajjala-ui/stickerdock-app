@@ -207,8 +207,8 @@ class DiscoverSearch(private val client: DiscoverClient) {
     /** The public sticker feed, best first ([STICKER_FEED_ORDER]), narrowed to one type of sticker by [motion]. */
     suspend fun feed(includeAdult: Boolean, category: String? = null, motion: MotionFilter = MotionFilter.ALL,
                      offset: Int = 0, limit: Int = 60): List<RemoteSticker> {
-        val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
-            parameter("select", "*"); parameter("order", STICKER_FEED_ORDER)
+        val response = client.stickerRows {
+            parameter("order", STICKER_FEED_ORDER)
             parameter("limit", limit); parameter("offset", offset)
             if (!includeAdult) parameter("rating", "eq.general")
             else if (category == "adult") parameter("rating", "eq.adult")
@@ -222,8 +222,8 @@ class DiscoverSearch(private val client: DiscoverClient) {
 
     /** The general stickers published since [since] (a time in milliseconds), newest first. */
     suspend fun newest(since: Long, limit: Int = 24): List<RemoteSticker> {
-        val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
-            parameter("select", "*"); parameter("order", "published_at.desc,id.desc")
+        val response = client.stickerRows {
+            parameter("order", "published_at.desc,id.desc")
             parameter("limit", limit); parameter("rating", "eq.general")
         }
         check(response.status.isSuccess()) { "New stickers didn't load (${response.status.value})" }
@@ -249,9 +249,7 @@ class DiscoverSearch(private val client: DiscoverClient) {
 
     /** One published sticker by id (a sticker page reopened after the app was put away), or null when it is gone. */
     suspend fun sticker(id: String): RemoteSticker? {
-        val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
-            parameter("select", "*"); parameter("id", "eq.$id"); parameter("limit", 1)
-        }
+        val response = client.stickerRows { parameter("id", "eq.$id"); parameter("limit", 1) }
         check(response.status.isSuccess()) { "Sticker didn't load (${response.status.value})" }
         return response.body<List<RemoteSticker>>().firstOrNull()
     }
@@ -275,8 +273,7 @@ class DiscoverSearch(private val client: DiscoverClient) {
     suspend fun likedStickers(ids: List<String>, includeAdult: Boolean): List<RemoteSticker> {
         val safeIds = ids.filter(DiscoverRules::isId).distinct()
         val rows = safeIds.chunked(100).flatMap { batch ->
-            val response = client.client().get("${client.base}/rest/v1/discover_stickers") {
-                parameter("select", "*")
+            val response = client.stickerRows {
                 parameter("id", "in.(${batch.joinToString(",")})")
                 if (!includeAdult) parameter("rating", "eq.general")
             }

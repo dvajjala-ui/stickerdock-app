@@ -16,9 +16,12 @@ views, so leave it out of what the app asks for, not out of the database.
 | `category`, `kind` | "Still · Office" on the sticker page | Filters, similar stickers, the small moving mark | Keep |
 | `reaction`, `occasion`, `emojis`, `film` | `film` has a line on the sticker and pack pages | For you, screen readers, the film line | Keep |
 
-The saving needs two changes, in this order: the app asks for named columns instead of `select=*` (`DiscoverClient.kt`, `DiscoverSearch.kt`), and the
-functions (`search_stickers_v2`, `related_stickers`, `top_stickers`) return only those columns. Installed apps must keep working: every field above that
-can stop is optional in the app, so an old app reads a shorter answer without an error.
+**Done in the app, 1 Jan (not released):** it asks the sticker view for the 17 columns it uses (`STICKER_COLUMNS` in `DiscoverClient.kt`) instead of `*`. Measured
+on the live feed, 60 general stickers: 53,067 bytes became 39,673 (25% less), and 15,426 became 13,320 compressed (14% less). If the server
+ever drops one of those columns, the app asks for everything instead, so Discover still fills. Packs have no column to spare.
+
+**Left for the backend team:** the functions `search_stickers_v2`, `related_stickers`, `top_stickers` and `discover_pack_stickers` still answer with every
+column. They can leave out the ones marked "Can stop". Installed apps read a shorter answer without an error.
 
 **"More like this"** asks the server's `related_stickers` for up to 30. If that fails or finds nothing, the app shows the newest of the same category.
 
