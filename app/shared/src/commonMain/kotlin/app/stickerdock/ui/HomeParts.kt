@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stickerdock.core.StickerKind
+import app.stickerdock.library.StickerFilter
+import androidx.compose.runtime.collectAsState
 import app.stickerdock.library.StickerItem
 
 /** Icons only Home uses, on the same 24 grid and 2 dp round stroke as [DockIcons]. */
@@ -229,3 +231,45 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
         }
     }
 }
+
+/** What is ready to send, kept up to date; null until the library has answered. For Home's cards and Discover's first row. */
+@Composable
+internal fun rememberReady(app: AppModel): List<StickerItem>? {
+    val adult = app.adultEnabled
+    val recent by remember(adult) { app.library.recentFlow(HOME_POOL, adult) }.collectAsState(null)
+    val liked by remember(adult) {
+        app.library.stickersFlow(StickerFilter(favoritesOnly = true, includeAdult = adult, limit = HOME_POOL))
+    }.collectAsState(null)
+    val newest by remember(adult) {
+        app.library.stickersFlow(StickerFilter(includeAdult = adult, limit = HOME_POOL))
+    }.collectAsState(null)
+    val moving by remember(adult) {
+        app.library.stickersFlow(StickerFilter(kind = StickerKind.ANIMATED, includeAdult = adult, limit = HERO_STICKERS))
+    }.collectAsState(null)
+    return remember(recent, liked, moving, newest) {
+        homeHero(recent ?: return@remember null, liked ?: return@remember null, moving ?: return@remember null, newest ?: return@remember null)
+    }
+}
+
+/**
+ * Your own stickers as one row on top of Discover, so opening the app there never puts sending further away. A tap opens
+ * one with Send first, a hold sends it, as everywhere. Two play at most: the wall below has its own moving ones.
+ */
+@Composable
+internal fun ReadyRow(app: AppModel, stickers: List<StickerItem>, modifier: Modifier = Modifier) {
+    val open = rememberStickerOpener(app)
+    val row = rememberLazyListState()
+    val moving = remember(stickers) { stickers.filter { it.kind == StickerKind.ANIMATED }.map { it.id }.toSet() }
+    val playing by rememberPlaying(row, moving, READY_PLAYING)
+    Column(modifier.fillMaxWidth()) {
+        Text(HomeText.HERO_TITLE, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium)
+        LazyRow(Modifier.fillMaxWidth(), row, contentPadding = PaddingValues(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            itemsIndexed(stickers, key = { _, it -> it.id }) { _, sticker ->
+                HomeSticker(app, sticker, Modifier.size(80.dp), sticker.id in playing, MaterialTheme.sd.tile, inset = 5.dp) { open(sticker.id) }
+            }
+        }
+    }
+}
+
+private const val READY_PLAYING = 2

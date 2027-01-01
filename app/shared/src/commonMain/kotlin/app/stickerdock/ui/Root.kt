@@ -283,7 +283,9 @@ fun StickerDockRoot(
         val startDestination = remember(host) {
             if (host.prefs.getBoolean(AppModel.KEY_WELCOME)) HomeRoute else WelcomeRoute
         }
-        var tab by rememberSaveable { mutableStateOf(HomeTab.HOME) }
+        // The app opens on Discover, which starts with what is ready to send. Without a feed there is only the library.
+        val firstTab = if (discover.configured) HomeTab.DISCOVER else HomeTab.HOME
+        var tab by rememberSaveable { mutableStateOf(firstTab) }
         var packsRequest by rememberSaveable { mutableIntStateOf(0) }
         // Which view Mine opens into when a Profile tile or count is tapped; read once each time packsRequest bumps.
         var mineRequestView by rememberSaveable { mutableStateOf(MineView.PACKS) }
@@ -405,11 +407,11 @@ fun StickerDockRoot(
                 composable<WelcomeRoute> {
                     PaperWelcome(
                         // One short page of moods (and 18+, if wanted) on the way in; enter() pops it with the welcome.
-                        onExplore = { if (Onboarding.needed(host.prefs)) nav.navigate(OnboardingRoute) else enter(HomeTab.HOME) },
+                        onExplore = { if (Onboarding.needed(host.prefs)) nav.navigate(OnboardingRoute) else enter(firstTab) },
                         onImport = { enter(HomeTab.MINE); host.importPhoneFolder() },
                     )
                 }
-                composable<OnboardingRoute> { OnboardingScreen(app, onDone = { enter(HomeTab.HOME) }) }
+                composable<OnboardingRoute> { OnboardingScreen(app, onDone = { enter(firstTab) }) }
                 composable<HomeRoute> {
                     HomeScreen(
                         app, tab, tabs, onSelectTab = {

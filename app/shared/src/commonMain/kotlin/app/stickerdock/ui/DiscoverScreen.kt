@@ -224,6 +224,8 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
     val packs = remember(packFeed.items, searching, app.hiddenPackIds) {
         if (searching) packFeed.items else packFeed.items.filter { it.id !in app.hiddenPackIds }
     }
+    // Your own stickers lead Discover, so the app can open here. A filter, a search or the pack list is about Discover alone.
+    val ready = rememberReady(app).orEmpty()
     val nearEnd by remember(list) { derivedStateOf {
         val info = list.layoutInfo
         (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - LOAD_AHEAD
@@ -340,6 +342,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
                         MoodChips(::runSearch)
                     }
                 }
+                if (ready.isNotEmpty() && !narrowed && tab == DiscoverTab.BROWSE && !(focused && query.isBlank())) ReadyRow(app, ready)
                 // One row of filters: the type (still, moving, with sound), then the topics. Both apply to packs, stickers and search alike.
                 ChipRow(DISCOVER_CATEGORIES, selected = { category == it.first }, label = { it.second },
                     onClick = { (key, _) -> if (key == "adult" && !adult) askAge = true else category = key },

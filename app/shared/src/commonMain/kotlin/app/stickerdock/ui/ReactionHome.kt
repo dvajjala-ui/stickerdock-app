@@ -109,16 +109,7 @@ internal fun ReactionHome(
     var searchFocused by remember { mutableStateOf(false) }
     // null until the library has answered. The start card is for an empty library, not for one that is still
     // loading: with an empty list as the first value it flashed on every start before the stickers arrived.
-    val recent by remember(adult) { app.library.recentFlow(HOME_POOL, adult) }.collectAsState(null)
-    val liked by remember(adult) {
-        app.library.stickersFlow(StickerFilter(favoritesOnly = true, includeAdult = adult, limit = HOME_POOL))
-    }.collectAsState(null)
-    val newest by remember(adult) {
-        app.library.stickersFlow(StickerFilter(includeAdult = adult, limit = HOME_POOL))
-    }.collectAsState(null)
-    val moving by remember(adult) {
-        app.library.stickersFlow(StickerFilter(kind = StickerKind.ANIMATED, includeAdult = adult, limit = HERO_STICKERS))
-    }.collectAsState(null)
+    val ready = rememberReady(app)
     // Your own sticker for each mood: the same search a tap on the mood runs, so the picture is one of its answers. The
     // newest sticker is only watched as a signal that something in the library changed.
     val faces by remember(adult) {
@@ -147,11 +138,9 @@ internal fun ReactionHome(
             .filter { Tags.looseMatch(term, "${it.label} ${it.tags} ${it.autoTags} ${it.autoCaption}") }
             .take(24).toList()
     }
-    val loaded = recent != null && liked != null && newest != null && moving != null
+    val loaded = ready != null
     val matches = results.ifEmpty { fuzzy }
-    val hero = remember(recent, liked, moving, newest) {
-        if (!loaded) emptyList() else homeHero(recent.orEmpty(), liked.orEmpty(), moving.orEmpty(), newest.orEmpty())
-    }
+    val hero = ready.orEmpty()
     val open = rememberStickerOpener(app)
     // The tiles spring up once, when Home first has its stickers; coming back to Home finds them in place.
     var greeted by rememberSaveable { mutableStateOf(false) }
