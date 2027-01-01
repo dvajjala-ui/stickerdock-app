@@ -451,7 +451,7 @@ internal fun categoryLabel(key: String): String =
 /** The square a sticker will fill, shown while its grid loads: never a blank screen, never a lone spinner. */
 @Composable
 internal fun StickerTilePlaceholder(modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(Radius.md))
+    Box(modifier.aspectRatio(1f).clip(TileShape)
         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)))
 }
 

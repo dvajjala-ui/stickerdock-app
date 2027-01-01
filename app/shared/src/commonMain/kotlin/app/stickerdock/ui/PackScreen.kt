@@ -194,12 +194,14 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { inner ->
-        LazyVerticalGrid(GridCells.Adaptive(80.dp), Modifier.padding(inner).fillMaxSize(), state = grid,
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.padding(inner).fillMaxSize(), state = grid,
+            contentPadding = PaddingValues(bottom = Spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // Where the pack is can't be known when WhatsApp keeps its own copy, so nothing is claimed there.
-                PackHeader(app, current, if (host.whatsAppFollowsEdits) readyTargets else emptyList(), added)
+                Box(Modifier.padding(horizontal = Spacing.lg)) {
+                    PackHeader(app, current, if (host.whatsAppFollowsEdits) readyTargets else emptyList(), added)
+                }
             }
             // An empty pack says what to do and offers the button that does it (phone check 8 Dec).
             if (current.count == 0) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -207,7 +209,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
                     "Choose stickers from your library. With ${StickerRules.MIN_PACK} or more, the pack can go to WhatsApp.",
                     "Add stickers" to { picking = true })
             } else item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(when {
                         !selectMode -> if (app.heldToShare) "" else StickerGestures.HINT
                         selection.isEmpty() -> PackPageText.PICK
@@ -461,7 +463,7 @@ private fun StickerPicker(app: AppModel, packId: String, kind: StickerKind, vaul
                             "bring in some $word ones first.",
                         Modifier.padding(top = Spacing.md), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyVerticalGrid(GridCells.Adaptive(72.dp), Modifier.fillMaxWidth().padding(top = Spacing.sm).heightIn(max = 420.dp),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
                         // The pack's own list, not one database query per tile on the UI thread (review A29).
                         items(choices, key = { it.id }) { item ->
                             StickerTile(app.model(item), item.spokenName(), selected = item.id in chosen,

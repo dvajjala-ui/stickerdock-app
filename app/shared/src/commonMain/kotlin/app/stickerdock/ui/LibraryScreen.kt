@@ -363,12 +363,12 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         onClearSearch = { query = "" }, onShowAll = { kindFilter = KindFilter.ALL })
                 }
                 mode == LibraryMode.STICKERS -> LazyVerticalGrid(
-                    GridCells.Adaptive(80.dp),
+                    GridCells.Adaptive(TileMin),
                     // While selecting, hold and drag across the grid to pick a run of stickers, like Gallery.
                     modifier = if (selecting) Modifier.dragToSelect(gridState, stickers.map { it.id }, selection) { selection = it }
                         else Modifier,
-                    state = gridState, contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = Spacing.xl),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    state = gridState, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
+                    horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
                 ) {
                     items(stickers, key = { it.id }) { item ->
                         // A tap opens the sticker's sheet; a long press starts multi-select with this one picked
@@ -397,10 +397,10 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     }
                     if (remoteLikes.failed || remoteLikes.loading) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "liked-discover-state") {
-                            if (remoteLikes.failed) Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (remoteLikes.failed) Row(Modifier.padding(start = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Couldn't load liked stickers from Discover", Modifier.weight(1f))
                                 TextButton({ likesRetry++ }) { Text("Retry") }
-                            } else if (likedFromDiscover.isEmpty()) Text("Loading likes from Discover…",
+                            } else if (likedFromDiscover.isEmpty()) Text("Loading likes from Discover…", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }

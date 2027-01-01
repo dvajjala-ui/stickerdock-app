@@ -341,13 +341,12 @@ internal fun QuickStickerGrid(app: AppModel, stickers: List<StickerItem>, modifi
                               playing: Int = HomeMotion.GRID) {
     val open = rememberStickerOpener(app)
     val live = remember(stickers, playing) { playingIds(stickers, playing) }
-    // On ink a sticker's own dark outline or black lettering would vanish, so there the tiles keep a quiet fill.
-    val fill = if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val fill = MaterialTheme.sd.tile
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TileGap)) {
         stickers.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                 row.forEach { sticker ->
-                    HomeSticker(app, sticker, Modifier.weight(1f).aspectRatio(1f), sticker.id in live, fill) { open(sticker.id) }
+                    HomeSticker(app, sticker, Modifier.weight(1f).aspectRatio(1f), sticker.id in live, fill, shape = TileShape) { open(sticker.id) }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }

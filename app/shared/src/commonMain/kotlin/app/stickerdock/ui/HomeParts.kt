@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -122,7 +123,8 @@ internal fun rememberStickerOpener(app: AppModel): (String) -> Unit {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeSticker(
-    app: AppModel, item: StickerItem, modifier: Modifier, playing: Boolean, fill: Color = Color.Transparent, inset: Dp = 2.dp, onOpen: () -> Unit,
+    app: AppModel, item: StickerItem, modifier: Modifier, playing: Boolean, fill: Color = Color.Transparent, inset: Dp = 2.dp,
+    shape: Shape = RoundedCornerShape(Radius.md), onOpen: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val heldToShare = LocalHeldToShare.current
@@ -130,7 +132,7 @@ internal fun HomeSticker(
     val moving = item.kind == StickerKind.ANIMATED
     val sound = item.id in LocalSoundMarks.current.stickers
     Box(
-        modifier.pressScale(interaction).clip(RoundedCornerShape(Radius.md)).background(fill)
+        modifier.pressScale(interaction).clip(shape).background(fill)
             .combinedClickable(interactionSource = interaction, indication = null,
                 onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE, hapticFeedbackEnabled = true,
                 onClick = onOpen, onLongClick = { heldToShare(); SendFirst.sendLocal(app, item.id) })

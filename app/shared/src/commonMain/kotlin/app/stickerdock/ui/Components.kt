@@ -129,6 +129,11 @@ object StickerGestures {
     fun select(selected: Boolean) = if (selected) "Deselect sticker" else "Select sticker"
 }
 
+/** Sticker grids stand close, edge to edge: a hairline between soft tiles, three to a row on a small phone. */
+internal val TileGap = 2.dp
+internal val TileShape = RoundedCornerShape(4.dp)
+internal val TileMin = 100.dp
+
 /**
  * One sticker, the whole tile touchable. Callers say what a tap and a long press do and name them for TalkBack
  * ([onClickLabel], [onLongClickLabel]; usually [StickerGestures.OPEN] and [StickerGestures.SHARE]). A long press buzzes.
@@ -149,9 +154,9 @@ fun StickerTile(
     /** Off when the caller gives the tile its size, for a big tile with a line under it. */
     square: Boolean = true,
     /** Discover's wall sets these three: square corners, its own tint, and art that fills the tile. */
-    shape: Shape = RoundedCornerShape(Radius.md),
+    shape: Shape = TileShape,
     tint: Color? = null,
-    artPadding: Dp = 6.dp,
+    artPadding: Dp = 5.dp,
     onSave: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onClickLabel: String? = null,
@@ -167,7 +172,7 @@ fun StickerTile(
             .then(if (square) Modifier.aspectRatio(1f) else Modifier)
             .pressScale(interaction)
             .clip(shape)
-            .background(tint ?: if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(tint ?: MaterialTheme.sd.tile)
             .then(if (selected) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier)
             .combinedClickable(interactionSource = interaction, indication = null,
                 onClickLabel = onClickLabel, onLongClickLabel = onLongClickLabel.takeIf { onLongClick != null },

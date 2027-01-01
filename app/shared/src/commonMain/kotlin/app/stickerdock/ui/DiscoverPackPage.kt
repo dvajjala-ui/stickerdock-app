@@ -227,11 +227,11 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                 onSave = { save(false) }, onOpen = { saved?.let(onOpenLocal) })
         },
     ) {
-        LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.widthIn(max = ScreenWidth).fillMaxSize(), state = grid,
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(), state = grid,
+            contentPadding = PaddingValues(bottom = Spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(current.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(buildString {
                         append(packMeta(current, shown?.size ?: current.stickerCount))
@@ -265,10 +265,10 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
             if (related.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "related-title") {
-                    SectionRow("More like this", Modifier.padding(top = Spacing.md))
+                    SectionRow("More like this", Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md))
                 }
                 items(related, key = { "pack-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { other ->
-                    DiscoverPackRow(app, other, scope, Modifier.bleed(Spacing.lg), blurred = other.adult && !adult,
+                    DiscoverPackRow(app, other, scope, blurred = other.adult && !adult,
                         divider = other != related.last(), onHide = { work.hidePack(app, snackbar, other.id) }) { ui.keep(other); onOpenPack(other) }
                 }
             }

@@ -64,7 +64,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 
 /** The hairline between the wall's tiles, and between its bands. */
-internal val WallGap = 3.dp
+internal val WallGap = TileGap
 private val StripLabelWidth = 84.dp
 
 /** The words of the wall; tests read them from here. */
