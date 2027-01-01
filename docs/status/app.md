@@ -3,7 +3,7 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
-**Local mobile UX branch, pending phone review:** Home keeps search, mood circles and Ready to Send. The row now includes small libraries and prioritizes moving stickers. Mine holds the library and packs, while Reply to a chat stays in Create and Profile. Tapping the Profile picture opens the editor.
+**Local mobile UX branch, pending phone review:** Home keeps search, mood circles and Ready to Send. The row now includes small libraries and prioritizes moving stickers. Mine holds the library and packs, while Reply to a chat stays in Create and Profile. Tapping the Profile picture opens the editor. On 1 Jan, after the owner's rule change, the sticker source was taken off every screen (the open-sticker page, the pack page, the Discover wall quick-look and the month picture); the "Profile" and "Mine" screen headings were dropped; Home's search Back no longer leaves the app; and the dead "Back to Discover" control was removed. Tested on the computer only (shared JVM + Android tests green, debug APK built); not yet seen on a phone.
 
 **On the review branch, not released, 30 Dec.** What of it was seen on the owner's phone stands under "Seen on the owner's S24".
 - One small mark on a tile stands for motion, sound or both. Tapping the Discover tab again goes to the top and fetches new stickers.
@@ -31,7 +31,7 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 - The packs a search found can be sorted: best match, newest, most stickers.
 - "Your month in stickers", on both phones: how many stickers were used and saved in a month, how often, the busiest day and the five used most,
   with a picture to share the size of a status. It opens from Profile, and Home shows last month's card on the first seven days. All of it is counted on
-  the phone. The picture never has an 18+ sticker, and one from Discover only with its source named. Uses are counted by day from this build on: before
+  the phone. The picture never has an 18+ sticker; a Discover sticker that has been taken down or can't be fetched is left off it (the source is no longer shown, after the 1 Jan rule change). Uses are counted by day from this build on: before
   it only a sticker's last use was kept, so an older month says how many stickers, not how often.
 - A report gets a number (both phones): it is shown with a copy button and the time an answer comes by. "My reports" in Settings lists them with what
   became of each. Only tested on the computer, 31 Dec (513 shared and 59 Android tests, 0 failed; the debug APK was built and the iPhone code compiles): no report was sent to the live system. The live database answers the status call. The answer by
