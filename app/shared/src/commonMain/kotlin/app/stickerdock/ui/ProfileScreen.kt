@@ -85,7 +85,7 @@ internal fun ProfileScreen(
     val likedIds by remember(includeAdult) { app.library.likedDiscoverIdsFlow(includeAdult) }.collectAsState(null)
     val (stickerCount, madeCount) = produceState(0L to 0L, packs.size, likedIds, includeAdult) {
         value = withContext(Dispatchers.Default) {
-            runCatching { app.library.counts().values.sum() to app.library.countMade(includeAdult) }.getOrDefault(0L to 0L)
+            runCatching { app.library.countSaved(includeAdult) to app.library.countMade(includeAdult) }.getOrDefault(0L to 0L)
         }
     }.value
     val whatsApp by app.host.whatsApp.collectAsState()

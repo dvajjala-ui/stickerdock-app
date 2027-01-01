@@ -387,6 +387,9 @@ class Library(
     fun counts(): Map<StickerKind, Long> =
         q.countStickers().executeAsList().associate { StickerKind.valueOf(it.kind) to it.n }
 
+    /** Stickers as Mine lists them: without the vault, and without the 18+ ones while 18+ is off. */
+    fun countSaved(includeAdult: Boolean): Long = q.countSaved(if (includeAdult) 1L else 0L).executeAsOne()
+
     /** Stickers the person made here, as the "Made by you" filter in Mine shows them. */
     fun countMade(includeAdult: Boolean): Long = q.countMade(if (includeAdult) 1L else 0L).executeAsOne()
 

@@ -1,5 +1,6 @@
 package app.stickerdock
 
+import app.stickerdock.core.Rating
 import app.stickerdock.library.AddResult
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -859,6 +860,8 @@ class DiscoverFlowTest {
     @Test fun profileSaysHowManyStickersAreSavedAndHowManyWereMadeHere() = flow { _, _, library ->
         library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Boss aa gaya")
         library.addSticker(TestWebp.vp8(salt = 2), Origin.CREATE, label = "Apna wala")
+        // 18+ is off, so Mine leaves this one out and the number has to as well.
+        library.addSticker(TestWebp.vp8(salt = 3), Origin.IMPORT, label = "Bada wala", rating = Rating.ADULT)
         tap("Profile", substring = false)
         fun described(text: String) = onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty()
         await("both counts") { described("2 stickers saved") && described("1 Made by you") }

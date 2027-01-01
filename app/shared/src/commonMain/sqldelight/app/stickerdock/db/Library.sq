@@ -393,6 +393,9 @@ SELECT DISTINCT coalesce(origin_ref, '') FROM sticker WHERE origin = 'DISCOVER' 
 countStickers:
 SELECT kind, COUNT(*) AS n FROM sticker WHERE deleted_at IS NULL AND vault = 0 GROUP BY kind;
 
+countSaved:
+SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL AND vault = 0 AND (:includeAdult = 1 OR rating != 'ADULT');
+
 countMade:
 SELECT COUNT(*) FROM sticker WHERE deleted_at IS NULL AND vault = 0 AND origin = 'CREATE' AND (:includeAdult = 1 OR rating != 'ADULT');
 
