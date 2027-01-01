@@ -3,7 +3,7 @@
 Drawn for the owner to choose from, light and dark, at 360 dp. The stickers in them are drawn shapes. `gen.py` makes all files; `frames/` has every
 screen by itself. To bring them into Figma, drag `all-rows.svg` onto a page: everything stays editable.
 
-The suggestions are built on the branch `feature/suggested-designs`, each in its own commit, so one can be left out.
+The owner said yes to all six suggestions on 2 Jan 2027, and they are on `main`, each in its own commit.
 
 | Row | Choice | Our suggestion |
 |---|---|---|

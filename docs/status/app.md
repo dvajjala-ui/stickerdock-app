@@ -3,21 +3,24 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
-**On the branch `feature/suggested-designs`, not on `main`, 1 Jan 2027.** Our suggestions from [the drawn options](../design/options-2027-01-01/README.md), for the owner to accept or leave out one by one:
+**The suggested designs, 2 Jan 2027.** From [the drawn options](../design/options-2027-01-01/README.md); the owner said yes to all six. Seen on their S24 Ultra, light and dark:
 - Calmer lime and one quiet tile behind every sticker; at night the open tab glows instead of shining. The open tab is a rounded square.
 - Every grid is edge to edge with 2 dp between stickers.
 - The tabs stay under an opened sticker. Like, Save and Send hang under the picture, or beside it sideways.
 - The app opens on Discover, whose first row is "Ready to send". Home is unchanged as a tab.
-- Profile shows the number of saved stickers, large, and how many the person made.
+- Profile shows the number of saved stickers, large, and how many the person made. Both leave out 18+ stickers while 18+ is off, as Mine does.
+- Found on the phone and changed: a filter picked from Profile is scrolled into view in Mine, and cards on Settings are lighter than the page at night, not darker.
+- Discover while scrolling: 8.7% of 555 frames came late. Not tried on the phone: sideways, TalkBack, a hold to like, playing a sound.
+- This phone draws dark text softer than the app asks for (`51524B` instead of `15160F`), icons not. Its system contrast is at the lowest level, which is the likely reason (not confirmed). On lime that leaves 6:1.
 
-**Released from `main`, 1 Jan 2027 (`1e20622`). Of this, only Home was seen on the owner's phone.** From looking at every main screen on the owner's S24 Ultra, light and dark:
+**Released from `main`, 1 Jan 2027 (`1e20622`), seen on the owner's phone on 1 and 2 Jan.** From looking at every main screen on the owner's S24 Ultra, light and dark:
 - Home: a photo fills its mood circle and a cut-out sits whole inside it; all circles with a moving sticker play. "Ready to send" is two cards side by
   side (four where there is room) with Send under the sticker. Before, Send covered the sticker's words.
 - An opened sticker: a tap or a hold likes it, with a heart over it; only the heart button takes a like away. One with a sound plays it on a tap.
   "Add to WhatsApp" stands under the sticker, Report is alone in the ⋮ menu, and "Tags" is a word on the "More like this" line.
 - The quick look's menu floats on the picture. Mine has "Made by you" and "From Discover" as filters instead of a line under every sticker.
 - Profile shows packs and likes once. Back from a search puts the keyboard and the cursor away together.
-Passed GitHub's full Android and iPhone runs (`1e20622`) and was looked at in pictures drawn on the computer, from 320 dp wide to sideways. On the phone Home scrolled smoothly (2.9% of 454 frames late); the phone check of the other screens is open.
+Passed GitHub's full Android and iPhone runs (`1e20622`) and was looked at in pictures drawn on the computer, from 320 dp wide to sideways. On the phone Home scrolled smoothly (2.9% of 454 frames late).
 
 **Local mobile UX branch, pending phone review:** Home keeps search, mood circles and Ready to Send. The row now includes small libraries and prioritizes moving stickers. Mine holds the library and packs, while Reply to a chat stays in Create and Profile. Tapping the Profile picture opens the editor. On 1 Jan, after the owner's rule change, the sticker source was taken off every screen (the open-sticker page, the pack page, the Discover wall quick-look and the month picture); the "Profile" and "Mine" screen headings were dropped; Home's search Back no longer leaves the app; and the dead "Back to Discover" control was removed. Tested on the computer only (shared JVM + Android tests green, debug APK built); not yet seen on a phone.
 
