@@ -3,14 +3,14 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
-**On `feature/mobile-ux-phone-review`, not released, 1 Jan 2027.** From looking at every main screen on the owner's S24 Ultra, light and dark:
+**On `main`, 1 Jan 2027, not seen on a phone yet.** From looking at every main screen on the owner's S24 Ultra, light and dark:
 - Home: a photo fills its mood circle and a cut-out sits whole inside it; all circles with a moving sticker play. "Ready to send" is two cards side by
   side (four where there is room) with Send under the sticker. Before, Send covered the sticker's words.
 - An opened sticker: a tap or a hold likes it, with a heart over it; only the heart button takes a like away. One with a sound plays it on a tap.
   "Add to WhatsApp" stands under the sticker, Report is alone in the ⋮ menu, and "Tags" is a word on the "More like this" line.
 - The quick look's menu floats on the picture. Mine has "Made by you" and "From Discover" as filters instead of a line under every sticker.
 - Profile shows packs and likes once. Back from a search puts the keyboard and the cursor away together.
-Tested on the computer only so far; the phone check is open.
+Passed GitHub's full Android and iPhone runs (`4bd36d8`) and was looked at in pictures drawn on the computer, from 320 dp wide to sideways. The phone check is open.
 
 **Local mobile UX branch, pending phone review:** Home keeps search, mood circles and Ready to Send. The row now includes small libraries and prioritizes moving stickers. Mine holds the library and packs, while Reply to a chat stays in Create and Profile. Tapping the Profile picture opens the editor. On 1 Jan, after the owner's rule change, the sticker source was taken off every screen (the open-sticker page, the pack page, the Discover wall quick-look and the month picture); the "Profile" and "Mine" screen headings were dropped; Home's search Back no longer leaves the app; and the dead "Back to Discover" control was removed. Tested on the computer only (shared JVM + Android tests green, debug APK built); not yet seen on a phone.
 

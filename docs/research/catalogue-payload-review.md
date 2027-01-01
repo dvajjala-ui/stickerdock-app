@@ -16,7 +16,7 @@ views, so leave it out of what the app asks for, not out of the database.
 | `category`, `kind` | "Still · Office" on the sticker page | Filters, similar stickers, the small moving mark | Keep |
 | `reaction`, `occasion`, `emojis`, `film` | `film` has a line on the sticker and pack pages | For you, screen readers, the film line | Keep |
 
-**Done in the app, 1 Jan (not released):** it asks the sticker view for the 17 columns it uses (`STICKER_COLUMNS` in `DiscoverClient.kt`) instead of `*`. Measured
+**Done in the app, 1 Jan:** it asks the sticker view for the 17 columns it uses (`STICKER_COLUMNS` in `DiscoverClient.kt`) instead of `*`. Measured
 on the live feed, 60 general stickers: 53,067 bytes became 39,673 (25% less), and 15,426 became 13,320 compressed (14% less). If the server
 ever drops one of those columns, the app asks for everything instead, so Discover still fills. Packs have no column to spare.
 

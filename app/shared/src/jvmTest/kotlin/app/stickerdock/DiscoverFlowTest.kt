@@ -843,7 +843,19 @@ class DiscoverFlowTest {
                 list.performScrollToIndex(8); shot("wall-$name-2")
                 list.performScrollToIndex(14); shot("wall-$name-3")
                 if (name != "dark") list.performScrollToIndex(0)
-                holdTile(if (name != "dark") "Wall 3" else "Wall 39"); shot("wall-$name-peek")
+                val held = if (name != "dark") "Wall 3" else "Wall 39"
+                holdTile(held); shot("wall-$name-peek")
+                onAllNodes(hasText(WallText.MORE) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+                await("its page") { onAllNodes(big(held)).fetchSemanticsNodes().isNotEmpty() }
+                shot("sticker-$name")
+                if (shows("Tags", substring = false)) tap("Tags", substring = false)
+                // Caught while the heart is at its largest.
+                mainClock.autoAdvance = false
+                onAllNodes(big(held)).onFirst().performSemanticsAction(SemanticsActions.OnLongClick)
+                mainClock.advanceTimeBy(300)
+                File(out, "sticker-$name-liked.png").writeBytes(
+                    Image.makeFromBitmap(onAllNodes(isRoot()).onFirst().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                mainClock.autoAdvance = true
             }
         }
     }
