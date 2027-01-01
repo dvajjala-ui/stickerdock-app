@@ -411,17 +411,10 @@ fun contrastRatio(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
-/**
- * The green "goes to WhatsApp" button. The label stays white where white reads on the green (light theme, 4.7:1);
- * the dark theme's green is light, white on it is 1.7:1, so the label turns to ink there. 4.5:1 is WCAG AA for
- * text of a button label's size.
- */
+/** The button that takes stickers to WhatsApp: on the pages that have it, it is the one main action, so it is mango. */
 @Composable
-fun whatsAppButtonColors(): ButtonColors {
-    val fill = MaterialTheme.sd.success
-    val label = if (contrastRatio(Color.White, fill) >= 4.5f) Color.White else MaterialTheme.sd.onAccent
-    return ButtonDefaults.buttonColors(containerColor = fill, contentColor = label)
-}
+fun whatsAppButtonColors(): ButtonColors =
+    ButtonDefaults.buttonColors(containerColor = MaterialTheme.sd.accent, contentColor = MaterialTheme.sd.onAccent)
 
 /**
  * Wraps [onClick] so a double tap runs it once: taps within [windowMs] of the last accepted one are dropped.

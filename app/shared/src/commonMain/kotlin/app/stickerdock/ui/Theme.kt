@@ -120,6 +120,8 @@ data class SdColors(
     val raised: Color,
     /** What a sticker lies on, everywhere: one quiet tone, so the sticker brings the colour. */
     val tile: Color,
+    /** The soft light behind an opened sticker. It fades to nothing, so it needs no edge. */
+    val glow: Color,
     /** The strongest neutral: ink in light mode, near-white in dark. For the wordmark and bold chips. */
     val ink: Color,
     val onInk: Color,
@@ -147,7 +149,7 @@ data class SdColors(
 )
 
 internal val LightSdColors = SdColors(
-    accent = Mango.Base, onAccent = Mango.On, raised = Paper.White, tile = Paper.Tile,
+    accent = Mango.Base, onAccent = Mango.On, raised = Paper.White, tile = Paper.Tile, glow = Paper.High,
     ink = Ink.Black, onInk = Paper.White,
     pop = Pop.Base, onPop = Paper.White, popSoft = Pop.Soft, onPopSoft = Pop.OnSoft,
     accentPressed = Mango.Deep, accentSoft = Mango.Soft, onAccentSoft = Mango.On,
@@ -159,7 +161,7 @@ internal val LightSdColors = SdColors(
 )
 
 internal val DarkSdColors = SdColors(
-    accent = Mango.Base, onAccent = Mango.On, raised = InkD.Raised, tile = InkD.Tile,
+    accent = Mango.Base, onAccent = Mango.On, raised = InkD.Raised, tile = InkD.Tile, glow = InkD.Highest,
     ink = InkD.Text, onInk = InkD.Base,
     // White on Pop.Light was 2.1:1 (screen review 9 Dec); Pop.OnSoft on it is 7.2:1.
     pop = Pop.Light, onPop = Pop.OnSoft, popSoft = Pop.SoftDark, onPopSoft = Pop.OnSoftDark,

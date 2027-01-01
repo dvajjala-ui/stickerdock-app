@@ -1,5 +1,8 @@
 package app.stickerdock.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.pager.rememberPagerState
@@ -26,14 +29,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -188,7 +189,9 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         val low = isLowAndWide()
         /** The sticker. Send is right below it, so touching the picture is free to like it. */
         val picture: @Composable () -> Unit = {
-            Box(Modifier.size(if (low) 200.dp else 232.dp).clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.sd.tile)
+            // No tile: the sticker lies on a soft glow that ends before the picture's edge.
+            Box(Modifier.size(if (low) 200.dp else 236.dp).clip(RoundedCornerShape(Radius.xl))
+                .background(Brush.radialGradient(0f to MaterialTheme.sd.glow, 1f to MaterialTheme.sd.glow.copy(alpha = 0f)))
                 .touchToLike(onPlay = listen?.toggle) { likes++; likeRemote(app, current) }, contentAlignment = Alignment.Center) {
                 AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.fillMaxSize().padding(Spacing.md),
                     contentScale = ContentScale.Fit)
@@ -198,30 +201,15 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         /** Like, Save and Send hang under the sticker and scroll away with it; the tabs stay. */
         val actions: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Row(Modifier.widthIn(max = 300.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    LikeTile(app, current, LikeText.count(ui.likes[stickerId]), Modifier.weight(1f))
-                    ActionTile(DockIcons.Save, if (saved == true) "Saved" else if (saving) "Saving…" else "Save", Modifier.weight(1f),
-                        enabled = saved == false && !saving) { SendFirst.saveRemote(app, current, saveScope, snackbar) { saving = it } }
-                    ActionTile(HomeIcons.Send, if (sending) "Getting it…" else "Send", Modifier.weight(1.3f), main = true, enabled = !sending) {
-                        SendFirst.sendRemote(app, current, scope, snackbar) { sending = it }
-                    }
-                }
+                StickerActions(app, current, LikeText.count(ui.likes[stickerId]), saved, saving, sending,
+                    onSave = { SendFirst.saveRemote(app, current, saveScope, snackbar) { saving = it } },
+                    onSend = { SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } })
                 // What else can be done with it: hear it, take it to WhatsApp, give it your voice.
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    val snug = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)
-                    // Full strength: getting it into WhatsApp is what people come for.
-                    val strong = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                    val edge = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     if (listen != null) ListenPill(listen, current.soundMs)
-                    OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } },
-                        Modifier.heightIn(min = 48.dp), enabled = !adding, colors = strong, border = edge, contentPadding = snug) {
-                        Text("Add to WhatsApp", maxLines = 1)
-                    }
-                    if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), colors = strong, border = edge, contentPadding = snug) {
-                        Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
-                        Text(SoundText.ADD, maxLines = 1)
-                    }
+                    QuietButton("Add to WhatsApp", enabled = !adding) { SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } }
+                    if (voice != null) QuietButton(SoundText.ADD, DockIcons.Mic) { voice(current) }
                 }
             }
         }
@@ -277,34 +265,51 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     if (report) ReportDialog(app, "sticker", current.id, onDismiss = { report = false })
 }
 
-/** One thing to do with the sticker above: an icon over its word. [main] is the one in ink (mango at night). */
+/**
+ * What to do with the sticker above, always in this order: Like, Send, Save. Send is the one main action. Under the heart
+ * stands the number of [likes], or the word while there are too few to count.
+ */
 @Composable
-internal fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, main: Boolean = false, enabled: Boolean = true,
-                        iconColor: Color? = null, semantics: SemanticsPropertyReceiver.() -> Unit = {}, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val onColor = (if (main) colors.onPrimary else colors.onSurface).copy(alpha = if (enabled || main) 1f else 0.6f)
-    val interaction = remember { MutableInteractionSource() }
-    Column(modifier.heightIn(min = 54.dp).pressScale(interaction).clip(RoundedCornerShape(Radius.lg - 3.dp))
-        .background(if (main) colors.primary else MaterialTheme.sd.tile)
-        .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).semantics(properties = semantics)
-        .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-        Icon(icon, null, Modifier.size(20.dp), tint = iconColor ?: onColor)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = onColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** The heart as an [ActionTile]; under it the number of likes, or the word while there are too few to count. */
-@Composable
-private fun LikeTile(app: AppModel, sticker: RemoteSticker, count: String?, modifier: Modifier) {
+internal fun StickerActions(app: AppModel, sticker: RemoteSticker, likes: String?, saved: Boolean?, saving: Boolean, sending: Boolean,
+                            onSave: () -> Unit, onSend: () -> Unit) {
     val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
     val state by remember(app.library, sticker.id, sticker.sha256, rating) {
         app.library.discoverLikedFlow(sticker.id, sticker.sha256, rating)
     }.collectAsState(null)
     val liked = state == true
-    ActionTile(if (liked) DockIcons.HeartFilled else DockIcons.Heart, count ?: if (liked) "Liked" else "Like", modifier, enabled = state != null,
-        semantics = {
-            contentDescription = if (liked) "Unlike sticker" else "Like sticker"
-            if (count != null) stateDescription = LikeText.spoken(count)
-        }) { toggleRemoteLike(app, sticker) }
+    Row(Modifier.widthIn(max = 340.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        RoundAction(if (liked) DockIcons.HeartFilled else DockIcons.Heart, likes ?: if (liked) "Liked" else "Like", enabled = state != null,
+            semantics = {
+                contentDescription = if (liked) "Unlike sticker" else "Like sticker"
+                if (likes != null) stateDescription = LikeText.spoken(likes)
+            }) { toggleRemoteLike(app, sticker) }
+        Button(onSend, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !sending, contentPadding = PaddingValues(horizontal = Spacing.sm),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.sd.accent, contentColor = MaterialTheme.sd.onAccent)) {
+            Icon(HomeIcons.Send, null, Modifier.padding(end = Spacing.sm).size(19.dp))
+            Text(if (sending) "Getting it…" else "Send", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+        RoundAction(DockIcons.Save, if (saved == true) "Saved" else if (saving) "Saving…" else "Save", enabled = saved == false && !saving, onClick = onSave)
+    }
+}
+
+/** A round button with its word under it, 48 dp wide and easy to hit. */
+@Composable
+private fun RoundAction(icon: ImageVector, label: String, enabled: Boolean, semantics: SemanticsPropertyReceiver.() -> Unit = {}, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.6f)
+    Column(Modifier.widthIn(min = 60.dp).pressScale(interaction).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .semantics(properties = semantics), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.sd.tile), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = color) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    }
+}
+
+/** A second choice beside the main one: a quiet pill, as strong to read and never as loud. */
+@Composable
+internal fun QuietButton(label: String, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.heightIn(min = 48.dp), enabled = enabled, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.sd.tile, contentColor = MaterialTheme.colorScheme.onSurface)) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = Spacing.sm).size(18.dp))
+        Text(label, maxLines = 1)
+    }
 }

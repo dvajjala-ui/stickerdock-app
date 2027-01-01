@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,9 +52,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.stickerdock.core.Rating
 import app.stickerdock.discover.RemoteSticker
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
@@ -147,9 +146,9 @@ internal fun SoundStrip(stickers: List<RemoteSticker>, onSeeAll: () -> Unit, til
     StickerStrip(stickers, ranked = false, head = { StripHead(WallText.SOUNDS, icon = DockIcons.Sound, onClick = onSeeAll) }, tile)
 
 /**
- * A held sticker, large and playing: where it is from on top, and under it a plain list of what you may want to do. It stays
- * when the finger lifts, until something is done, Back, or a tap beside it. Send is first: a hold used to send at once.
- * One with a sound plays it on a tap; the others open their page. [onVoice] is null where the phone can't make sounds.
+ * A held sticker, large and playing, with the same actions as its page: Like, Send, Save, and under them the rest. It stays when the finger
+ * lifts, until something is done, Back, or a tap beside it. One with a sound plays it on a tap; the others open their page.
+ * [onVoice] is null where the phone can't make sounds.
  */
 @Composable
 internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, onOpen: () -> Unit, onSave: () -> Unit,
@@ -160,26 +159,27 @@ internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: Coroutine
     val low = isLowAndWide()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val whole = Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.padding(vertical = Spacing.lg)
-        if (low) Row(whole, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            PeekCard(app, sticker, onOpen, onReport, Modifier.width(260.dp))
-            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss)
-        } else Column(whole.fillMaxWidth(0.9f).widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            // The picture gives way on a small screen; the list never does.
-            PeekCard(app, sticker, onOpen, onReport, Modifier.weight(1f, fill = false).fillMaxWidth())
-            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss)
+            .clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.colorScheme.surface)
+        if (low) Row(whole, verticalAlignment = Alignment.CenterVertically) {
+            PeekPicture(app, sticker, onOpen, onReport, Modifier.width(260.dp))
+            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss, Modifier.width(300.dp))
+        } else Column(whole.fillMaxWidth(0.9f).widthIn(max = 420.dp)) {
+            // The picture gives way on a small screen; the actions never do.
+            PeekPicture(app, sticker, onOpen, onReport, Modifier.weight(1f, fill = false).fillMaxWidth())
+            PeekActions(app, sticker, scope, onOpen, onSave, onVoice, onDismiss, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, onReport: () -> Unit, modifier: Modifier) {
+private fun PeekPicture(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, onReport: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val listen = rememberListen(app, sticker)
     var menu by remember { mutableStateOf(false) }
-    Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
+    Column(modifier) {
         // The menu floats on the picture's corner: a row of its own stood empty above most stickers.
         Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 380.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
-            .background(MaterialTheme.sd.tile)) {
+            ) {
             Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
                 onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
                 contentAlignment = Alignment.Center) {
@@ -189,7 +189,7 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
             }
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton({ menu = true }) {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(colors.surface.copy(alpha = 0.86f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.sd.tile), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.MoreVert, "More", Modifier.size(20.dp), tint = colors.onSurface)
                     }
                 }
@@ -205,36 +205,18 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
 
 @Composable
 private fun PeekActions(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, onOpen: () -> Unit, onSave: () -> Unit,
-                        onVoice: (() -> Unit)?, onDismiss: () -> Unit) {
+                        onVoice: (() -> Unit)?, onDismiss: () -> Unit, modifier: Modifier) {
     val snackbar = LocalSnackbar.current
     var sending by remember { mutableStateOf(false) }
-    val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
-    val liked by remember(app.library, sticker.id, rating) { app.library.discoverLikedFlow(sticker.id, sticker.sha256, rating) }.collectAsState(null)
     val saved = remoteStickerSaved(app, sticker)
-    Column(Modifier.width(232.dp).clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.colorScheme.surface)
-        .verticalScroll(rememberScrollState()).padding(vertical = Spacing.sm)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         // It stays while the sticker downloads, so "Getting it…" is seen, and goes when the share sheet comes.
-        PeekAction(DockIcons.Share, if (sending) "Getting it…" else "Send", enabled = !sending) {
-            SendFirst.sendRemote(app, sticker, scope, snackbar) { busy -> sending = busy; if (!busy) onDismiss() }
+        StickerActions(app, sticker, null, saved, saving = false, sending, onSave = { onSave(); onDismiss() },
+            onSend = { SendFirst.sendRemote(app, sticker, scope, snackbar) { busy -> sending = busy; if (!busy) onDismiss() } })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally)) {
+            QuietButton(WallText.MORE, DockIcons.Similar, onClick = onOpen)
+            if (onVoice != null) QuietButton(SoundText.ADD, DockIcons.Mic, onClick = onVoice)
         }
-        PeekAction(DockIcons.Save, if (saved == true) "Saved" else "Save", enabled = saved == false) {
-            onSave()
-            onDismiss()
-        }
-        PeekAction(if (liked == true) DockIcons.HeartFilled else DockIcons.Heart, if (liked == true) "Unlike" else "Like", enabled = liked != null) {
-            toggleRemoteLike(app, sticker)
-        }
-        if (onVoice != null) PeekAction(DockIcons.Mic, SoundText.ADD, onClick = onVoice)
-        PeekAction(DockIcons.Similar, WallText.MORE, onClick = onOpen)
-    }
-}
-
-@Composable
-private fun PeekAction(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.6f)
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
-        .padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Icon(icon, null, Modifier.size(22.dp), tint = color)
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
     }
 }

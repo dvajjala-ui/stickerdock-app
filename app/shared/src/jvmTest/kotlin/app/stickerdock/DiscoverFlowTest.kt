@@ -579,12 +579,11 @@ class DiscoverFlowTest {
         assertTrue(host.shared.isEmpty() && onAllNodes(big("Sticker 1")).fetchSemanticsNodes().isEmpty(), "a hold neither sends nor opens the page")
         assertFalse(shows("From Imgflip"), "the quick look no longer shows the source")
         assertTrue(host.prefs.getBoolean("discover_peeked"))
-        val rows = listOf("Send", "Save", "Like", WallText.MORE).map { top(it) }
-        assertEquals(rows.sorted(), rows, "Send first, then the rest in this order")
-        val heart = hasText("Like") and hasClickAction() and isEnabled()
+        assertTrue(top("Send") < top(WallText.MORE), "what it is for comes first")
+        val heart = hasContentDescription("Like sticker") and hasClickAction() and isEnabled()
         await("the like row to be ready") { onAllNodes(heart).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(heart).onFirst().performClick()
-        waitFor("Unlike", substring = false)
+        await("the filled heart") { onAllNodes(hasContentDescription("Unlike sticker")).fetchSemanticsNodes().isNotEmpty() }
         tap("Send", substring = false)
         await("the sticker to reach the share sheet") { host.shared.size == 1 }
         closed()

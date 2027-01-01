@@ -294,15 +294,15 @@ private fun PackActionBar(saving: Boolean, saved: Boolean, canAdd: Boolean, onAd
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            val green = whatsAppButtonColors()   // the shared green, with a label that reads in both themes
+            val strong = whatsAppButtonColors()
             when {
                 saved && canAdd -> {
-                    Button(onAdd, Modifier.weight(1.4f).height(48.dp), colors = green) { Text("Add to WhatsApp", maxLines = 1) }
+                    Button(onAdd, Modifier.weight(1.4f).height(48.dp), colors = strong) { Text("Add to WhatsApp", maxLines = 1) }
                     OutlinedButton(onOpen, Modifier.weight(1f).height(48.dp)) { Text("Open", maxLines = 1) }
                 }
                 saved -> OutlinedButton(onOpen, Modifier.weight(1f).height(48.dp)) { Text("In My stickers ✓ · Open", maxLines = 1) }
                 canAdd -> {
-                    Button(onAdd, Modifier.weight(1.4f).height(48.dp), enabled = !saving, colors = green) {
+                    Button(onAdd, Modifier.weight(1.4f).height(48.dp), enabled = !saving, colors = strong) {
                         Text(if (saving) "Saving…" else "Add to WhatsApp", maxLines = 1)
                     }
                     OutlinedButton(onSave, Modifier.weight(1f).height(48.dp), enabled = !saving) { Text("Save only", maxLines = 1) }
