@@ -615,7 +615,7 @@ class UiSnapshotTest {
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
                 }
-                tab("Discover")   // on Discover since 23 Dec: Home holds only your own stickers
+                // On Discover, where the app opens: Home holds only your own stickers.
                 waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText(ForYouText.TITLE)).fetchSemanticsNodes().isNotEmpty() }
                 awaitText(ForYouText.from(listOf("chai")))
                 listOf("Chai time", "Ek cutting chai").forEach { caption ->
@@ -970,6 +970,7 @@ class UiSnapshotTest {
                     }
                 }
                 // An empty library's Home points to Discover, which leads with a fresh pack.
+                tab("Home")
                 scrollHome("discover-link")
                 tap("Browse Discover")
                 waitUntil(timeoutMillis = 30_000) {

@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -208,12 +210,15 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     val snug = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)
+                    // Full strength: getting it into WhatsApp is what people come for.
+                    val strong = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    val edge = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     if (listen != null) ListenPill(listen, current.soundMs)
                     OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } },
-                        Modifier.heightIn(min = 48.dp), enabled = !adding, contentPadding = snug) {
+                        Modifier.heightIn(min = 48.dp), enabled = !adding, colors = strong, border = edge, contentPadding = snug) {
                         Text("Add to WhatsApp", maxLines = 1)
                     }
-                    if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), contentPadding = snug) {
+                    if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), colors = strong, border = edge, contentPadding = snug) {
                         Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
                         Text(SoundText.ADD, maxLines = 1)
                     }

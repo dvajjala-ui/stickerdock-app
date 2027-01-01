@@ -27,6 +27,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
@@ -58,10 +60,12 @@ import app.stickerdock.host.SoundWork
 import app.stickerdock.host.TargetKind
 import app.stickerdock.host.WhatsAppState
 import app.stickerdock.host.WhatsAppTarget
+import app.stickerdock.library.Origin
 import app.stickerdock.library.Library
 import app.stickerdock.library.StickerFiles
 import app.stickerdock.library.StickerFilter
 import app.stickerdock.library.StickerSound
+import app.stickerdock.ui.HomeText
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.DiscoverPackPage
 import app.stickerdock.ui.DiscoverStickerPage
@@ -334,7 +338,9 @@ class DiscoverFlowTest {
      * Starts the app on Home against a fresh fake backend and library. The window is a phone's width and taller than
      * one, so what a page puts below the fold (related packs, suggestions) is composed without scripted scrolling.
      */
-    private fun flow(modern: Boolean = false, height: Int = 2000, width: Int = 640, dark: Boolean = false, script: ComposeUiTest.(feed: Feed, host: Host, library: Library) -> Unit) {
+    private fun flow(modern: Boolean = false, height: Int = 2000, width: Int = 640, dark: Boolean = false,
+                     /** What the backend holds and the phone remembers before the app opens, which is on Discover. */
+                     before: (feed: Feed, host: Host) -> Unit = { _, _ -> }, script: ComposeUiTest.(feed: Feed, host: Host, library: Library) -> Unit) {
         DeepLinkInbox.pending.value?.let { DeepLinkInbox.consume(it) }
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
         StickerDatabase.Schema.create(driver)
@@ -344,6 +350,7 @@ class DiscoverFlowTest {
         val host = Host().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
         Feed(modern).use { feed ->
             current = feed
+            before(feed, host)
             val discover = DiscoverClient.create(feed.url, "dev")
             runDesktopComposeUiTest(width, height, testTimeout = 3.minutes) {
                 setContent {
@@ -390,8 +397,13 @@ class DiscoverFlowTest {
     private fun ComposeUiTest.tapDescribed(description: String) =
         onAllNodes(hasContentDescription(description) and hasClickAction()).onFirst().performClick()
 
+    /** The app opens on Discover, and a tap on the open tab fetches again, so it is tapped only from another tab. */
+    private fun ComposeUiTest.toDiscover() {
+        if (onAllNodes(hasText("Discover", substring = false) and isSelected()).fetchSemanticsNodes().isEmpty()) tap("Discover", substring = false)
+    }
+
     private fun ComposeUiTest.openDiscover() {
-        tap("Discover", substring = false)
+        toDiscover()
         waitFor("Big feelings")
     }
 
@@ -537,8 +549,7 @@ class DiscoverFlowTest {
     }
 
     /** Phone check, 8 Dec: a screen reader said only "Sticker" for one without words, though more is known about it. */
-    @Test fun aStickerWithoutWordsIsReadOutByWhatIsKnownAboutIt() = flow { feed, _, _ ->
-        feed.wordless = true
+    @Test fun aStickerWithoutWordsIsReadOutByWhatIsKnownAboutIt() = flow(before = { feed, _ -> feed.wordless = true }) { feed, _, _ ->
         openDiscover()
         tile("Sticker 1")
         tile("Sticker: facepalm, office, monday")
@@ -737,8 +748,7 @@ class DiscoverFlowTest {
     }
 
     /** Task 38, owner 28 Dec: voice stickers are easy to find, and a voice of one's own is four taps away. */
-    @Test fun stickersWithSoundHaveTheirOwnRowAndAreHeardOnATap() = flow { feed, host, _ ->
-        feed.sound = true
+    @Test fun stickersWithSoundHaveTheirOwnRowAndAreHeardOnATap() = flow(before = { feed, _ -> feed.sound = true }) { feed, host, _ ->
         openDiscover()
         waitFor(WallText.SOUNDS, substring = false)
         assertTrue(top("Sticker 1") < top(WallText.SOUNDS), "stickers come before the first strip")
@@ -781,8 +791,7 @@ class DiscoverFlowTest {
         assertTrue(shows("Add to WhatsApp"))
     }
 
-    @Test fun theSwipeFollowsTheWallWhenAMovingStickerTookTheBigPlace() = flow { feed, _, _ ->
-        feed.moving = true
+    @Test fun theSwipeFollowsTheWallWhenAMovingStickerTookTheBigPlace() = flow(before = { feed, _ -> feed.moving = true }) { feed, _, _ ->
         fun big(caption: String) = onAllNodes(this@DiscoverFlowTest.big(caption))
         openDiscover()
         val sizes = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
@@ -796,11 +805,10 @@ class DiscoverFlowTest {
         }
     }
 
-    @Test fun theWallGoesOnAndTheDiscoverTabLeadsBackToItsTop() = flow(height = 1300) { feed, _, _ ->
-        feed.wall = 130
+    @Test fun theWallGoesOnAndTheDiscoverTabLeadsBackToItsTop() = flow(height = 1300, before = { feed, _ -> feed.wall = 130 }) { feed, _, _ ->
         val list = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
         fun position() = onAllNodes(list).onFirst().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
-        tap("Discover", substring = false)
+        toDiscover()
         tile("Wall 1")
         // Edge to edge: the first tile starts at the screen's left edge.
         assertEquals(0f, tile("Wall 3").fetchSemanticsNode().positionInRoot.x)
@@ -820,6 +828,40 @@ class DiscoverFlowTest {
         await("what is new since then") { firstPages() > before }
     }
 
+    @Test fun theAppOpensOnDiscoverWithYourOwnStickersFirst() = flow { _, _, library ->
+        waitFor("Big feelings")
+        assertFalse(shows(HomeText.HERO_TITLE), "with nothing to send there is no empty row")
+        library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Boss aa gaya")
+        waitFor(HomeText.HERO_TITLE, substring = false)
+        tile("Boss aa gaya")
+        // A search is about Discover alone.
+        searchField().performTextInput("office")
+        await("the row to go") { !shows(HomeText.HERO_TITLE) }
+    }
+
+    @Test fun theTabsStayUnderAnOpenedSticker() = flow { _, _, _ ->
+        openDiscover()
+        tapTile("Sticker 1")
+        waitFor("More like this")
+        tap("Mine", substring = false)
+        await("Mine, without Back") { !shows("More like this") && shows("Packs · 0") }
+        tap("Discover", substring = false)
+        tapTile("Sticker 1")
+        waitFor("More like this")
+        tap("Discover", substring = false)
+        await("Discover again") { !shows("More like this") && shows("Big feelings") }
+    }
+
+    @Test fun profileSaysHowManyStickersAreSavedAndHowManyWereMadeHere() = flow { _, _, library ->
+        library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Boss aa gaya")
+        library.addSticker(TestWebp.vp8(salt = 2), Origin.CREATE, label = "Apna wala")
+        tap("Profile", substring = false)
+        fun described(text: String) = onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty()
+        await("both counts") { described("2 stickers saved") && described("1 Made by you") }
+        tapDescribed("1 Made by you")
+        await("only the made one in Mine") { described("Apna wala") && !described("Boss aa gaya") }
+    }
+
     /** Opt-in, like UiSnapshotTest: draws the wall in light and dark, on a phone and sideways, to look at. */
     @Test fun wallPictures() {
         if (System.getenv("STICKERDOCK_SNAPSHOTS") != "1") return
@@ -833,10 +875,22 @@ class DiscoverFlowTest {
             }
         }
         for ((name, dark, size) in listOf(Triple("light", false, 720 to 1500), Triple("dark", true, 720 to 1500), Triple("sideways", true, 1560 to 720))) {
-            flow(modern = true, width = size.first, height = size.second, dark = dark) { feed, host, _ ->
+            flow(modern = true, width = size.first, height = size.second, dark = dark, before = { feed, host ->
                 feed.wall = 130; feed.art = true; feed.ranked = true
                 host.prefs.putString(Onboarding.KEY_MOODS, "chai")
-                tap("Discover", substring = false)
+            }) { _, _, library ->
+                // With a folder of stickers: the person's own row on top, then Mine, Profile and the + menu.
+                System.getenv("STICKERDOCK_HOME_STICKERS")?.let { folder ->
+                    File(folder).listFiles { f -> f.extension == "webp" }!!.sorted().forEachIndexed { i, f ->
+                        library.addSticker(f.readBytes(), if (i % 3 == 0) Origin.CREATE else Origin.IMPORT, label = f.nameWithoutExtension)
+                    }
+                    waitFor(HomeText.HERO_TITLE)
+                    shot("own-$name-discover")
+                    listOf("Mine", "Profile").forEach { tap(it, substring = false); shot("own-$name-${it.lowercase()}") }
+                    tapDescribed("Make a sticker"); shot("own-$name-create")
+                    return@flow
+                }
+                toDiscover()
                 tile("Wall 3")
                 shot("wall-$name-1")
                 val list = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
@@ -1049,9 +1103,8 @@ class DiscoverFlowTest {
         assertNull(host.prefs.getString(SearchHistory.KEY))
     }
 
-    @Test fun aFailedLoadSaysSoAndRetriesAndMovingFiltersBothLists() = flow { feed, _, _ ->
-        feed.down = true
-        tap("Discover", substring = false)
+    @Test fun aFailedLoadSaysSoAndRetriesAndMovingFiltersBothLists() = flow(before = { feed, _ -> feed.down = true }) { feed, _, _ ->
+        toDiscover()
         waitFor("Couldn't load.")
         feed.down = false
         tap("Try again", substring = false)
@@ -1090,12 +1143,12 @@ class DiscoverFlowTest {
     }
 
     @Test fun anAdultPackLinkShowsTheAgeGateAndNothingElseUntilConfirmed() = flow { _, host, _ ->
-        waitFor("Search your stickers")
+        waitFor(TypeChipText.TYPE, substring = false)
         DeepLinkInbox.post("stickerdock://pack/$ADULT")
         waitFor("18+ stickers", substring = false)
         assertFalse(shows("Savage replies"), "not even the title before the viewer confirms")
         tap("Not now", substring = false)
-        await("the gate to close") { !shows("18+ stickers", substring = false) && shows("Search your stickers") }
+        await("the gate to close") { !shows("18+ stickers", substring = false) && shows(TypeChipText.TYPE, substring = false) }
         assertFalse(host.prefs.getBoolean(AppModel.KEY_ADULT))
 
         DeepLinkInbox.post("stickerdock://pack/$ADULT")
@@ -1146,7 +1199,7 @@ class DiscoverFlowTest {
         tap("Profile", substring = false)
         tapDescribed("18+ humour")
         tap("I'm 18 or older")
-        tap("Discover", substring = false)
+        toDiscover()
         waitFor("Top this month", substring = false)     // two stickers are too few for the week
         // Packs say their place on their own strip; the third is only known from the ranking. The fresh one says so instead.
         waitFor("Chai break", substring = false)
@@ -1193,9 +1246,9 @@ class DiscoverFlowTest {
                 assertTrue(onAllNodes(hasContentDescription("2 likes")).fetchSemanticsNodes().isEmpty(), "too few to show")
                 app.discoverUi.likeCounts = { error("offline") }
                 page = STICKER.replace('0', '1')
-                await("the count by the heart") { shows("More like this") && onAllNodes(hasContentDescription("12 likes")).fetchSemanticsNodes().size == 1 }
+                await("the count by the heart") { shows("More like this") && onAllNodes(hasContentDescription("Like sticker") and hasStateDescription("12 likes")).fetchSemanticsNodes().size == 1 }
                 page = STICKER.replace('0', '2')
-                await("the page without a count") { shows("More like this") && onAllNodes(hasContentDescription("likes", substring = true)).fetchSemanticsNodes().isEmpty() }
+                await("the page without a count") { shows("More like this") && shows("Like", substring = false) && onAllNodes(hasStateDescription("2 likes")).fetchSemanticsNodes().isEmpty() }
             }
         }
     }
