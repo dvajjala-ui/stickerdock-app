@@ -283,7 +283,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     ) { inner ->
         Column(Modifier.padding(inner).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SearchPill(query, { query = it }, if (mode == LibraryMode.PACKS) "Search your packs" else "Search stickers, moods, words",
-                Modifier.padding(horizontal = Spacing.lg), onSearch = { focus.clearFocus() })
+                Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm), onSearch = { focus.clearFocus() })
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PillTabs(LibraryMode.entries, mode, { if (it == LibraryMode.STICKERS) "Stickers" else "Packs · ${packs.size}" },

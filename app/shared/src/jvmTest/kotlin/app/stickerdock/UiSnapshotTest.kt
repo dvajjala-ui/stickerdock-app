@@ -1042,7 +1042,7 @@ class UiSnapshotTest {
             }
             tab("Profile")
             onNode(hasText("You")).assertIsDisplayed()
-            onNode(hasContentDescription(" Stickers", substring = true)).assertIsDisplayed()
+            onNode(hasContentDescription("2 stickers saved")).assertIsDisplayed()
             onAllNodes(hasText("Vault")).onFirst().assertIsDisplayed()
             val originalPortrait = profilePortrait(host.prefs)
             val portrait = hasContentDescription("Edit profile") and hasClickAction()

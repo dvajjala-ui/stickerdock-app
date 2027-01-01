@@ -1,5 +1,9 @@
 package app.stickerdock
 
+import app.stickerdock.library.AddResult
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.map.Mapper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -881,8 +885,16 @@ class DiscoverFlowTest {
             }) { _, _, library ->
                 // With a folder of stickers: the person's own row on top, then Mine, Profile and the + menu.
                 System.getenv("STICKERDOCK_HOME_STICKERS")?.let { folder ->
+                    val kept = mutableMapOf<String, ByteArray>()   // this library keeps nothing on disk, so its pictures come from here
+                    SingletonImageLoader.setUnsafe { context ->
+                        ImageLoader.Builder(context).components {
+                            add(Mapper<String, ByteArray> { data, _ -> kept[data.substringAfterLast('/').removeSuffix(".webp")].takeIf { "/mem/" in data } })
+                        }.build()
+                    }
                     File(folder).listFiles { f -> f.extension == "webp" }!!.sorted().forEachIndexed { i, f ->
-                        library.addSticker(f.readBytes(), if (i % 3 == 0) Origin.CREATE else Origin.IMPORT, label = f.nameWithoutExtension)
+                        val bytes = f.readBytes()
+                        val added = library.addSticker(bytes, if (i % 3 == 0) Origin.CREATE else Origin.IMPORT, label = f.nameWithoutExtension)
+                        (added as? AddResult.Added)?.let { kept[it.id] = bytes }
                     }
                     waitFor(HomeText.HERO_TITLE)
                     shot("own-$name-discover")
