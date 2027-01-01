@@ -3,6 +3,8 @@
 Drawn for the owner to choose from, light and dark, at 360 dp. The stickers in them are drawn shapes. `gen.py` makes all files; `frames/` has every
 screen by itself. To bring them into Figma, drag `all-rows.svg` onto a page: everything stays editable.
 
+The suggestions are built on the branch `feature/suggested-designs`, each in its own commit, so one can be left out.
+
 | Row | Choice | Our suggestion |
 |---|---|---|
 | 1 Palettes | today, Ink & Lime, Grape Soda, Mirchi Mango | Ink & Lime: today's colours, calmer in dark, one quiet tile colour |
