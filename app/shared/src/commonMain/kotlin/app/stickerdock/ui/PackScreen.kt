@@ -195,11 +195,11 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { inner ->
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.padding(inner).fillMaxSize(), state = grid,
-            contentPadding = PaddingValues(bottom = Spacing.xl),
+            contentPadding = gridPadding(Spacing.xl),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 // Where the pack is can't be known when WhatsApp keeps its own copy, so nothing is claimed there.
-                Box(Modifier.padding(horizontal = Spacing.lg)) {
+                Box(Modifier.bleed(Spacing.md).padding(horizontal = Spacing.lg)) {
                     PackHeader(app, current, if (host.whatsAppFollowsEdits) readyTargets else emptyList(), added)
                 }
             }
@@ -209,7 +209,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
                     "Choose stickers from your library. With ${StickerRules.MIN_PACK} or more, the pack can go to WhatsApp.",
                     "Add stickers" to { picking = true })
             } else item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.bleed(Spacing.md).padding(start = Spacing.lg, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(when {
                         !selectMode -> if (app.heldToShare) "" else StickerGestures.HINT
                         selection.isEmpty() -> PackPageText.PICK

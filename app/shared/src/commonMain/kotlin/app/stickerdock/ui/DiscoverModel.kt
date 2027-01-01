@@ -3,58 +3,48 @@ package app.stickerdock.ui
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
 
-/** One band of Discover's sticker wall: a big sticker (two by two) beside small ones, or a row of equal ones. */
-internal enum class BlockShape { BIG_LEFT, ROW, BIG_RIGHT }
-
-/** [stickers] stand in the order the eye reads them, which is also the order a sticker's page swipes through. */
-internal data class StickerBlock(val shape: BlockShape, val stickers: List<RemoteSticker>) {
+/** One row of Discover's sticker wall. [stickers] stand in the order the eye reads them, which is also the order a sticker's page swipes through. */
+internal data class StickerBlock(val stickers: List<RemoteSticker>) {
     val key get() = "block-${stickers.first().id}"
-
-    /** Where the big sticker is in [stickers]: at the head on the left; on the right, after the small ones of the upper row. */
-    val bigIndex get() = when (shape) {
-        BlockShape.BIG_LEFT -> 0
-        BlockShape.BIG_RIGHT -> (stickers.size - 1) / 2
-        BlockShape.ROW -> -1
-    }
 }
 
 /** Columns of the wall on a phone held upright. */
 internal const val WALL_COLUMNS = 3
-private const val MAX_WALL_COLUMNS = 6
-/** What a column is worth on a wider screen, in dp: sideways and on a tablet the wall gets columns, not giant tiles. */
-private const val WIDE_COLUMN_DP = 128f
+private const val MAX_WALL_COLUMNS = 8
 /** A strip shows five of a pack's stickers, so one that can fill them is picked first. */
 private const val FEATURED_STICKERS = 5
 
-internal fun wallColumns(widthDp: Float): Int = (widthDp / WIDE_COLUMN_DP).toInt().coerceIn(WALL_COLUMNS, MAX_WALL_COLUMNS)
+/** As many tiles of at least [TileMin] as fit beside each other: a wider screen shows more stickers, never bigger ones. */
+internal fun wallColumns(widthDp: Float): Int =
+    ((widthDp - 2 * Spacing.md.value + TileGap.value) / (TileMin + TileGap).value).toInt().coerceIn(WALL_COLUMNS, MAX_WALL_COLUMNS)
 
 /**
- * The sticker wall: a band with a big sticker, then a plain row, over and over, the big one changing sides. The list
- * arrives best first; the big place goes to the first moving sticker of its group, because that one plays by itself,
- * and to the group's best when none moves. [mixed] is off for a search, where equal sizes are quicker to compare.
- *
- * Loading another page only adds bands. While there is [more] to load, stickers that do not fill a group yet are kept
- * back, so nothing on screen changes its place or size when the rest arrives.
+ * The sticker wall: rows of equal tiles, best first. Loading another page only adds rows. While there is [more] to
+ * load, a row that is not full yet is kept back, so nothing on screen changes its place when the rest arrives.
  */
-internal fun stickerBlocks(stickers: List<RemoteSticker>, mixed: Boolean, columns: Int = WALL_COLUMNS, more: Boolean = false): List<StickerBlock> {
-    val small = 2 * (columns - 2)                       // beside a big one: two rows of what the big one leaves
-    val group = if (mixed) 1 + small + columns else columns
-    val groups = stickers.chunked(group)
-    return groups.flatMapIndexed { i, part ->
-        when {
-            more && i > 0 && part.size < group -> emptyList()
-            !mixed || part.size <= small -> part.chunked(columns).map { StickerBlock(BlockShape.ROW, it) }
-            else -> {
-                val big = part.firstOrNull { it.animated } ?: part.first()
-                val rest = part.filter { it !== big }
-                val beside = rest.take(small)
-                val band = if (i % 2 == 0) StickerBlock(BlockShape.BIG_LEFT, listOf(big) + beside)
-                    else StickerBlock(BlockShape.BIG_RIGHT, beside.take(small / 2) + big + beside.drop(small / 2))
-                listOf(band) + rest.drop(small).chunked(columns).map { StickerBlock(BlockShape.ROW, it) }
-            }
-        }
+internal fun stickerBlocks(stickers: List<RemoteSticker>, columns: Int = WALL_COLUMNS, more: Boolean = false): List<StickerBlock> {
+    val rows = stickers.chunked(columns)
+    return rows.filterIndexed { i, row -> !more || i == 0 || row.size == columns }.map(::StickerBlock)
+}
+
+/** Which stickers of the wall play by themselves: the first moving one of every [ROWS_PER_PLAYING] rows, so two or three on a screen. */
+internal fun wallPlaying(rows: List<StickerBlock>): Set<String> =
+    rows.chunked(ROWS_PER_PLAYING).mapNotNullTo(HashSet()) { part -> part.firstNotNullOfOrNull { row -> row.stickers.firstOrNull { it.animated } }?.id }
+
+private const val ROWS_PER_PLAYING = 3
+
+/**
+ * A picture for each of [topics]: the first sticker of the loaded ones that belongs to it. [WITHOUT_FACE] keep their
+ * sign: "Cute" can show a child, and its circle stands in one row with the word "18+".
+ */
+internal fun topicFaces(stickers: List<RemoteSticker>, topics: List<String>): Map<String, RemoteSticker> = buildMap {
+    for (sticker in stickers) {
+        val topic = sticker.category ?: continue
+        if (!sticker.adult && topic in topics && topic !in WITHOUT_FACE) getOrPut(topic) { sticker }
     }
 }
+
+private val WITHOUT_FACE = setOf("baby", "adult")
 
 /**
  * The first pack Discover shows: the newest one the person does not have yet. An 18+ pack leads only its
@@ -81,12 +71,12 @@ internal sealed interface DiscoverItem {
     }
 }
 
-/** Bands of the wall before each strip: twice "a big one and a plain row", which is twelve stickers on a phone. */
+/** Rows of the wall before each strip: twelve stickers on a phone. */
 internal const val BANDS_PER_STRIP = 4
-private const val BANDS_BEFORE_HINT = 2
-/** The stickers with sound come this early, so the row is on a phone's first screen: they used to start at place 437. */
-private const val BANDS_BEFORE_SOUNDS = 2
-/** What came in today stands half-way between "For you" and the first pack. */
+/** The first screen is stickers only; then comes the line about tapping and holding, and the stickers with sound. */
+private const val BANDS_BEFORE_HINT = 4
+private const val BANDS_BEFORE_SOUNDS = 4
+/** What came in today stands between the stickers with sound and "For you". */
 private const val BANDS_BEFORE_NEW = 6
 /** Which strip of the wall is not a pack of the list: "For you", the ranked stickers, and ranked packs the list lacks. */
 private const val FOR_YOU_STRIP = 0
@@ -99,16 +89,16 @@ private const val STRIPS_AT_THE_END = 10
 private const val FOUND_PACKS = 2
 
 /**
- * Browse: the wall starts at once and runs on; after every [BANDS_PER_STRIP] bands comes one strip: "For you", what is
+ * Browse: the wall starts at once and runs on; from the second time on, after every [BANDS_PER_STRIP] rows comes one strip: "For you", what is
  * ranked, or one pack, [featured] first. Every strip has its own place in the wall, so one that arrives late, or not at
  * all, never moves the others. When the wall has ended the strips left over follow it. The row of stickers with [sounds]
- * comes before all of them, after [BANDS_BEFORE_SOUNDS] bands, and the row of [new] ones after [BANDS_BEFORE_NEW].
- * A search leads with the best packs it found and then lists the stickers in equal sizes.
+ * comes before all of them, after [BANDS_BEFORE_SOUNDS] rows, and the row of [new] ones after [BANDS_BEFORE_NEW].
+ * A search leads with the best packs it found.
  */
 internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker>, searching: Boolean, featured: RemotePack?,
                            forYou: Boolean, topStickers: Boolean = false, topPacks: List<RemotePack> = emptyList(), hint: Boolean = false,
                            columns: Int = WALL_COLUMNS, more: Boolean = false, sounds: Boolean = false, new: Boolean = false): List<DiscoverItem> = buildList {
-    val wall = stickerBlocks(stickers, mixed = !searching, columns, more).map { DiscoverItem.Wall(it) }
+    val wall = stickerBlocks(stickers, columns, more).map { DiscoverItem.Wall(it) }
     if (searching) {
         packs.take(FOUND_PACKS).forEach { add(DiscoverItem.Pack(it)) }
         addAll(wall)
@@ -124,13 +114,13 @@ internal fun discoverItems(packs: List<RemotePack>, stickers: List<RemoteSticker
         in TOP_PACK_STRIPS -> unlisted.getOrNull(TOP_PACK_STRIPS.indexOf(i))?.let { DiscoverItem.Pack(it, ranked = true) }
         else -> queue.removeFirstOrNull()?.let { DiscoverItem.Pack(it) }
     }
-    val places = wall.size / BANDS_PER_STRIP
+    val places = (wall.size / BANDS_PER_STRIP - 1).coerceAtLeast(0)
     wall.forEachIndexed { i, band ->
         add(band)
+        if (hint && i + 1 == minOf(BANDS_BEFORE_HINT, wall.size)) add(DiscoverItem.Hint)
         if (sounds && i + 1 == minOf(BANDS_BEFORE_SOUNDS, wall.size)) add(DiscoverItem.Sounds)
         if (new && i + 1 == BANDS_BEFORE_NEW) add(DiscoverItem.New)
-        if (hint && i + 1 == minOf(BANDS_BEFORE_HINT, wall.size)) add(DiscoverItem.Hint)
-        if ((i + 1) % BANDS_PER_STRIP == 0) strip(i / BANDS_PER_STRIP)?.let(::add)
+        if (i >= BANDS_PER_STRIP && (i + 1) % BANDS_PER_STRIP == 0) strip(i / BANDS_PER_STRIP - 1)?.let(::add)
     }
     if (!more || wall.isEmpty()) {
         val last = maxOf(TOP_PACK_STRIPS.last(), places) + packs.size + 1

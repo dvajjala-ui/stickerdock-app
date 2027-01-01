@@ -199,7 +199,7 @@ private fun MonthPage(app: AppModel, number: Int, adult: Boolean) {
 }
 
 /** The picture looks the same whatever theme the phone is in. */
-private val PictureInk = Color(0xFF12130F)
+private val PictureInk = Color(0xFF0B0B0C)
 private val PicturePaper = Color(0xFFF2F2EA)
 
 /** A story's size, so it fills the screen as a WhatsApp status. */

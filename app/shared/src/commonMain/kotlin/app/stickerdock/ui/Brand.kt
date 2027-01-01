@@ -250,9 +250,10 @@ fun SearchPill(
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         modifier = modifier.fillMaxWidth().onFocusChanged { inField.value = it.isFocused }.semantics { contentDescription = placeholder },
         decorationBox = { field ->
+            // Drawn 40 dp high, 48 dp to touch.
             Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(Radius.pill))
-                    .background(colors.surfaceContainer).padding(start = Spacing.md, end = Spacing.xs),
+                Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 40.dp).clip(RoundedCornerShape(Radius.pill))
+                    .background(MaterialTheme.sd.tile).padding(start = Spacing.md, end = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
@@ -270,7 +271,7 @@ fun SearchPill(
     )
 }
 
-/** A compact chip: ink when selected (mango in dark), quiet container otherwise. 34 dp tall, 48 dp touch via padding. */
+/** A compact chip: ink when selected, a quiet tile otherwise. 34 dp tall, 48 dp touch via padding. */
 @Composable
 fun DockChip(
     label: String,
@@ -280,8 +281,8 @@ fun DockChip(
     leading: String? = null,
     big: Boolean = false,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
-    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val bg = if (selected) MaterialTheme.sd.ink else MaterialTheme.sd.tile
+    val fg = if (selected) MaterialTheme.sd.onInk else MaterialTheme.colorScheme.onSurface
     // The pill is drawn 34 dp tall (44 dp when big), but the layout reserves 48 dp so the touch target meets the
     // 48 dp minimum (Compose widens a small target's touch area into the reserved space), as Material's own chips do.
     Row(
@@ -309,7 +310,7 @@ fun <T> ChipRow(
     leading: (T) -> String? = { null },
     contentPadding: PaddingValues = PaddingValues(horizontal = Spacing.lg),
     big: Boolean = false,
-    /** Something of its own at the head of the row, before the chips (Discover's Type chip). */
+    /** Something of its own at the head of the row, before the chips (Discover's Stickers and Packs). */
     lead: (@Composable () -> Unit)? = null,
 ) {
     val row = rememberLazyListState()

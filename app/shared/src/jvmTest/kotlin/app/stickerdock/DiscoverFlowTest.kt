@@ -84,7 +84,6 @@ import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerDockTheme
 import app.stickerdock.ui.StickerGestures
 import app.stickerdock.ui.TileBadges
-import app.stickerdock.ui.TypeChipText
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +120,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
+/** A topic's circle: on Discover itself, and on none of the pages opened from it. */
+private const val TOPIC = "Reactions"
+
 /**
  * Discover end to end on the desktop Compose runtime, against a local fake backend. By default the fake is the first
  * backend: the feed, packs and the first search function, and "not found" for every newer function, so those flows
@@ -137,7 +139,7 @@ class DiscoverFlowTest {
         @Volatile var down = false
         /** Whether enough happened to rank this week. */
         @Volatile var ranked = false
-        /** "Sticker 2" is a moving one, so the wall gives it the big place. */
+        /** "Sticker 2" is a moving one, so it plays on the wall. */
         @Volatile var moving = false
         /** More than nought: the feed holds this many stickers, "Wall 1" onwards, in pages. */
         @Volatile var wall = 0
@@ -444,9 +446,9 @@ class DiscoverFlowTest {
 
     @Test fun aPackOpensItsPageAStickerOpensItsPageAndATagRunsASearch() = flow { feed, host, _ ->
         openDiscover()
-        // The first category chip is All: nothing is counted to rank a Trending by.
-        assertTrue(shows("All", substring = false))
-        assertFalse(shows("Trending", substring = false))
+        // Nothing chosen means everything, so there is no "All"; and nothing is counted to rank a Trending by.
+        assertTrue(shows(TOPIC, substring = false))
+        assertFalse(shows("All", substring = false) || shows("Trending", substring = false))
         // Browse is the wall of stickers with a slim strip of packs in it, the fresh one first. The wall is pictures only:
         // who made a sticker stands in its quick look and on its page.
         tile("Sticker 1")
@@ -454,14 +456,12 @@ class DiscoverFlowTest {
         assertTrue(shows("Office hours"))
         assertFalse(shows("From Imgflip"))
         assertTrue(top("Sticker 1") < top("Big feelings"), "stickers come before packs")
-        assertFalse(shows("Browse", substring = false), "no tabs until a search or the full pack list needs them")
-        // Still or moving is one Type chip at the head of the topics; its menu holds the three choices.
-        tap(TypeChipText.TYPE, substring = false)
-        listOf("All", "Still", "Moving").forEach { item ->
-            await("“$item” in the type menu") { inMenu(item).fetchSemanticsNodes().isNotEmpty() }
-        }
-        inMenu("All").onFirst().performClick()
-        await("the type menu to close") { !shows("Still", substring = false) }
+        // Stickers or packs, still or moving: one row of filters, and only once something is chosen.
+        assertFalse(shows("Stickers", substring = false) || shows("Moving", substring = false), "no filters over everything")
+        tap(TOPIC, substring = false)
+        listOf("Stickers", "Still", "Moving", "With sound").forEach { waitFor(it, substring = false) }
+        tap(TOPIC, substring = false)
+        await("everything again") { !shows("Moving", substring = false) }
         // The pack's page: title, count and motion, the one action, and more like it. The source is no longer shown.
         openPack("Big feelings")
         assertTrue(shows("3 stickers · Still · Office"))
@@ -472,7 +472,7 @@ class DiscoverFlowTest {
         assertFalse(shows("Savage replies"), "an 18+ pack is never a suggestion while 18+ is off")
         // Back returns to the list as it was: the packs were kept, not fetched again.
         tapDescribed("Back")
-        waitFor(TypeChipText.TYPE, substring = false)
+        waitFor(TOPIC, substring = false)
         waitFor("Big feelings")
         assertEquals(1, feed.seen.count { it.startsWith("/rest/v1/discover_packs?") && "offset" !in it && "category" !in it && "limit=20" in it },
             "the pack list is fetched once, not again on the way back")
@@ -546,7 +546,7 @@ class DiscoverFlowTest {
         tapDescribed("Back")
         waitFor("Save only", substring = false)
         tapDescribed("Back")
-        await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("Save only", substring = false) }
+        await("Discover again") { shows(TOPIC, substring = false) && !shows("Save only", substring = false) }
         await("the feed's stickers") { onAllNodes(hasContentDescription("Sticker 1")).fetchSemanticsNodes().isNotEmpty() }
         tapTile("Sticker 1")
         waitFor("More like this")
@@ -634,7 +634,7 @@ class DiscoverFlowTest {
         await("the number to close") { !shows("SD-7K3QX") }
 
         tapDescribed("Back")
-        waitFor(TypeChipText.TYPE, substring = false)
+        waitFor(TOPIC, substring = false)
         tap("Profile", substring = false)
         await("the way to Settings") { onAllNodes(hasContentDescription("Settings") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         tapDescribed("Settings")
@@ -774,7 +774,7 @@ class DiscoverFlowTest {
         waitFor(ListenText.STOP, substring = false)
         assertEquals(1, feed.seen.count { "/sounds/" in it }, "a sound heard twice is downloaded once")
         tapDescribed("Back")
-        waitFor(TypeChipText.TYPE, substring = false)
+        waitFor(TOPIC, substring = false)
         assertNull(host.soundPlaying.value, "leaving the page stops the sound")
     }
 
@@ -796,14 +796,15 @@ class DiscoverFlowTest {
         assertTrue(shows("Add to WhatsApp"))
     }
 
-    @Test fun theSwipeFollowsTheWallWhenAMovingStickerTookTheBigPlace() = flow(before = { feed, _ -> feed.moving = true }) { feed, _, _ ->
+    @Test fun theSwipeFollowsTheWallAndEveryTileHasTheSameSize() = flow(before = { feed, _ -> feed.moving = true }) { _, _, _ ->
         fun big(caption: String) = onAllNodes(this@DiscoverFlowTest.big(caption))
         openDiscover()
-        val sizes = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
-        assertTrue(sizes[1] > sizes[0] * 1.9 && sizes[0] == sizes[2], "the moving one is the big one: $sizes")
-        tapTile("Sticker 2")
+        // The screen's width does not always divide evenly, so a pixel more or less is the same size.
+        val widths = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
+        assertTrue(widths.max() - widths.min() <= 1, "a moving one is not bigger: $widths")
+        tapTile("Sticker 1")
         waitFor("More like this")
-        for ((from, to) in listOf("Sticker 2" to "Sticker 1", "Sticker 1" to "Sticker 3")) {
+        for ((from, to) in listOf("Sticker 1" to "Sticker 2", "Sticker 2" to "Sticker 3")) {
             await("$from in the middle") { big(from).fetchSemanticsNodes().isNotEmpty() }
             big(from).onFirst().performTouchInput { swipeLeft() }
             await("$to after $from") { big(to).fetchSemanticsNodes().isNotEmpty() && big(from).fetchSemanticsNodes().isEmpty() }
@@ -815,8 +816,10 @@ class DiscoverFlowTest {
         fun position() = onAllNodes(list).onFirst().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         toDiscover()
         tile("Wall 1")
-        // Edge to edge: the first tile starts at the screen's left edge.
-        assertEquals(0f, tile("Wall 3").fetchSemanticsNode().positionInRoot.x)
+        // The wall keeps the page's margin, and its second row starts right under the first.
+        val first = tile("Wall 1").fetchSemanticsNode()
+        assertTrue(first.positionInRoot.x > 0f)
+        assertEquals(first.positionInRoot.x, tile("Wall 4").fetchSemanticsNode().positionInRoot.x)
         fun toTheEnd() = (60 downTo 0).first { row -> runCatching { onAllNodes(list).onFirst().performScrollToIndex(row) }.isSuccess }
         listOf(60, 120).forEach { from ->
             // Down to the end of what is there, like a finger: the next page is only fetched near it.
@@ -833,15 +836,22 @@ class DiscoverFlowTest {
         await("what is new since then") { firstPages() > before }
     }
 
-    @Test fun theAppOpensOnDiscoverWithYourOwnStickersFirst() = flow { _, _, library ->
+    @Test fun yourOwnStickersAreTheFirstCircleOfDiscover() = flow { _, _, library ->
         waitFor("Big feelings")
-        assertFalse(shows(HomeText.HERO_TITLE), "with nothing to send there is no empty row")
+        assertFalse(shows(WallText.YOURS, substring = false), "with nothing to send there is no empty circle")
         library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Boss aa gaya")
-        waitFor(HomeText.HERO_TITLE, substring = false)
+        waitFor(WallText.YOURS, substring = false)
+        waitForIdle()
+        assertTrue(onAllNodes(hasText(WallText.YOURS)).onFirst().fetchSemanticsNode().positionInRoot.x >= 0, "it comes late, and is in view")
+        tap(WallText.YOURS, substring = false)
         tile("Boss aa gaya")
+        assertFalse(shows("Big feelings"), "only your own")
+        // Discover's tab leads back to everything, as it does from further down the wall.
+        tap("Discover", substring = false)
+        waitFor("Big feelings")
         // A search is about Discover alone.
         searchField().performTextInput("office")
-        await("the row to go") { !shows(HomeText.HERO_TITLE) }
+        await("the circles to go") { !shows(WallText.YOURS, substring = false) }
     }
 
     @Test fun theTabsStayUnderAnOpenedSticker() = flow { _, _, _ ->
@@ -901,11 +911,12 @@ class DiscoverFlowTest {
                         val added = library.addSticker(bytes, if (i % 3 == 0) Origin.CREATE else Origin.IMPORT, label = f.nameWithoutExtension)
                         (added as? AddResult.Added)?.let { kept[it.id] = bytes }
                     }
-                    waitFor(HomeText.HERO_TITLE)
+                    waitFor(WallText.YOURS, substring = false)
                     shot("own-$name-discover")
+                    tap(WallText.YOURS, substring = false); shot("own-$name-yours"); tap(WallText.YOURS, substring = false)
                     listOf("Mine", "Profile").forEach { tap(it, substring = false); shot("own-$name-${it.lowercase()}") }
                     tapDescribed("Make a sticker"); shot("own-$name-create")
-                    return@flow
+                    onAllNodes(hasContentDescription("Close sheet")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
                 }
                 toDiscover()
                 tile("Wall 3")
@@ -975,7 +986,7 @@ class DiscoverFlowTest {
         assertEquals(0, host.shared.size, "a swipe shares nothing")
         // One Back leaves the row, however far it was swiped.
         tapDescribed("Back")
-        await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("More like this") }
+        await("Discover again") { shows(TOPIC, substring = false) && !shows("More like this") }
     }
 
     @Test fun relatedStickersStartAtTheTopAndBackRestoresThePreviousScroll() = flow(height = 850) { _, _, _ ->
@@ -1000,7 +1011,7 @@ class DiscoverFlowTest {
         await("the second sticker reopened at the top") { scrollPosition() == 0f && hasPreview("Sticker 2") }
         tapDescribed("Back")
         tapDescribed("Back")
-        await("the Discover feed directly, where it was left") { shows(TypeChipText.TYPE, substring = false) }
+        await("the Discover feed directly, where it was left") { shows(TOPIC, substring = false) }
     }
 
     /**
@@ -1016,10 +1027,10 @@ class DiscoverFlowTest {
         waitFor("More like this")           // the related pack's own page has loaded
         tapDescribed("Back")                // with the old reuse this skipped straight to Discover
         await("back on the first pack's page, not Discover") {
-            shows("Add to WhatsApp") && !shows(TypeChipText.TYPE, substring = false)
+            shows("Add to WhatsApp") && !shows(TOPIC, substring = false)
         }
         tapDescribed("Back")                // and one more Back reaches Discover
-        await("Discover again") { shows(TypeChipText.TYPE, substring = false) }
+        await("Discover again") { shows(TOPIC, substring = false) }
     }
 
     /** The packs a search found can be put in another order. */
@@ -1060,7 +1071,7 @@ class DiscoverFlowTest {
         tapDescribed("More")
         await("the page's menu") { inMenu(HidePackText.HIDE).fetchSemanticsNodes().isNotEmpty() }
         inMenu(HidePackText.HIDE).onFirst().performClick()
-        waitFor(TypeChipText.TYPE, substring = false)   // back on Discover
+        waitFor(TOPIC, substring = false)   // back on Discover
         await("the pack to go") { !shows("Big feelings") }
         assertTrue(!host.prefs.getString("hidden_packs").isNullOrBlank(), "it is remembered on the phone")
 
@@ -1129,18 +1140,16 @@ class DiscoverFlowTest {
 
         // The full pack list is one tap away and has the way back.
         tap(WallText.PACKS, substring = false)
-        waitFor("Browse", substring = false)
+        waitFor("Stickers", substring = false)
         waitFor("That's every pack for now", substring = true)
-        tap("Browse", substring = false)
+        tap("Stickers", substring = false)
         waitFor("Fresh pack", substring = false)
 
         // Moving is a backend filter on both lists; this feed has nothing moving, so the screen offers the way back.
-        // The chip then says what it narrows to.
-        tap(TypeChipText.TYPE, substring = false)
-        waitFor("Moving", substring = false)
+        tap(WallText.PACKS, substring = false)
         tap("Moving", substring = false)
         waitFor("Clear filters", substring = false)
-        assertTrue(onAllNodes(hasContentDescription("${TypeChipText.SPOKEN}: Moving")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodes(hasText("Moving") and isSelected()).fetchSemanticsNodes().isNotEmpty())
         assertTrue(feed.seen.any { it.startsWith("/rest/v1/discover_packs?") && "kind=eq.animated" in it })
         assertTrue(feed.seen.any { it.startsWith("/rest/v1/discover_stickers?") && "kind=eq.animated" in it })
         waitFor("Newest stickers")
@@ -1160,12 +1169,12 @@ class DiscoverFlowTest {
     }
 
     @Test fun anAdultPackLinkShowsTheAgeGateAndNothingElseUntilConfirmed() = flow { _, host, _ ->
-        waitFor(TypeChipText.TYPE, substring = false)
+        waitFor(TOPIC, substring = false)
         DeepLinkInbox.post("stickerdock://pack/$ADULT")
         waitFor("18+ stickers", substring = false)
         assertFalse(shows("Savage replies"), "not even the title before the viewer confirms")
         tap("Not now", substring = false)
-        await("the gate to close") { !shows("18+ stickers", substring = false) && shows(TypeChipText.TYPE, substring = false) }
+        await("the gate to close") { !shows("18+ stickers", substring = false) && shows(TOPIC, substring = false) }
         assertFalse(host.prefs.getBoolean(AppModel.KEY_ADULT))
 
         DeepLinkInbox.post("stickerdock://pack/$ADULT")

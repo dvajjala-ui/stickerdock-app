@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -129,10 +130,13 @@ object StickerGestures {
     fun select(selected: Boolean) = if (selected) "Deselect sticker" else "Select sticker"
 }
 
-/** Sticker grids stand close, edge to edge: a hairline between soft tiles, three to a row on a small phone. */
-internal val TileGap = 2.dp
-internal val TileShape = RoundedCornerShape(4.dp)
-internal val TileMin = 100.dp
+/** Every sticker grid: equal soft tiles, three to a row on a small phone and more of them, never bigger ones, on a wide screen. */
+internal val TileGap = 6.dp
+internal val TileShape = RoundedCornerShape(Radius.md)
+internal val TileMin = 92.dp
+
+/** The padding of a sticker grid. What spans the whole row in it has margins of its own and takes [bleed] of [Spacing.md]. */
+internal fun gridPadding(bottom: Dp, top: Dp = 0.dp) = PaddingValues(start = Spacing.md, end = Spacing.md, top = top, bottom = bottom)
 
 /**
  * One sticker, the whole tile touchable. Callers say what a tap and a long press do and name them for TalkBack
@@ -153,10 +157,10 @@ fun StickerTile(
     cover: Boolean = false,
     /** Off when the caller gives the tile its size, for a big tile with a line under it. */
     square: Boolean = true,
-    /** Discover's wall sets these three: square corners, its own tint, and art that fills the tile. */
+    /** For a tile that differs from the grid's: its corners, its tint, and how far the art stays off the edge. */
     shape: Shape = TileShape,
     tint: Color? = null,
-    artPadding: Dp = 5.dp,
+    artPadding: Dp = 6.dp,
     onSave: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onClickLabel: String? = null,

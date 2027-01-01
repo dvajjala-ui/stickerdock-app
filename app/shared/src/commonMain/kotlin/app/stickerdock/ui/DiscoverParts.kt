@@ -95,13 +95,17 @@ import kotlinx.coroutines.withContext
 /** What another screen asks Discover to show: words to search for (a tapped tag), or a category to browse. */
 data class DiscoverRequest(val query: String = "", val category: String? = null)
 
+/** How much of a row a sticker's page can swipe through, before and after the one tapped. */
+private const val TRAIL_BEFORE = 15
+private const val TRAIL_AFTER = 30
+/** Discover lists kept at a time: everything, and the last few topics or searches. */
+private const val KEPT_LISTS = 4
+
 /**
  * Discover state that outlives one screen: the search calls (which remember what this backend can't do yet), recent
  * searches, the lists already loaded (so coming back from a pack page keeps your place), pack thumbnails, and the
  * packs and stickers already seen, so a page opens at once from what the list showed.
  */
-private const val TRAIL_BEFORE = 15
-private const val TRAIL_AFTER = 30
 private const val KEY_SWIPED = "discover_swiped"
 private const val KEY_PEEKED = "discover_peeked"
 
@@ -109,6 +113,9 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
     val search = DiscoverSearch(client)
 
     var request by mutableStateOf<DiscoverRequest?>(null)
+
+    /** The sticker in each topic's circle. One that is chosen stays, so a circle does not change while it is looked at. */
+    internal var topicFaces by mutableStateOf<Map<String, RemoteSticker>>(emptyMap())
 
     /** Recent searches, newest first. Stored on this device only. */
     var history by mutableStateOf(SearchHistory.decode(prefs.getString(SearchHistory.KEY)))
@@ -124,17 +131,24 @@ class DiscoverUi(private val client: DiscoverClient, private val prefs: Prefs) {
         prefs.putString(SearchHistory.KEY, SearchHistory.encode(next))
     }
 
-    // The current lists. Kept while the filters stay the same, so a pushed page or another tab doesn't reload them.
-    private var stickerList: Pair<Any, FeedPager<RemoteSticker>>? = null
-    private var packList: Pair<Any, FeedPager<RemotePack>>? = null
-    /** When those lists were last fetched (the library's clock), so a long-kept list is renewed on return. */
-    var listsLoadedAt = 0L
+    // The last few lists, by their filters. A topic is one tap on and one tap off, so everything and the topics just looked
+    // at are kept: coming back to one, from a page, another tab or another topic, draws it at once.
+    private val stickerLists = LinkedHashMap<Any, FeedPager<RemoteSticker>>()
+    private val packLists = LinkedHashMap<Any, FeedPager<RemotePack>>()
+    /** When each was last fetched (the library's clock), so a long-kept list is renewed on return. */
+    private val loadedAt = LinkedHashMap<Any, Long>()
 
-    fun stickerPager(key: Any, make: () -> FeedPager<RemoteSticker>): FeedPager<RemoteSticker> =
-        stickerList?.takeIf { it.first == key }?.second ?: make().also { stickerList = key to it }
+    fun stickerPager(key: Any, make: () -> FeedPager<RemoteSticker>) = stickerLists.latest(key, make)
+    fun packPager(key: Any, make: () -> FeedPager<RemotePack>) = packLists.latest(key, make)
+    fun listsLoadedAt(key: Any) = loadedAt[key] ?: 0L
+    fun noteListsLoaded(key: Any, at: Long) { loadedAt.remove(key); loadedAt.latest(key) { at } }
 
-    fun packPager(key: Any, make: () -> FeedPager<RemotePack>): FeedPager<RemotePack> =
-        packList?.takeIf { it.first == key }?.second ?: make().also { packList = key to it }
+    private fun <T> LinkedHashMap<Any, T>.latest(key: Any, make: () -> T): T {
+        val value = remove(key) ?: make()
+        put(key, value)
+        while (size > KEPT_LISTS) remove(keys.first())
+        return value
+    }
 
     private val packs = LinkedHashMap<String, RemotePack>()
     private val stickers = LinkedHashMap<String, RemoteSticker>()
@@ -444,6 +458,12 @@ internal val DISCOVER_CATEGORIES = listOf(
     "festivals" to "Festivals", "baby" to "Cute", "dark" to "Dark", "adult" to "18+",
 )
 
+/** What stands in a topic's circle until, or unless, a sticker of it is there ([topicFaces]). */
+internal val TOPIC_SIGNS = mapOf(
+    "reactions" to "😮", "memes" to "🤪", "funny" to "😂", "hinglish" to "🙏", "movies" to "🎬", "songs" to "🎵", "office" to "💼",
+    "relationship" to "❤️", "festivals" to "🎉", "baby" to "🥰", "dark" to "💀", "adult" to "18+",
+)
+
 /** The chip's name for a backend category, or the category itself with a capital. */
 internal fun categoryLabel(key: String): String =
     DISCOVER_CATEGORIES.firstOrNull { it.first == key }?.second ?: key.replaceFirstChar(Char::uppercase)
@@ -478,21 +498,6 @@ internal fun LoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier, text
     }
 }
 
-/** What Discover's [TypeChip] says. */
-internal object TypeChipText {
-    const val TYPE = "Type"
-    const val SPOKEN = "Sticker type"
-}
-
-/**
- * Still, moving or with sound, as one chip at the head of the topics (screen review 9 Dec: four rows of controls came before the
- * first sticker). It reads "Type" until a choice narrows the lists, then shows that choice; a tap lists them
- * all, as the Type chip in Sticker.ly's filter band does.
- */
-@Composable
-internal fun TypeChip(selected: MotionFilter, onSelect: (MotionFilter) -> Unit, modifier: Modifier = Modifier) =
-    MenuChip(MotionFilter.entries, selected, { it.label }, if (selected == MotionFilter.ALL) TypeChipText.TYPE else selected.label,
-        TypeChipText.SPOKEN, "Choose a sticker type", onSelect, modifier)
 
 /** The order of the packs a search found; it always says which one is on. */
 @Composable
@@ -743,7 +748,7 @@ internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineSc
         Column(
             Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClickLabel = PackGestures.OPEN,
                 onLongClickLabel = onHide?.let { HidePackText.HIDE }, onLongClick = onHide?.let { { menu = true } }, onClick = onOpen)
-                .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.md, bottom = Spacing.lg),
+                .padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm, bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -768,7 +773,7 @@ internal fun DiscoverPackRow(app: AppModel, pack: RemotePack, scope: CoroutineSc
                 }
                 PackAddPill(add, addSpoken(add, pack))
             }
-            Row(Modifier.padding(end = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
                 repeat(5) { index -> PackThumb(app, thumbs, index, Modifier.weight(1f), blurred) }
             }
         }

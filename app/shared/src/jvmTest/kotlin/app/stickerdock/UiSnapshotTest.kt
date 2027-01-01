@@ -729,9 +729,9 @@ class UiSnapshotTest {
             pixels.getColor(x, y).let { which(it shr 16 and 255, it shr 8 and 255, it and 255) }
         } }
         listOf(4 to 4, 1079 to 4, 4 to 1919, 1079 to 1919).forEach { (x, y) ->
-            assertEquals(0xFF12130F.toInt(), pixels.getColor(x, y), "painted up to its edge at $x, $y")
+            assertEquals(0xFF0B0B0C.toInt(), pixels.getColor(x, y), "painted up to its edge at $x, $y")
         }
-        assertTrue(count { r, g, b -> r > 200 && g > 230 && b in 60..150 } > 30, "the month is written on it")
+        assertTrue(count { r, g, b -> r > 240 && g in 150..190 && b < 80 } > 30, "the month is written on it")
         assertTrue(count { r, g, b -> r > 180 && g < 90 && b < 90 } > 3_000, "the most used sticker is on it, large")
         assertTrue(count { r, g, b -> r < 90 && g < 90 && b > 180 } > 500, "and the others")
     }

@@ -202,39 +202,47 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
     val row = rememberLazyListState()
     val moving = remember(faces) { faces.orEmpty().filterValues { it.kind == StickerKind.ANIMATED }.keys }
     val playing by rememberPlaying(row, moving, HomeMotion.MOODS)
-    // Sized in dp: the emoji must stay inside its tile whatever the phone's font size is. The word below does scale.
-    val emojiSize = with(LocalDensity.current) { 34.dp.toSp() }
     LazyRow(Modifier.fillMaxWidth(), row, contentPadding = PaddingValues(horizontal = Spacing.md)) {
         itemsIndexed(moods, key = { _, it -> it.second }) { index, (emoji, word) ->
             val on = word == selected
-            val interaction = remember { MutableInteractionSource() }
-            val shape = CircleShape
-            Column(
-                Modifier.popIn(index, fresh).widthIn(min = 76.dp)
-                    .selectable(selected = on, interactionSource = interaction, indication = null, role = Role.Tab) { onPick(word) }
-                    .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                Box(Modifier.pressScale(interaction).size(64.dp).clip(shape)
-                    .background(if (on) MaterialTheme.sd.accent else MaterialTheme.sd.tile)
-                    .then(if (on) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier),
-                    contentAlignment = Alignment.Center) {
-                    val face = faces?.get(word)
-                    // The word says it; a screen reader need not name the picture too.
-                    // A photo fills the disc and a cut-out sits whole inside it. The picked one leaves its ring in sight.
-                    if (face != null) LiveSticker(app, face, Modifier.fillMaxSize().padding(if (on) 5.dp else 0.dp).clip(shape), word in playing, round = true)
-                    else if (faces != null) Text(emoji, Modifier.clearAndSetSemantics {}, fontSize = emojiSize)
-                }
-                Text(word, style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            RoundPick(word, on, Modifier.popIn(index, fresh), { onPick(word) }) {
+                val face = faces?.get(word)
+                if (face != null) LiveSticker(app, face, Modifier.fillMaxSize(), word in playing, round = true)
+                else if (faces != null) RoundSign(emoji)
             }
         }
     }
 }
 
-/** What is ready to send, kept up to date; null until the library has answered. For Home's cards and Discover's first row. */
+/**
+ * A round picture with one word under it, to choose from a row of them. The chosen one has a ring. The word says it, so
+ * [picture] need not be named to a screen reader.
+ */
 @Composable
-internal fun rememberReady(app: AppModel): List<StickerItem>? {
+internal fun RoundPick(word: String, on: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit, picture: @Composable () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.widthIn(min = 68.dp).selectable(selected = on, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onPick)
+            .padding(horizontal = 2.dp, vertical = Spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(Modifier.pressScale(interaction).size(64.dp).then(if (on) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier)
+            .padding(4.dp).clip(CircleShape).background(MaterialTheme.sd.tile), contentAlignment = Alignment.Center) { picture() }
+        Text(word, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = if (on) colors.onSurface else colors.onSurfaceVariant)
+    }
+}
+
+/** An emoji or a short word as the picture. Sized in dp: it must stay inside the circle whatever the phone's font size is. */
+@Composable
+internal fun RoundSign(sign: String) {
+    val size = with(LocalDensity.current) { (if (sign.any(Char::isDigit)) 18.dp else 28.dp).toSp() }
+    Text(sign, Modifier.clearAndSetSemantics {}, fontSize = size, style = MaterialTheme.typography.titleMedium)
+}
+
+/** What is ready to send, at most [limit], kept up to date; null until the library has answered. For Home's cards and Discover's "Yours". */
+@Composable
+internal fun rememberReady(app: AppModel, limit: Int = HERO_STICKERS): List<StickerItem>? {
     val adult = app.adultEnabled
     val recent by remember(adult) { app.library.recentFlow(HOME_POOL, adult) }.collectAsState(null)
     val liked by remember(adult) {
@@ -247,29 +255,6 @@ internal fun rememberReady(app: AppModel): List<StickerItem>? {
         app.library.stickersFlow(StickerFilter(kind = StickerKind.ANIMATED, includeAdult = adult, limit = HERO_STICKERS))
     }.collectAsState(null)
     return remember(recent, liked, moving, newest) {
-        homeHero(recent ?: return@remember null, liked ?: return@remember null, moving ?: return@remember null, newest ?: return@remember null)
+        homeHero(recent ?: return@remember null, liked ?: return@remember null, moving ?: return@remember null, newest ?: return@remember null, limit)
     }
 }
-
-/**
- * Your own stickers as one row on top of Discover, so opening the app there never puts sending further away. A tap opens
- * one with Send first, a hold sends it, as everywhere. Two play at most: the wall below has its own moving ones.
- */
-@Composable
-internal fun ReadyRow(app: AppModel, stickers: List<StickerItem>, modifier: Modifier = Modifier) {
-    val open = rememberStickerOpener(app)
-    val row = rememberLazyListState()
-    val moving = remember(stickers) { stickers.filter { it.kind == StickerKind.ANIMATED }.map { it.id }.toSet() }
-    val playing by rememberPlaying(row, moving, READY_PLAYING)
-    Column(modifier.fillMaxWidth()) {
-        Text(HomeText.HERO_TITLE, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium)
-        LazyRow(Modifier.fillMaxWidth(), row, contentPadding = PaddingValues(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            itemsIndexed(stickers, key = { _, it -> it.id }) { _, sticker ->
-                HomeSticker(app, sticker, Modifier.size(80.dp), sticker.id in playing, MaterialTheme.sd.tile, inset = 5.dp) { open(sticker.id) }
-            }
-        }
-    }
-}
-
-private const val READY_PLAYING = 2

@@ -7,11 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -41,14 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -63,9 +58,8 @@ import app.stickerdock.discover.RemoteSticker
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 
-/** The hairline between the wall's tiles, and between its bands. */
-internal val WallGap = TileGap
-private val StripLabelWidth = 84.dp
+/** The side of a tile in a strip. It grows with the phone's font size like the words beside it. */
+private val StripTile = 92.dp
 
 /** The words of the wall; tests read them from here. */
 internal object WallText {
@@ -76,87 +70,57 @@ internal object WallText {
     const val SOUNDS = "With sound"
     const val NEW = "New today"
     const val PACKS = "Packs"
+    /** The first circle: your own stickers, ready to send. */
+    const val YOURS = "Yours"
     const val MORE = "More like this"
 }
 
-/** What a tile of the wall lies on: one quiet tone a step off the page, so cut-outs and stills both get a clean edge. */
+/** One row of the wall. [tile] draws a sticker with its gestures; a row that is not full keeps its tiles' size. */
 @Composable
-internal fun wallTint(): Color = MaterialTheme.sd.tile
+internal fun StickerBand(block: StickerBlock, columns: Int, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
+    WallRow(columns) { i, size -> block.stickers.getOrNull(i)?.let { tile(it, size) } }
 
-/**
- * One band of the wall, edge to edge: square cells with a hairline between them, the big sticker over two by two.
- * [tile] draws a sticker with its gestures; it is told which one is big, and only that one may play.
- */
+/** The wall's outline while it loads. */
 @Composable
-internal fun StickerBand(block: StickerBlock, columns: Int, tile: @Composable (RemoteSticker, Modifier, big: Boolean) -> Unit) =
-    WallBand(block.shape, columns) { block.stickers.forEachIndexed { i, sticker -> tile(sticker, Modifier.fillMaxSize(), i == block.bigIndex) } }
+internal fun BandPlaceholder(columns: Int) =
+    WallRow(columns) { _, size -> Box(size.clip(TileShape).background(MaterialTheme.sd.tile)) }
 
-/** The wall's outline while it loads, in the shapes that will fill it. */
+/** [columns] equal squares beside each other, with the page's side margins. */
 @Composable
-internal fun BandPlaceholder(index: Int, columns: Int, mixed: Boolean) {
-    val shape = if (!mixed || index % 2 == 1) BlockShape.ROW else if (index % 4 == 0) BlockShape.BIG_LEFT else BlockShape.BIG_RIGHT
-    WallBand(shape, columns) {
-        repeat(if (shape == BlockShape.ROW) columns else 1 + 2 * (columns - 2)) { Box(Modifier.background(wallTint().copy(alpha = 0.6f))) }
+internal fun WallRow(columns: Int, tile: @Composable (Int, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+        repeat(columns) { i -> Box(Modifier.weight(1f).aspectRatio(1f)) { tile(i, Modifier.fillMaxSize()) } }
     }
 }
 
-/** Lays its children out as a [StickerBlock] of [shape] is read: row by row, the big one where its corner is. */
+/** A strip's heading. With [onClick] the whole line leads to all of it. */
 @Composable
-private fun WallBand(shape: BlockShape, columns: Int, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
-        val gap = WallGap.roundToPx()
-        val width = constraints.maxWidth
-        // Cell edges are rounded one by one, so the last column always ends exactly at the screen's edge.
-        fun x(column: Int) = (width + gap) * column / columns
-        val row = (width + gap) / columns
-        val big = if (shape == BlockShape.ROW) -1 else if (shape == BlockShape.BIG_LEFT) 0 else (measurables.size - 1) / 2
-        val bigColumn = if (shape == BlockShape.BIG_LEFT) 0 else columns - 2
-        val free = (0 until if (big < 0) columns else columns * 2)
-            .filter { big < 0 || it % columns !in bigColumn..bigColumn + 1 }.iterator()
-        val places = measurables.mapIndexed { i, measurable ->
-            val span = if (i == big) 2 else 1
-            val cell = if (i == big) bigColumn else free.next()
-            val left = x(cell % columns)
-            val size = Constraints.fixed(x(cell % columns + span) - gap - left, row * span - gap)
-            Triple(measurable.measure(size), left, cell / columns * row)
-        }
-        layout(width, row * (if (big < 0) 1 else 2) - gap) { places.forEach { (tile, left, top) -> tile.place(left, top) } }
+private fun StripHead(title: String, sub: String? = null, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.onSurface,
+                      onClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "See all", onClick = onClick) else Modifier)
+        .semantics(mergeDescendants = true) { heading() }.heightIn(min = if (onClick != null) 48.dp else 40.dp).padding(horizontal = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = tint)
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(sub.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (onClick != null) Icon(DockIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Strips grow with the phone's font size, or their words would be cut off. */
+/** A heading over one row of stickers that slides sideways. [ranked] numbers them. */
 @Composable
-private fun stripHeight(): Dp = 104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-
-/** The coloured cell every strip starts with: it names the strip, and leads to all of it when there is more. */
-@Composable
-private fun StripLabel(title: String, sub: String?, color: Color, onColor: Color, action: String?, onClick: (() -> Unit)?,
-                       modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    Column(modifier.width(StripLabelWidth).background(color)
-        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = action, onClick = onClick)
-            else Modifier.semantics(mergeDescendants = true) { heading() })
-        .padding(Spacing.sm), verticalArrangement = Arrangement.SpaceBetween) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = onColor)
-            Text(title, style = MaterialTheme.typography.titleSmall, color = onColor, maxLines = 4, overflow = TextOverflow.Ellipsis)
-        }
-        if (sub != null) Text(sub, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = onColor,
-            overflow = TextOverflow.Ellipsis)
-        else if (onClick != null) Icon(DockIcons.ChevronRight, null, Modifier.size(18.dp), tint = onColor)
-    }
-}
-
-/** A strip of stickers as one more band of the wall that slides sideways. [ranked] numbers them. */
-@Composable
-private fun StickerStrip(stickers: List<RemoteSticker>, ranked: Boolean, label: @Composable (Modifier) -> Unit,
+private fun StickerStrip(stickers: List<RemoteSticker>, ranked: Boolean, head: @Composable () -> Unit,
                          tile: @Composable (RemoteSticker, Modifier) -> Unit) {
-    val height = stripHeight()
-    LazyRow(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(WallGap)) {
-        item(key = "label") { label(Modifier.fillMaxHeight()) }
-        itemsIndexed(stickers, key = { _, sticker -> sticker.id }) { index, sticker ->
-            Box(Modifier.size(height)) {
-                tile(sticker, Modifier.fillMaxSize())
-                if (ranked) PlaceBadge(index + 1, Modifier.align(Alignment.TopStart).padding(Spacing.xs))
+    val side = StripTile * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
+        head()
+        LazyRow(contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+            itemsIndexed(stickers, key = { _, sticker -> sticker.id }) { index, sticker ->
+                Box(Modifier.size(side)) {
+                    tile(sticker, Modifier.fillMaxSize())
+                    if (ranked) PlaceBadge(index + 1, Modifier.align(Alignment.TopStart).padding(Spacing.xs))
+                }
             }
         }
     }
@@ -165,30 +129,22 @@ private fun StickerStrip(stickers: List<RemoteSticker>, ranked: Boolean, label: 
 /** Discover stickers for your words, in the violet that marks what is made for you. */
 @Composable
 internal fun ForYouStrip(pick: ForYouPick, stickers: List<RemoteSticker>, onSeeAll: () -> Unit, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
-    StickerStrip(stickers, ranked = false, label = {
-        StripLabel(ForYouText.TITLE, ForYouText.from(pick.terms), MaterialTheme.sd.popSoft, MaterialTheme.sd.onPopSoft, "See all", onSeeAll, it)
-    }, tile)
+    StickerStrip(stickers, ranked = false, head = { StripHead(ForYouText.TITLE, ForYouText.from(pick.terms), DockIcons.Sparkle, MaterialTheme.sd.pop, onSeeAll) }, tile)
 
 /** The stickers people used and liked most, each with its number. */
 @Composable
 internal fun TopStickersStrip(days: Int, stickers: List<RemoteSticker>, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
-    StickerStrip(stickers, ranked = true, label = {
-        StripLabel(TopText.stickers(days), null, MaterialTheme.sd.accent, MaterialTheme.sd.onAccent, null, null, it)
-    }, tile)
+    StickerStrip(stickers, ranked = true, head = { StripHead(TopText.stickers(days)) }, tile)
 
 /** What was published in the last day, newest first. */
 @Composable
 internal fun NewStrip(stickers: List<RemoteSticker>, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
-    StickerStrip(stickers, ranked = false, label = {
-        StripLabel(WallText.NEW, null, MaterialTheme.sd.accentSoft, MaterialTheme.sd.onAccentSoft, null, null, it)
-    }, tile)
+    StickerStrip(stickers, ranked = false, head = { StripHead(WallText.NEW) }, tile)
 
-/** The stickers people can hear in WhatsApp. The label carries the same speaker as the tiles, so the mark explains itself. */
+/** The stickers people can hear in WhatsApp. The heading carries the same speaker as the tiles, so the mark explains itself. */
 @Composable
 internal fun SoundStrip(stickers: List<RemoteSticker>, onSeeAll: () -> Unit, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
-    StickerStrip(stickers, ranked = false, label = {
-        StripLabel(WallText.SOUNDS, null, MaterialTheme.sd.ink, MaterialTheme.sd.onInk, "See all", onSeeAll, it, DockIcons.Sound)
-    }, tile)
+    StickerStrip(stickers, ranked = false, head = { StripHead(WallText.SOUNDS, icon = DockIcons.Sound, onClick = onSeeAll) }, tile)
 
 /**
  * A held sticker, large and playing: where it is from on top, and under it a plain list of what you may want to do. It stays
@@ -223,7 +179,7 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
     Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
         // The menu floats on the picture's corner: a row of its own stood empty above most stickers.
         Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 380.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
-            .background(wallTint())) {
+            .background(MaterialTheme.sd.tile)) {
             Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
                 onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
                 contentAlignment = Alignment.Center) {

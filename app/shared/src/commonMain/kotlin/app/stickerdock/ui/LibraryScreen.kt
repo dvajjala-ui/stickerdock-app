@@ -370,7 +370,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     // While selecting, hold and drag across the grid to pick a run of stickers, like Gallery.
                     modifier = if (selecting) Modifier.dragToSelect(gridState, stickers.map { it.id }, selection) { selection = it }
                         else Modifier,
-                    state = gridState, contentPadding = PaddingValues(top = Spacing.xs, bottom = end),
+                    state = gridState, contentPadding = gridPadding(end, top = Spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
                 ) {
                     items(stickers, key = { it.id }) { item ->

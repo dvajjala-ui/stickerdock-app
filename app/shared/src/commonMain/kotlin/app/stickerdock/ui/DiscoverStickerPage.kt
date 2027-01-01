@@ -227,10 +227,10 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         }
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(),
             state = grid,
-            contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current),
+            contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(Modifier.bleed(Spacing.md).padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // Sideways there is no height for the actions under the sticker, and plenty of width beside it.
                     if (low) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                         picture()
