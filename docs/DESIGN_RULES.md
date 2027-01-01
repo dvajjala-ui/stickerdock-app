@@ -11,18 +11,22 @@ What the owner decided and what research settled. Screens may change; these stay
 - **Nothing is claimed that we can't know.** Numbers are real or absent. "Trending" needs real data. We never say "Sent to WhatsApp".
 
 ## The screens
-- Four tabs (Home, Discover, Mine, Profile) with Create in the middle. They stay under an opened sticker. The app opens on Discover.
-- **Home:** search, moods, and the person's own stickers ready to send. Moving stickers lead when available.
-- **Discover:** starts with a row of the person's own stickers, ready to send. Stickers on the first screen; packs only as one-row strips between them.
+- Four tabs (Discover, Reply, Mine, Profile) with Create in the middle. They stay under an opened sticker. The app opens on Discover.
+- **Discover:** starts with round pictures: the person's own stickers, packs, then topics. A tap chooses, a second tap goes back. Packs stand between the
+  stickers only as one-row strips.
+- **Reply:** one box for their message or a picture of the chat, then moods, then the person's own stickers ready to send. Moving stickers lead.
+- **Mine:** used lately, packs, then everything. Stickers or packs and what narrows them stand in one row, as on Discover.
 - **A pack** shows its first five real stickers and its one action. With fewer, the rest stays empty: no grey boxes.
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
 - **On an opened sticker, a tap or a hold likes it** and only the heart takes a like away. One with a sound plays it on a tap. Send is right below.
-- **Stickers stand close:** 2 dp apart, edge to edge, each on the same quiet tile. The sticker brings the colour, not the tile.
+- **Every sticker tile has the same size:** at least 92 dp, 6 dp apart, on the same quiet tile. More width gives more stickers, never bigger ones.
+- **Mango marks the one main action** on a screen and what is chosen, nothing else. The pages are black or white; the stickers bring the colour.
+- **Like, Send, Save** stand in that order wherever a sticker is opened.
 - **A sticker carries no words about itself:** no source, no name under it, no label. Where it came from is a filter in Mine.
 - **Nothing covers a sticker's words.** Buttons stand under the picture, not on it.
 - On a pack's page the action is Remove, so a sticker is never deleted from the library by mistake. Deleting can be undone.
 - A pack needs three stickers for WhatsApp. A smaller one is filled with the person's own stickers, and we say so. Never invisible ones.
-- The way to "Find a reply" stays available from Create and Profile. A banner that somebody closed does not come back.
+- A banner that somebody closed does not come back.
 - First run: at most two short pages, every step can be skipped, and nothing blocks the way to Discover.
 
 ## Words
@@ -51,7 +55,7 @@ What the owner decided and what research settled. Screens may change; these stay
 ## Private things
 - **The vault stays on the phone.** Nothing in it reaches Discover, sync, cloud backup, history, suggestions, notifications or sharing. It leaves
   the phone only in a backup file the person makes with it.
-- **Find a reply:** the screenshot and its text live in that screen's memory only; not in backups, logs or crash reports. The person picks the line to
+- **Reply:** the screenshot and its text live in that screen's memory only; not in backups, logs or crash reports. The person picks the line to
   answer; the app may guess it only when the layout is clear. A sticker is sent only by the person's own tap.
 - "For you" is worked out on the phone. Similar stickers lead to stickers, never to people.
 - A yearly or weekly summary leaves out the vault, hides 18+ when it is off, and shows a rank or count only when enough people are behind it.

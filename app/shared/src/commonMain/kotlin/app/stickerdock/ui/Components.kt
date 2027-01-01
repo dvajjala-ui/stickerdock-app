@@ -86,10 +86,7 @@ import app.stickerdock.core.StickerRules
 import app.stickerdock.host.ImportProgress
 import app.stickerdock.library.PackInfo
 import app.stickerdock.library.StickerItem
-import app.stickerdock.resources.Res
-import app.stickerdock.resources.paper_reactions
 import coil3.compose.AsyncImage
-import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.delay
 
 /** Set from the user's Reduce-motion preference; components honour it instead of threading a flag. */

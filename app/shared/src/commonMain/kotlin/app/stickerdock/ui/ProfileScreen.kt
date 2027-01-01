@@ -20,9 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -93,53 +92,30 @@ internal fun ProfileScreen(
     var monthOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalDockSpace.current)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(sd.accent.copy(alpha = 0.24f), colors.background)))
-                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            Avatar(app, size = 76.dp, onEdit = { editingName = true })
-            Column(Modifier.weight(1f)) {
-                Text(app.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // The collection is what a person has built up here, so its size is the biggest thing on the card.
-            if (stickerCount > 0) Column(
-                Modifier.clip(RoundedCornerShape(Radius.md)).clickable(role = Role.Button) { onOpenMineView(MineView.STICKERS) }
-                    .clearAndSetSemantics { contentDescription = "$stickerCount ${savedWords(stickerCount)}" }
-                    .heightIn(min = 48.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(stickerCount.toString(), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(savedWords(stickerCount), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Avatar(app, size = 72.dp, onEdit = { editingName = true })
+            Text(app.displayName, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
-        // Counts — each taps through to the matching view in Mine.
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Stat(madeCount.toString(), "Made by you", Modifier.weight(1f)) { onOpenMineView(MineView.MADE) }
+        // What a person has built up here. Each number taps through to those stickers in Mine.
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.md)) {
+            Stat(stickerCount.toString(), "Stickers", Modifier.weight(1f), spoken = savedWords(stickerCount)) { onOpenMineView(MineView.STICKERS) }
+            Stat(madeCount.toString(), "Made", Modifier.weight(1f), spoken = "Made by you") { onOpenMineView(MineView.MADE) }
             Stat(packs.size.toString(), "Packs", Modifier.weight(1f)) { onOpenMineView(MineView.PACKS) }
             Stat((likedIds?.size ?: 0).toString(), "Likes", Modifier.weight(1f)) { onOpenMineView(MineView.LIKED) }
         }
 
-        // The two ways into the library the counts above do not lead to.
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            TabTile("Sent", DockIcons.Clock, Modifier.weight(1f)) { onOpenMineView(MineView.SENT) }
-            TabTile("Vault", DockIcons.Lock, Modifier.weight(1f), onClick = onOpenVault)
-        }
-
-        Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, onOpenWhatsApp)
+        // One list, one line between the rows. Settings is the gear above.
+        Column(Modifier.padding(horizontal = Spacing.md).clip(RoundedCornerShape(Radius.lg)).background(sd.tile)) {
+            ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, first = true, onClick = onOpenWhatsApp)
+            ProfileRow("Sent", "Stickers you sent, the newest first", DockIcons.Clock) { onOpenMineView(MineView.SENT) }
             if (FeatureReady.MONTH_RECAP) ProfileRow(MonthRecap.TITLE, "What you used, and a picture to share", DockIcons.Heart) { monthOpen = true }
-            if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
-            ProfileRow("Settings", "Theme, backup, 18+", DockIcons.Settings, onOpenSettings)
-            creatorPanel?.invoke()
+            if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Archive, onClick = it) }
+            ProfileRow("Vault", "Private stickers, kept on this phone", DockIcons.Lock, onClick = onOpenVault)
         }
+        creatorPanel?.let { Box(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md)) { it() } }
         if (FeatureReady.STICKER_TWINS && app.discover.configured) TwinsSection(app, onOpenRemoteSticker,
             Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md))
     }
@@ -239,13 +215,12 @@ private fun Avatar(app: AppModel, size: Dp, onEdit: () -> Unit) {
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(value: String, label: String, modifier: Modifier, spoken: String = label, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(Radius.md)).background(colors.surfaceContainer)
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = "$value $label" }
-            .padding(vertical = Spacing.md),
+        modifier.clip(RoundedCornerShape(Radius.md)).clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "$value $spoken" }
+            .padding(vertical = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -253,33 +228,17 @@ private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -
     }
 }
 
-/** An icon and a word side by side, opening one face of the library. */
 @Composable
-private fun TabTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun ProfileRow(title: String, subtitle: String, icon: ImageVector, first: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // The line starts where the words do, so the icons read as one column.
+    if (!first) HorizontalDivider(Modifier.padding(start = 54.dp), thickness = 0.5.dp, color = colors.outlineVariant)
     Row(
-        modifier.clip(RoundedCornerShape(Radius.md)).background(colors.surfaceContainer)
-            .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
-            .heightIn(min = 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
+            .heightIn(min = 60.dp).padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurface)
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun ProfileRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(colors.surfaceContainer)
-            .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.md, vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.sm)).background(colors.surfaceContainerLowest),
-            contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = colors.onSurface) }
+        Icon(icon, null, Modifier.size(22.dp), tint = colors.onSurface)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,

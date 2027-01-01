@@ -58,12 +58,15 @@ internal fun Modifier.dragToSelect(
     state: LazyGridState,
     ids: List<String>,
     selection: Set<String>,
+    /** Rows of other things above the stickers in the same grid. */
+    above: Int = 0,
     onSelection: (Set<String>) -> Unit,
 ): Modifier {
     val haptics = LocalHapticFeedback.current
     val currentIds by rememberUpdatedState(ids)
     val currentSelection by rememberUpdatedState(selection)
     val currentOnSelection by rememberUpdatedState(onSelection)
+    val currentAbove by rememberUpdatedState(above)
     var speed by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(speed) {
         if (speed != 0f) while (isActive) { state.scrollBy(speed); delay(16) }
@@ -76,7 +79,7 @@ internal fun Modifier.dragToSelect(
         val max = 18.dp.toPx()
         detectDragGesturesAfterLongPress(
             onDragStart = { offset ->
-                val index = state.indexAt(offset)
+                val index = state.indexAt(offset)?.minus(currentAbove)
                 if (index != null && index in currentIds.indices) {
                     anchor = index; last = index; before = currentSelection
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -89,7 +92,7 @@ internal fun Modifier.dragToSelect(
                 val start = anchor
                 if (start != null) {
                     speed = DragSelect.edgeSpeed(change.position.y, size.height.toFloat(), edge, max)
-                    val index = state.indexAt(change.position)
+                    val index = state.indexAt(change.position)?.minus(currentAbove)
                     if (index != null && index != last && index in currentIds.indices) {
                         last = index
                         currentOnSelection(DragSelect.run(currentIds, before, start, index))

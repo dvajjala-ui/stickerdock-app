@@ -638,7 +638,7 @@ class UiSnapshotTest {
                 library.markUsed(mine)
                 tab("Reply")
                 tab("Profile")
-                awaitText("Settings")
+                awaitText("Vault")
                 onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 onAllNodes(hasContentDescription("Boss is here")).assertCountEquals(0)
                 assertTrue(asked.none { "boss" in it.lowercase() || mine in it }, asked.toString())

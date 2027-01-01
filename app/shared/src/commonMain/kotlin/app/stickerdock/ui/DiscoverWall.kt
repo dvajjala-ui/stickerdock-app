@@ -94,7 +94,7 @@ internal fun WallRow(columns: Int, tile: @Composable (Int, Modifier) -> Unit) {
 
 /** A strip's heading. With [onClick] the whole line leads to all of it. */
 @Composable
-private fun StripHead(title: String, sub: String? = null, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.onSurface,
+internal fun StripHead(title: String, sub: String? = null, icon: ImageVector? = null, tint: Color = MaterialTheme.colorScheme.onSurface,
                       onClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "See all", onClick = onClick) else Modifier)
         .semantics(mergeDescendants = true) { heading() }.heightIn(min = if (onClick != null) 48.dp else 40.dp).padding(horizontal = Spacing.md),
