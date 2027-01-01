@@ -4,12 +4,14 @@ The newest fact wins: correct a line instead of adding one below it. Rules for s
 
 ## Works
 **Version 2 of the design, 2 Jan 2027, on the branch `feature/design-v2`, not released.** The plan is [DESIGN_V2.md](../DESIGN_V2.md).
-- Black or white pages, mango for the one main action, a bar that floats. Every tile has the same size, so more width shows more stickers.
-- Discover starts with circles (Yours, Packs, topics). Like, Send and Save stand in the same order on an opened sticker and in the quick look.
+- Black or white pages, mango for the one main action, and a bar that floats. Wider screens add sticker columns.
+- Discover starts with circles (Yours, Packs, topics). Browse mixes large stickers and fanned packs with plain rows. Search uses equal tiles. Like, Send and Save stand in the same order on an opened sticker and in the quick look.
 - Reply is a tab in the place of Home: their message or a picture of the chat, moods, and the person's own stickers ready to send.
 - Mine shows what was used lately and the packs over the collection. Profile has four numbers and one list; Settings is behind the gear.
-- Seen on the owner's S24 Ultra, dark: the five tabs, 12 whole stickers on Discover's first screen, the library unchanged by the update.
-- Found there and changed: sheets ended in a white strip when the app is dark and the phone is light. Not yet seen again on the phone.
+- Seen on the owner's S24 Ultra: the mixed Browse grid in light and dark, equal tiles in search, a pack opening from the grid, the Packs list, Report in the quick look, and Reply giving suggestions for its built-in example. The update kept 24 saved stickers and 5 packs.
+- Checked Discover at 320, 360, 411, 600 and about 840 dp using display settings on the S24 Ultra, plus landscape. The grid now accounts for the screen cutout and system buttons, and a pack's sticker count wraps below its note at 320 dp and 150% text.
+- The dark Create sheet keeps a dark navigation bar. Android keeps the app's chosen status and navigation icon colours after rotation and display size changes. Phone checks used the Android debug build. Passed on 2 Jan: the screen tests on the computer, the Android tests, and the check that the iPhone code compiles. No real iPhone build yet.
+- Android debug build 523 uses tighter Discover grids, smaller topic circles and lighter pack frames. The S24 Ultra showed Browse in Light and Dark, the pack grid, the related-sticker grid and equal tiles in search. The new layout was seen at 320 dp with 150% text, 360 dp, 600 dp and in landscape. A moving sticker played in the quick look with Reduce motion off, and stood still in the quick look and on its page with Reduce motion on. Report was reachable from the quick look.
 
 **The suggested designs, 2 Jan 2027.** From [the drawn options](../design/options-2027-01-01/README.md); the owner said yes to all six. Seen on their S24 Ultra, light and dark:
 - Calmer lime and one quiet tile behind every sticker; at night the open tab glows instead of shining. The open tab is a rounded square.

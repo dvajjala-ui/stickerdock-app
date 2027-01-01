@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -52,7 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -470,8 +474,7 @@ internal fun categoryLabel(key: String): String =
 /** The square a sticker will fill, shown while its grid loads: never a blank screen, never a lone spinner. */
 @Composable
 internal fun StickerTilePlaceholder(modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).clip(TileShape)
-        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)))
+    Box(modifier.aspectRatio(1f).clip(DiscoverTileShape).background(discoverTileColor()))
 }
 
 /** A pack row's outline while the pack list loads. */
@@ -718,6 +721,46 @@ private fun PackThumb(app: AppModel, paths: List<String>?, index: Int, modifier:
             path != null -> AsyncImage(rememberArt(app.discover.imageUrl(path), play = false), null,
                 Modifier.fillMaxSize().then(if (blurred) Modifier.blur(14.dp) else Modifier), contentScale = ContentScale.Fit)
             paths == null -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.sm)).background(wait))
+        }
+    }
+}
+
+/**
+ * A pack in a big place of the wall: three of its stickers held like a hand of cards, with its name below them. A tap
+ * opens it; with [onHide] a hold offers "Not for me". A [pack] that is still on its way is a quiet tile.
+ */
+@Composable
+internal fun PackHand(app: AppModel, pack: RemotePack?, modifier: Modifier, glow: Color, blurred: Boolean, note: String?, onHide: (() -> Unit)?, onOpen: () -> Unit) {
+    val surface = discoverTileColor()
+    if (pack == null) return Box(modifier.clip(DiscoverTileShape).background(surface))
+    var menu by remember { mutableStateOf(false) }
+    val thumbs = packThumbs(app, pack)
+    Column(modifier.clip(DiscoverTileShape).background(surface).glowing(glow)
+        .combinedClickable(role = Role.Button, onClickLabel = PackGestures.OPEN, onLongClickLabel = onHide?.let { HidePackText.HIDE },
+            onLongClick = onHide?.let { { menu = true } }, onClick = onOpen)) {
+        if (onHide != null) DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(HidePackText.HIDE) }, { menu = false; onHide() }) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = Spacing.sm), contentAlignment = Alignment.Center) {
+            val card = minOf(maxWidth * 0.5f, maxHeight * 0.76f)
+            // The outer two first, so the pack's best sticker lies on top of them.
+            val hand = if (thumbs?.size == 2) listOf(1 to -0.6f, 0 to 0.6f) else listOf(1 to -1f, 2 to 1f, 0 to 0f)
+            hand.forEach { (index, side) ->
+                if (thumbs == null || index < thumbs.size) Box(
+                    Modifier.size(card).graphicsLayer {
+                        rotationZ = side * 9f
+                        translationX = side * size.width * 0.42f
+                        translationY = if (side == 0f) 0f else size.height * 0.06f
+                    }.shadow(if (side == 0f) 2.dp else 1.dp, DiscoverTileShape)
+                        .clip(DiscoverTileShape).background(if (isDarkSd()) MaterialTheme.sd.glow else MaterialTheme.colorScheme.surface).padding(2.dp),
+                ) { PackThumb(app, thumbs, index, Modifier.fillMaxSize(), blurred) }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.sm, bottom = Spacing.sm)) {
+            Text(pack.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (note != null) Text(note, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                Text("${pack.stickerCount} ${stickerWord(pack.stickerCount)}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

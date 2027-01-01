@@ -112,6 +112,7 @@ import java.net.InetSocketAddress
 import java.util.Properties
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import kotlin.math.abs
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -795,15 +796,15 @@ class DiscoverFlowTest {
         assertTrue(shows("Add to WhatsApp"))
     }
 
-    @Test fun theSwipeFollowsTheWallAndEveryTileHasTheSameSize() = flow(before = { feed, _ -> feed.moving = true }) { _, _, _ ->
+    @Test fun theMovingStickerIsBigAndTheSwipeFollowsTheWall() = flow(before = { feed, _ -> feed.moving = true }) { _, _, _ ->
         fun big(caption: String) = onAllNodes(this@DiscoverFlowTest.big(caption))
         openDiscover()
-        // The screen's width does not always divide evenly, so a pixel more or less is the same size.
+        // "Sticker 2" moves, so it has the big place, and is read first. The width does not always divide evenly: a pixel may differ.
         val widths = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
-        assertTrue(widths.max() - widths.min() <= 1, "a moving one is not bigger: $widths")
-        tapTile("Sticker 1")
+        assertTrue(widths[1] > 1.9f * widths[0] && abs(widths[0] - widths[2]) <= 1, "one big and two equal ones: $widths")
+        tapTile("Sticker 2")
         waitFor("More like this")
-        for ((from, to) in listOf("Sticker 1" to "Sticker 2", "Sticker 2" to "Sticker 3")) {
+        for ((from, to) in listOf("Sticker 2" to "Sticker 1", "Sticker 1" to "Sticker 3")) {
             await("$from in the middle") { big(from).fetchSemanticsNodes().isNotEmpty() }
             big(from).onFirst().performTouchInput { swipeLeft() }
             await("$to after $from") { big(to).fetchSemanticsNodes().isNotEmpty() && big(from).fetchSemanticsNodes().isEmpty() }
@@ -815,10 +816,11 @@ class DiscoverFlowTest {
         fun position() = onAllNodes(list).onFirst().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         toDiscover()
         tile("Wall 1")
-        // The wall keeps the page's margin, and its second row starts right under the first.
-        val first = tile("Wall 1").fetchSemanticsNode()
+        // The wall keeps the page's margin; under the first big sticker and its small ones a plain row starts at the same edge.
+        val first = tile("Wall 3").fetchSemanticsNode()
         assertTrue(first.positionInRoot.x > 0f)
         assertEquals(first.positionInRoot.x, tile("Wall 4").fetchSemanticsNode().positionInRoot.x)
+        assertTrue(first.size.width > 1.9f * tile("Wall 4").fetchSemanticsNode().size.width, "the moving one of the first three is big")
         fun toTheEnd() = (60 downTo 0).first { row -> runCatching { onAllNodes(list).onFirst().performScrollToIndex(row) }.isSuccess }
         listOf(60, 120).forEach { from ->
             // Down to the end of what is there, like a finger: the next page is only fetched near it.

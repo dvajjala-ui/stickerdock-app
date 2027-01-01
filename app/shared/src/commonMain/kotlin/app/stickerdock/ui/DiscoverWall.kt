@@ -38,6 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -60,6 +65,14 @@ import kotlinx.coroutines.CoroutineScope
 /** The side of a tile in a strip. It grows with the phone's font size like the words beside it. */
 private val StripTile = 92.dp
 
+internal val DiscoverGridMargin = 6.dp
+internal val DiscoverGridGap = 3.dp
+internal val DiscoverTileShape = RoundedCornerShape(Spacing.sm)
+internal val DiscoverArtInset = 2.dp
+
+@Composable
+internal fun discoverTileColor(): Color = lerp(MaterialTheme.colorScheme.background, MaterialTheme.sd.tile, 0.55f)
+
 /** The words of the wall; tests read them from here. */
 internal object WallText {
     /** What TalkBack says a hold does on the wall. */
@@ -74,20 +87,66 @@ internal object WallText {
     const val MORE = "More like this"
 }
 
-/** One row of the wall. [tile] draws a sticker with its gestures; a row that is not full keeps its tiles' size. */
+/** One band of the wall. [tile] draws a sticker with its gestures and is told the colour a big one glows in; [pack] draws the pack. */
 @Composable
-internal fun StickerBand(block: StickerBlock, columns: Int, tile: @Composable (RemoteSticker, Modifier) -> Unit) =
-    WallRow(columns) { i, size -> block.stickers.getOrNull(i)?.let { tile(it, size) } }
+internal fun StickerBand(block: StickerBlock, columns: Int, pack: @Composable (Modifier, Color) -> Unit = { _, _ -> },
+                         tile: @Composable (RemoteSticker, Modifier, Color?) -> Unit) {
+    if (!block.shape.big) return WallRow(columns) { i, size -> block.stickers.getOrNull(i)?.let { tile(it, size, null) } }
+    val glow = bigGlow(block.turn)
+    WallBand(block.shape, block.bigIndex, columns) {
+        block.stickers.forEachIndexed { i, sticker ->
+            if (block.shape.pack && i == block.bigIndex) pack(Modifier.fillMaxSize(), glow)
+            tile(sticker, Modifier.fillMaxSize(), glow.takeIf { !block.shape.pack && i == block.bigIndex })
+        }
+    }
+}
 
-/** The wall's outline while it loads. */
+/** What lights the big places, one after the other. Not mango, violet or magenta: those mean something in this app. */
 @Composable
-internal fun BandPlaceholder(columns: Int) =
-    WallRow(columns) { _, size -> Box(size.clip(TileShape).background(MaterialTheme.sd.tile)) }
+private fun bigGlow(turn: Int): Color = BigGlows[turn % BigGlows.size].copy(alpha = if (isDarkSd()) 0.35f else 0.25f)
+private val BigGlows = listOf(Color(0xFFFF6B57), Color(0xFF19B8A6), Color(0xFF3E8BFF), Color(0xFF8BC34A))
+
+/** Light from the middle of a big tile that is gone before its edge. */
+internal fun Modifier.glowing(color: Color?): Modifier =
+    if (color == null) this else background(Brush.radialGradient(0f to color, 1f to color.copy(alpha = 0f)))
+
+/** The wall's outline while it loads, in the shapes that will fill it. */
+@Composable
+internal fun BandPlaceholder(index: Int, columns: Int, mixed: Boolean, compact: Boolean = true) {
+    val shape = if (mixed) WALL_PATTERN[index % WALL_PATTERN.size] else BlockShape.ROW
+    val quiet = if (compact) Modifier.clip(DiscoverTileShape).background(discoverTileColor())
+        else Modifier.clip(TileShape).background(MaterialTheme.sd.tile)
+    val margin = if (compact) DiscoverGridMargin else Spacing.md
+    val gap = if (compact) DiscoverGridGap else TileGap
+    if (!shape.big) WallRow(columns, margin, gap) { _, size -> Box(size.then(quiet)) }
+    else WallBand(shape, if (shape.left) 0 else columns - 2, columns) { repeat(1 + 2 * (columns - 2)) { Box(quiet) } }
+}
+
+/** Two rows high: its children as they are read, the one at [bigIndex] four times the size at its side. */
+@Composable
+private fun WallBand(shape: BlockShape, bigIndex: Int, columns: Int, content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth().padding(horizontal = DiscoverGridMargin)) { measurables, constraints ->
+        val gap = DiscoverGridGap.roundToPx()
+        val width = constraints.maxWidth
+        // Edges are rounded one by one, so the last column ends exactly where the rows above and below it do.
+        fun x(column: Int) = (width + gap) * column / columns
+        val row = (width + gap) / columns
+        val bigColumn = if (shape.left) 0 else columns - 2
+        val free = (0 until columns * 2).filter { it % columns !in bigColumn..bigColumn + 1 }.iterator()
+        val places = measurables.mapIndexed { i, measurable ->
+            val span = if (i == bigIndex) 2 else 1
+            val cell = if (i == bigIndex) bigColumn else free.next()
+            val left = x(cell % columns)
+            Triple(measurable.measure(Constraints.fixed(x(cell % columns + span) - gap - left, row * span - gap)), left, cell / columns * row)
+        }
+        layout(width, row * 2 - gap) { places.forEach { (tile, left, top) -> tile.place(left, top) } }
+    }
+}
 
 /** [columns] equal squares beside each other, with the page's side margins. */
 @Composable
-internal fun WallRow(columns: Int, tile: @Composable (Int, Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+internal fun WallRow(columns: Int, margin: Dp = DiscoverGridMargin, gap: Dp = DiscoverGridGap, tile: @Composable (Int, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(gap)) {
         repeat(columns) { i -> Box(Modifier.weight(1f).aspectRatio(1f)) { tile(i, Modifier.fillMaxSize()) } }
     }
 }
@@ -158,6 +217,7 @@ internal fun StickerPeek(app: AppModel, sticker: RemoteSticker, scope: Coroutine
     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 700f)) }
     val low = isLowAndWide()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        DialogBars(isDarkSd())
         val whole = Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value }.padding(vertical = Spacing.lg)
             .clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.colorScheme.surface)
         if (low) Row(whole, verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +243,7 @@ private fun PeekPicture(app: AppModel, sticker: RemoteSticker, onOpen: () -> Uni
             Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
                 onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
                 contentAlignment = Alignment.Center) {
-                AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.spokenName(),
+                AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = !LocalReduceMotion.current), sticker.spokenName(),
                     Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 if (listen != null) ListenPill(listen, sticker.soundMs, Modifier.align(Alignment.BottomCenter))
             }

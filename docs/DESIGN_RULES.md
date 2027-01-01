@@ -12,14 +12,16 @@ What the owner decided and what research settled. Screens may change; these stay
 
 ## The screens
 - Four tabs (Discover, Reply, Mine, Profile) with Create in the middle. They stay under an opened sticker. The app opens on Discover.
-- **Discover:** starts with round pictures: the person's own stickers, packs, then topics. A tap chooses, a second tap goes back. Packs stand between the
-  stickers only as one-row strips.
+- **Discover:** starts with round pictures: the person's own stickers, packs, then topics. A tap chooses, a second tap goes back. The wall mixes
+  sizes (owner, 2 Jan 2027): a big sticker, then a pack held like a hand of cards, each time on the other side, with a plain row between.
+  A search keeps equal tiles, which are quicker to compare.
 - **Reply:** one box for their message or a picture of the chat, then moods, then the person's own stickers ready to send. Moving stickers lead.
 - **Mine:** used lately, packs, then everything. Stickers or packs and what narrows them stand in one row, as on Discover.
 - **A pack** shows its first five real stickers and its one action. With fewer, the rest stays empty: no grey boxes.
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
 - **On an opened sticker, a tap or a hold likes it** and only the heart takes a like away. One with a sound plays it on a tap. Send is right below.
-- **Every sticker tile has the same size:** at least 92 dp, 6 dp apart, on the same quiet tile. More width gives more stickers, never bigger ones.
+- **Sticker tiles** are at least 92 dp in the supported widths. Discover keeps 3 dp between tiles and 6 dp at the sides. The library keeps its 6 dp gap.
+  Tiles are equal except for the big places on Discover. Wider screens make room for more columns.
 - **Mango marks the one main action** on a screen and what is chosen, nothing else. The pages are black or white; the stickers bring the colour.
 - **Like, Send, Save** stand in that order wherever a sticker is opened.
 - **A sticker carries no words about itself:** no source, no name under it, no label. Where it came from is a filter in Mine.

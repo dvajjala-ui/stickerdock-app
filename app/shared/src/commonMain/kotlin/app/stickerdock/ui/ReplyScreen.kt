@@ -123,7 +123,7 @@ private const val MOOD_POOL = 12
 internal object ReplyText {
     const val FIELD = "Paste their message"
     const val PRIVATE = "It stays on your phone."
-    const val PICTURE = "Choose screenshot"
+    const val PICTURE = "Add screenshot"
     const val EXAMPLE = "Try an example"
     const val CLEAR = "Clear message"
     const val FIND = "Find stickers"
@@ -234,7 +234,8 @@ internal fun ReplyScreen(
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(SLOW_LIBRARY_MS); slow = true }
 
-    val columns = wallColumns(with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth).value)
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth)
+    val columns = wallColumns(width.value, margin = Spacing.md, gap = TileGap)
     val cards = remember(ready, columns) { ready.orEmpty().chunked(columns) }
     val list = rememberLazyListState()
     val playing by rememberPlayingCards(list, cards, HomeMotion.HERO)
@@ -293,7 +294,7 @@ internal fun ReplyScreen(
                         HeroCards(app, row, i * columns, columns, playing, fresh = !greeted, side, onOpen = open)
                     }
                 }
-                HomeSection.WAITING -> if (slow) items(WAITING_ROWS) { BandPlaceholder(columns) }
+                HomeSection.WAITING -> if (slow) items(WAITING_ROWS) { BandPlaceholder(0, columns, mixed = false, compact = false) }
                 HomeSection.RESULTS -> {
                     if (matches.isNotEmpty()) {
                         if (results.isEmpty()) item("results-title") { SectionRow("Closest matches", side) }

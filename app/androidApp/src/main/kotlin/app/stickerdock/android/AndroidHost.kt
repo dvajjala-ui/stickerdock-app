@@ -96,7 +96,17 @@ class AndroidHost(private val activity: ComponentActivity, private val graph: Ap
         pendingReplyShares.trySend(input)
     }
 
+    private var darkSystemBars: Boolean? = null
+
+    init {
+        activity.addOnConfigurationChangedListener {
+            // Edge-to-edge reapplies the system theme on configuration changes. Restore the app's choice after it.
+            activity.window.decorView.post { darkSystemBars?.let(::applySystemBars) }
+        }
+    }
+
     override fun applySystemBars(dark: Boolean) {
+        darkSystemBars = dark
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark

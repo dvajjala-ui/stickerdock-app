@@ -190,7 +190,8 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             Box(Modifier.size(if (low) 200.dp else 236.dp).clip(RoundedCornerShape(Radius.xl))
                 .background(Brush.radialGradient(0f to MaterialTheme.sd.glow, 1f to MaterialTheme.sd.glow.copy(alpha = 0f)))
                 .touchToLike(onPlay = listen?.toggle) { likes++; likeRemote(app, current) }, contentAlignment = Alignment.Center) {
-                AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.fillMaxSize().padding(Spacing.md),
+                AsyncImage(rememberArt(client.imageUrl(current.filePath), play = !LocalReduceMotion.current), current.spokenName(),
+                    Modifier.fillMaxSize().padding(Spacing.md),
                     contentScale = ContentScale.Fit)
                 LikeBurst(likes)
             }
@@ -212,10 +213,10 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         }
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = WallWidth).fillMaxSize(),
             state = grid,
-            contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current),
-            horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
+            contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current, side = DiscoverGridMargin),
+            horizontalArrangement = Arrangement.spacedBy(DiscoverGridGap), verticalArrangement = Arrangement.spacedBy(DiscoverGridGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(Modifier.bleed(Spacing.md).padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(Modifier.bleed(DiscoverGridMargin).padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // Sideways there is no height for the actions under the sticker, and plenty of width beside it.
                     if (low) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                         picture()
@@ -251,7 +252,8 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             }
             if (more == null && !relatedFailed) items(placeholderCount, key = { "wait-$it" }) { StickerTilePlaceholder() }
             items(more.orEmpty(), key = { it.id }) { s ->
-                StickerTile(client.imageUrl(s.filePath), s.spokenName(), animated = s.animated, sound = s.hasSound,
+                StickerTile(rememberArt(client.imageUrl(s.filePath), play = false), s.spokenName(), animated = s.animated, sound = s.hasSound,
+                    shape = DiscoverTileShape, tint = discoverTileColor(), artPadding = DiscoverArtInset,
                     onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                     onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                     onClick = { ui.keep(s, more.orEmpty()); onOpenSticker(s) },

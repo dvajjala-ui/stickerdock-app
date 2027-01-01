@@ -187,15 +187,16 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
  * [picture] need not be named to a screen reader.
  */
 @Composable
-internal fun RoundPick(word: String, on: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit, picture: @Composable () -> Unit) {
+internal fun RoundPick(word: String, on: Boolean, modifier: Modifier = Modifier, onPick: () -> Unit, diameter: Dp = 64.dp,
+                       picture: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier.widthIn(min = 68.dp).selectable(selected = on, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onPick)
+        modifier.widthIn(min = diameter + 4.dp).selectable(selected = on, interactionSource = interaction, indication = null, role = Role.Tab, onClick = onPick)
             .padding(horizontal = 2.dp, vertical = Spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Box(Modifier.pressScale(interaction).size(64.dp).then(if (on) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier)
+        Box(Modifier.pressScale(interaction).size(diameter).then(if (on) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier)
             .padding(4.dp).clip(CircleShape).background(MaterialTheme.sd.tile), contentAlignment = Alignment.Center) { picture() }
         Text(word, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = if (on) colors.onSurface else colors.onSurfaceVariant)
     }

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="824" height="638" viewBox="0 0 824 638" role="img" aria-labelledby="title description">
+  <title id="title">StickerDock Discover grid spacing</title>
+  <desc id="description">Editable layout comparison at 360 dp. Browse alternates large stickers and packs. Search uses equal squares.</desc>
+  <rect width="824" height="638" rx="20" fill="#ECECEE"/>
+  <g font-family="DM Sans, Arial, sans-serif" fill="#111113">
+    <text x="36" y="49" font-size="27" font-weight="700">Discover grid spacing</text>
+    <text x="36" y="76" font-size="15" fill="#505057">6 dp side margins · 3 dp gaps · 8 dp corners</text>
+
+    <g id="browse" transform="translate(36 122)">
+      <text x="0" y="-12" font-size="16" font-weight="700">Browse · 360 dp</text>
+      <rect width="360" height="448" rx="12" fill="#FFFFFF"/>
+      <g id="browse-sticker-tiles" fill="#F6F6FA">
+        <rect x="6" y="6" width="231" height="231" rx="8"/>
+        <rect x="240" y="6" width="114" height="114" rx="8"/>
+        <rect x="240" y="123" width="114" height="114" rx="8"/>
+        <rect x="6" y="240" width="114" height="114" rx="8"/>
+        <rect x="123" y="240" width="114" height="114" rx="8"/>
+        <rect x="240" y="240" width="114" height="114" rx="8"/>
+        <rect x="6" y="357" width="114" height="85" rx="8"/>
+      </g>
+      <g id="browse-sticker-art-bounds" stroke="#777783" stroke-dasharray="4 4" fill="none">
+        <rect x="14" y="14" width="215" height="215" rx="5"/>
+        <rect x="242" y="8" width="110" height="110" rx="5"/>
+      </g>
+      <text x="121.5" y="119" font-size="15" text-anchor="middle">Large sticker</text>
+      <text x="121.5" y="144" font-size="13" fill="#505057" text-anchor="middle">231 dp tile · 8 dp art inset</text>
+      <g id="browse-pack">
+        <rect x="123" y="357" width="231" height="85" rx="8" fill="#E4F1EF"/>
+        <rect x="145" y="370" width="46" height="42" rx="5" fill="#FBFDFC" stroke="#84A29C" transform="rotate(-9 168 391)"/>
+        <rect x="178" y="370" width="46" height="42" rx="5" fill="#FBFDFC" stroke="#84A29C" transform="rotate(9 201 391)"/>
+        <rect x="161" y="366" width="46" height="42" rx="5" fill="#FFFFFF" stroke="#84A29C"/>
+        <text x="236" y="393" font-size="15">Pack tile</text>
+        <text x="236" y="414" font-size="12" fill="#505057">Cropped here</text>
+      </g>
+    </g>
+
+    <g id="search" transform="translate(428 122)">
+      <text x="0" y="-12" font-size="16" font-weight="700">Search · 360 dp</text>
+      <rect width="360" height="448" rx="12" fill="#0B0B0C"/>
+      <g id="search-sticker-tiles" fill="#17171B">
+        <rect x="6" y="6" width="114" height="114" rx="8"/>
+        <rect x="123" y="6" width="114" height="114" rx="8"/>
+        <rect x="240" y="6" width="114" height="114" rx="8"/>
+        <rect x="6" y="123" width="114" height="114" rx="8"/>
+        <rect x="123" y="123" width="114" height="114" rx="8"/>
+        <rect x="240" y="123" width="114" height="114" rx="8"/>
+        <rect x="6" y="240" width="114" height="114" rx="8"/>
+        <rect x="123" y="240" width="114" height="114" rx="8"/>
+        <rect x="240" y="240" width="114" height="114" rx="8"/>
+      </g>
+      <rect x="8" y="8" width="110" height="110" rx="5" stroke="#8B8B97" stroke-dasharray="4 4" fill="none"/>
+      <text x="63" y="59" font-size="14" text-anchor="middle" fill="#F5F5F6">114 dp tile</text>
+      <text x="63" y="81" font-size="12" text-anchor="middle" fill="#B5B5BF">2 dp art inset</text>
+      <text x="22" y="400" font-size="15" fill="#F5F5F6">Stickers stay equal in search.</text>
+      <text x="22" y="426" font-size="13" fill="#B5B5BF">The same spacing is used inside packs.</text>
+    </g>
+
+    <text x="36" y="606" font-size="14" fill="#505057">Columns by width · 320–384 dp: 3 · 411 dp: 4 · 600 dp: 6 · 840 dp: 8</text>
+  </g>
+</svg>

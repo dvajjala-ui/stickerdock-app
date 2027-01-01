@@ -3,6 +3,10 @@
 Started 2 Jan 2027 on the branch `feature/design-v2`. The owner asked for it: today's colours are wrong and the app looks zoomed in. Nothing here is on
 `main`. It goes there after the owner has seen it on their phone and said yes.
 
+The 2 Jan follow-up brings back a mixed Browse grid. Large stickers and packs alternate sides, with a row of equal tiles in between. Search stays equal.
+
+The next Discover pass puts the art closer together: 3 dp between tiles, 6 dp at the sides, and smaller topic circles. The pack and related-sticker grids use the same spacing. Those grids show still previews, and both the quick look and opened sticker follow Reduce motion. See the [editable grid spacing diagram](design/discover-grid-spacing.svg).
+
 ## What was wrong, measured
 The owner's phone (S24 Ultra) is set to a larger display size: 360 x 780 dp instead of 384 wide.
 
@@ -33,13 +37,13 @@ Structure only, never their names, icons, colours or words.
 | Night | page `0B0B0C`, tile `18181A`, raised `1E1E21` and `26262A`, text `F5F5F6`, quiet text `9B9BA1` |
 | Day | page `FFFFFF`, tile `F3F3F5`, raised `E8E8EC`, text `111113`, quiet text `66666D` |
 | Mango | `FFAB2E` with `1F1200` on it. Only the one main action of a screen, and what is chosen at night. By day a chosen thing is ink: mango on white is under 3:1 |
-| Side margin, grid gap | 12 dp, 6 dp |
-| Corners | tile 14, card 18, sheet 26, everything to press is a pill |
-| Sticker tile | at least 92 dp wide, all the same size. 320 and 360 dp: 3 in a row, 411: 4, 600: 5, 840: 8 |
+| Side margin, grid gap | Discover 6 dp, 3 dp. Library 12 dp, 6 dp |
+| Corners | Discover tile 8 dp, library tile 14 dp, card 18 dp, sheet 26 dp |
+| Discover sticker tile | At least 92 dp wide. 320 and 360 dp: 3 columns, 411: 4, 600: 6, 840: 8 |
 | Search | 40 dp high, 48 to touch |
 | Main button, round button | 48 dp |
 | Bottom bar | floats, 56 dp high, 12 dp from the sides, icon and word |
-| Mood circle | 56 dp picture, one word under it |
+| Discover topic circle | 48 dp picture inside a 56 dp ring, one word under it |
 
 ## Screens
 1. **Discover:** search, mood circles ("Yours" first, which replaces the Ready to send row), then the grid. Nothing chosen means everything.
@@ -66,5 +70,5 @@ Each step is a commit of its own with its tests, so one can be left out.
 ## Done when
 - All tests pass, and the pictures at 320, 360, 411, 600 and 840 dp, upright and sideways, and with large text, show nothing cut off.
 - Contrast holds: 4.5:1 for text, 3:1 for icons (`ThemeTest`).
-- On the owner's phone: at least 12 whole stickers on Discover's first screen, and two taps from opening the app to WhatsApp's chat list.
+- On the owner's phone: Browse starts with a large sticker and a plain row, with the first pack set into the grid below. Search results use equal tiles. The path from opening the app to WhatsApp's chat list is two taps.
 - [DESIGN_RULES.md](DESIGN_RULES.md) says what is new.

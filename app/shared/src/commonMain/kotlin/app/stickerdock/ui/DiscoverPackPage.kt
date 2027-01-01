@@ -228,10 +228,11 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
         },
     ) {
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = WallWidth).fillMaxSize(), state = grid,
-            contentPadding = gridPadding(Spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
+            contentPadding = gridPadding(Spacing.xl, side = DiscoverGridMargin),
+            horizontalArrangement = Arrangement.spacedBy(DiscoverGridGap), verticalArrangement = Arrangement.spacedBy(DiscoverGridGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(Modifier.bleed(Spacing.md).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(Modifier.bleed(DiscoverGridMargin).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(current.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(buildString {
                         append(packMeta(current, shown?.size ?: current.stickerCount))
@@ -255,7 +256,8 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
             items(shown.orEmpty(), key = { it.id }) { s ->
                 Box {
-                    StickerTile(client.imageUrl(s.filePath), s.spokenName(current.title), animated = s.animated, sound = s.hasSound,
+                    StickerTile(rememberArt(client.imageUrl(s.filePath), play = false), s.spokenName(current.title), animated = s.animated, sound = s.hasSound,
+                        shape = DiscoverTileShape, tint = discoverTileColor(), artPadding = DiscoverArtInset,
                         onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                         onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                         onClick = { ui.keep(s, shown.orEmpty()); onOpenSticker(s) },
@@ -265,10 +267,10 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
             }
             if (related.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "related-title") {
-                    SectionRow("More like this", Modifier.bleed(Spacing.md).padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md))
+                    SectionRow("More like this", Modifier.bleed(DiscoverGridMargin).padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md))
                 }
                 items(related, key = { "pack-${it.id}" }, span = { GridItemSpan(maxLineSpan) }) { other ->
-                    DiscoverPackRow(app, other, scope, Modifier.bleed(Spacing.md), blurred = other.adult && !adult,
+                    DiscoverPackRow(app, other, scope, Modifier.bleed(DiscoverGridMargin), blurred = other.adult && !adult,
                         divider = other != related.last(), onHide = { work.hidePack(app, snackbar, other.id) }) { ui.keep(other); onOpenPack(other) }
                 }
             }

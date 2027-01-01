@@ -133,7 +133,8 @@ internal val TileShape = RoundedCornerShape(Radius.md)
 internal val TileMin = 92.dp
 
 /** The padding of a sticker grid. What spans the whole row in it has margins of its own and takes [bleed] of [Spacing.md]. */
-internal fun gridPadding(bottom: Dp, top: Dp = 0.dp) = PaddingValues(start = Spacing.md, end = Spacing.md, top = top, bottom = bottom)
+internal fun gridPadding(bottom: Dp, top: Dp = 0.dp, side: Dp = Spacing.md) =
+    PaddingValues(start = side, end = side, top = top, bottom = bottom)
 
 /**
  * One sticker, the whole tile touchable. Callers say what a tap and a long press do and name them for TalkBack
@@ -157,6 +158,8 @@ fun StickerTile(
     /** For a tile that differs from the grid's: its corners, its tint, and how far the art stays off the edge. */
     shape: Shape = TileShape,
     tint: Color? = null,
+    /** Light behind the art, for a big tile. */
+    glow: Color? = null,
     artPadding: Dp = 6.dp,
     onSave: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
@@ -174,6 +177,7 @@ fun StickerTile(
             .pressScale(interaction)
             .clip(shape)
             .background(tint ?: MaterialTheme.sd.tile)
+            .glowing(glow)
             .then(if (selected) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier)
             .combinedClickable(interactionSource = interaction, indication = null,
                 onClickLabel = onClickLabel, onLongClickLabel = onLongClickLabel.takeIf { onLongClick != null },

@@ -15,6 +15,9 @@ import app.stickerdock.ui.homeHero
 import app.stickerdock.ui.homeSections
 import app.stickerdock.ui.moodFaces
 import app.stickerdock.ui.playingIds
+import app.stickerdock.ui.BlockShape
+import app.stickerdock.ui.WALL_PATTERN
+import app.stickerdock.ui.stickersPerPack
 import app.stickerdock.ui.stickerBlocks
 import app.stickerdock.ui.topicFaces
 import app.stickerdock.ui.wallPlaying
@@ -86,7 +89,7 @@ class HomeAndDiscoverModelTest {
     }
 
     @Test fun aWiderScreenGetsMoreColumnsNotGiantTiles() {
-        assertEquals(listOf(3, 3, 3, 4, 5, 8, 8), listOf(320f, 360f, 384f, 411f, 600f, 840f, 1200f).map(::wallColumns))
+        assertEquals(listOf(3, 3, 3, 4, 6, 8, 8), listOf(320f, 360f, 384f, 411f, 600f, 840f, 1200f).map { wallColumns(it) })
         assertEquals(listOf(4, 4, 4, 4, 2), stickerBlocks(stickers(18), columns = 4).map { it.stickers.size })
     }
 
@@ -100,18 +103,45 @@ class HomeAndDiscoverModelTest {
                      featured: RemotePack? = null, hint: Boolean = false, more: Boolean = false) =
         discoverItems(packs, stickers(count), false, featured, forYou, topStickers, topPacks, hint, more = more).map { it.key }
 
-    @Test fun browseStartsWithAScreenOfStickersAndThenPutsOneStripAfterEveryTwelve() {
+    @Test fun theWallMixesBigStickersAndPacksAndKeepsTheReadingOrder() {
+        val list = stickers(40).map { if (it.id in listOf("s3", "s14")) it.copy(kind = "animated") else it }
+        val wall = stickerBlocks(list, mixed = true, packs = 1, morePacks = false)
+        assertEquals(listOf(BlockShape.BIG_LEFT, BlockShape.ROW, BlockShape.PACK_RIGHT, BlockShape.ROW, BlockShape.BIG_RIGHT, BlockShape.ROW, BlockShape.BIG_LEFT, BlockShape.ROW),
+            wall.take(8).map { it.shape }, "where no pack is left a big sticker takes its place")
+        assertEquals("s3", wall[0].big?.id, "the moving one of the band is the big one")
+        assertEquals("s14" to 1, wall[4].big?.id to wall[4].bigIndex, "at the right it is read after the small one of the upper row")
+        assertEquals(list.map { it.id }.toSet(), wall.flatMap { it.stickers }.map { it.id }.toSet())
+        assertEquals(40, wall.sumOf { it.stickers.size }, "every sticker once")
+        assertEquals(setOf("s3", "s14"), wallPlaying(wall))
+        // Across a wider screen the big places leave two rows of small ones beside them.
+        assertEquals(listOf(13, 8, 12, 8), stickerBlocks(stickers(60), columns = 8, mixed = true, packs = 9).take(4).map { it.stickers.size })
+        listOf(3, 5, 8).forEach { columns ->
+            val two = stickerBlocks(stickers(400), columns, mixed = true, packs = 99).take(WALL_PATTERN.size)
+            assertEquals(two.sumOf { it.stickers.size }, 2 * stickersPerPack(columns))
+        }
+    }
+
+    @Test fun aPackThatArrivesLateFindsItsPlaceKeptFree() {
+        val few = stickerBlocks(stickers(120), mixed = true, packs = 1, morePacks = true)
+        assertEquals(few, stickerBlocks(stickers(120), mixed = true, packs = 20), "nothing moves when the other packs come")
+        val first = stickerBlocks(stickers(58), mixed = true, packs = 20, more = true)
+        assertEquals(first, stickerBlocks(stickers(120), mixed = true, packs = 20).take(first.size), "nor when more stickers do")
+        assertEquals(58, stickerBlocks(stickers(58), mixed = true, packs = 20).sumOf { it.stickers.size }, "at the end everything is shown")
+    }
+
+    @Test fun browsePutsTheFreshPackFirstAndWhatIsLeftAfterTheWall() {
         val packs = listOf(pack("a"), pack("b"), pack("c"))
-        assertEquals(List(4) { "wall" } + "hint" + List(4) { "wall" } + listOf("for-you", "pack-b", "pack-a", "pack-c"),
-            keys(packs, 24, forYou = true, featured = packs[1], hint = true).map { if (it.startsWith("block")) "wall" else it }, "the fresh pack leads, once")
-        // While more stickers are on their way, a strip waits for its place in the wall.
-        assertEquals(listOf("pack-a"), keys(packs, 36, more = true).filterNot { it.startsWith("block") })
+        fun items(count: Int) = discoverItems(packs, stickers(count), false, packs[1], forYou = true, hint = true)
+        fun inside(count: Int) = items(count).filterIsInstance<DiscoverItem.Wall>().mapNotNull { it.pack?.id }
+        assertEquals(listOf("b", "a"), inside(22), "the fresh pack leads")
+        assertEquals(List(4) { "wall" } + "hint" + List(4) { "wall" } + listOf("for-you", "pack-c"),
+            items(22).map { if (it is DiscoverItem.Wall) "wall" else it.key }, "no pack twice")
         // Only packs, or only stickers, is still a page.
         assertEquals(listOf("pack-a", "pack-b", "pack-c"), keys(packs, 0, featured = packs[0]))
         assertEquals(listOf("block-s1"), keys(emptyList(), 2))
     }
 
-    @Test fun stickersWithSoundStandRightAfterTheFirstTwelveAndMoveNoStrip() {
+    @Test fun stickersWithSoundStandAfterTheFirstPackAndMoveNoStrip() {
         fun items(sounds: Boolean, count: Int = 24) = discoverItems(listOf(pack("a")), stickers(count), false, null, forYou = true, hint = true, sounds = sounds)
             .map { it.key }.map { if (it.startsWith("block")) "wall" else it }
         assertEquals(List(4) { "wall" } + listOf("hint", "sounds", "wall"), items(sounds = true).take(7))
@@ -123,7 +153,7 @@ class HomeAndDiscoverModelTest {
     @Test fun whatIsNewTodayStandsBeforeForYouAndMovesNothing() {
         fun items(new: Boolean, count: Int = 60) = discoverItems(listOf(pack("a")), stickers(count), false, null, forYou = true, new = new, more = true).map { it.key }
         val all = items(new = true)
-        assertEquals(listOf("new-today", "for-you", "pack-a"), all.filterNot { it.startsWith("block") })
+        assertEquals(listOf("new-today", "for-you"), all.filterNot { it.startsWith("block") })
         assertEquals(6, all.takeWhile { it != "new-today" }.count { it.startsWith("block") })
         assertEquals(items(new = false), all - "new-today")
         assertFalse("new-today" in items(new = true, count = 9), "a short wall is new enough by itself")
@@ -131,16 +161,18 @@ class HomeAndDiscoverModelTest {
     }
 
     @Test fun aStripThatArrivesLateMovesNoOtherStrip() {
-        val packs = (1..8).map { pack("p$it") }
-        fun places(forYou: Boolean, top: Boolean) = keys(packs, 120, forYou, top, if (top) listOf(pack("p2"), pack("x"), pack("y")) else emptyList(), more = true)
-            .let { all -> all.filter { it.startsWith("pack") }.associateWith { key -> all.takeWhile { it != key }.count { it.startsWith("block") } } }
-        assertEquals(12, places(forYou = false, top = false)["pack-p1"])
-        assertEquals(places(forYou = false, top = false), places(forYou = true, top = true))
+        val packs = (1..20).map { pack("p$it") }
+        fun places(forYou: Boolean, top: Boolean) = keys(packs, 160, forYou, top, if (top) listOf(pack("p2"), pack("x"), pack("y")) else emptyList(), more = true)
+            .let { all -> all.filterNot { it.startsWith("block") }.associateWith { key -> all.takeWhile { it != key }.count { it.startsWith("block") } } }
+        val all = places(forYou = true, top = true)
+        assertEquals(mapOf("for-you" to 8, "top-stickers" to 16, "top-pack-x" to 28, "top-pack-y" to 44), all)
+        assertEquals(all - "for-you", places(forYou = false, top = true))
+        assertEquals(all.filterKeys { it == "for-you" }, places(forYou = true, top = false))
     }
 
     @Test fun rankedPacksTheListLacksGetTheirOwnPlace() {
         val all = keys(listOf(pack("a")), 9, forYou = true, topStickers = true, topPacks = listOf(pack("a"), pack("x"), pack("y")))
-        assertEquals(listOf("for-you", "pack-a", "top-stickers", "top-pack-x", "top-pack-y"), all.filterNot { it.startsWith("block") })
+        assertEquals(listOf("for-you", "top-stickers", "top-pack-x", "top-pack-y"), all.filterNot { it.startsWith("block") })
         assertFalse(discoverItems(listOf(pack("a")), stickers(9), searching = true, featured = null, forYou = false, topStickers = true, topPacks = listOf(pack("x")))
             .any { it.key.startsWith("top-") }, "a search answers the search")
     }
