@@ -81,7 +81,7 @@ internal object WallText {
 
 /** What a tile of the wall lies on: one quiet tone a step off the page, so cut-outs and stills both get a clean edge. */
 @Composable
-internal fun wallTint(): Color = if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+internal fun wallTint(): Color = MaterialTheme.sd.tile
 
 /**
  * One band of the wall, edge to edge: square cells with a hairline between them, the big sticker over two by two.

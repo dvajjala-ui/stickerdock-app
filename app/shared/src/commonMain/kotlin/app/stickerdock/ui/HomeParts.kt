@@ -75,12 +75,6 @@ internal object HomeIcons {
     val Check: ImageVector by lazy { stroked("Check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
 }
 
-/** The four soft fills Home's tiles take turns with. On ink they turn muddy behind a sticker, so there it is one quiet fill. */
-@Composable
-private fun softFill(index: Int): Color = if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else with(MaterialTheme.sd) {
-    when (index % 4) { 0 -> accentSoft; 1 -> popSoft; 2 -> warningSoft; else -> successSoft }
-}
-
 /** A section's heading: an icon on a volt tile, the title, and where the rest is. */
 @Composable
 internal fun HomeTitle(icon: ImageVector, title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
@@ -164,7 +158,7 @@ internal fun HeroCards(app: AppModel, stickers: List<StickerItem>, first: Int, c
                        modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         stickers.forEachIndexed { i, sticker ->
-            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(RoundedCornerShape(Radius.lg)).background(softFill(first + i))) {
+            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.sd.tile)) {
                 HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing, inset = 10.dp) { onOpen(sticker.id) }
                 SendButton(spokenName(app, sticker), Modifier.fillMaxWidth().padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.xs)) {
                     SendFirst.sendLocal(app, sticker.id)
@@ -218,7 +212,7 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 Box(Modifier.pressScale(interaction).size(64.dp).clip(shape)
-                    .background(if (on) MaterialTheme.sd.volt else softFill(index + 2))
+                    .background(if (on) MaterialTheme.sd.volt else MaterialTheme.sd.tile)
                     .then(if (on) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier),
                     contentAlignment = Alignment.Center) {
                     val face = faces?.get(word)

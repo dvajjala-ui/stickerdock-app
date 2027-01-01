@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -701,9 +702,8 @@ private fun CreateSheet(
             Text("Make a sticker", style = MaterialTheme.typography.headlineSmall)
             if (onDraft != null) CreateRow(DraftText.RESUME, DraftText.RESUME_LINE, DockIcons.Clock, onDraft)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                // Lime beside ink, the app icon's pair. Not the AI violet: neither uses AI (screen review 9 Dec).
                 CreateTile("Photo", "Cut out + caption", sd.volt, sd.onVolt, DockIcons.Cutout, Modifier.weight(1f), onPhoto)
-                // Ink, not the AI violet: making a moving sticker uses no AI (screen review 9 Dec). Volt beside ink is
-                // the app icon's pair.
                 CreateTile("Video / GIF", "A moving sticker", sd.ink, sd.onInk, DockIcons.Motion, Modifier.weight(1f), onVideo)
             }
             CreateRow("Text sticker", "Type a line and pick a look. No photo needed", DockIcons.Lettering, onText)
@@ -719,12 +719,12 @@ private fun CreateSheet(
 @Composable
 private fun CreateTile(title: String, subtitle: String, color: Color, onColor: Color, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     PeelSticker(color, modifier.height(128.dp).clickable(role = Role.Button, onClick = onClick),
-        flap = onColor.copy(alpha = 0.28f), fold = 20.dp) {
+        flap = onColor.copy(alpha = 0.55f).compositeOver(color), fold = 20.dp) {
         Column(Modifier.fillMaxSize().padding(Spacing.md), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(icon, null, Modifier.size(34.dp), tint = onColor)
             Column {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = onColor)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = onColor.copy(alpha = 0.8f))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = onColor)
             }
         }
     }

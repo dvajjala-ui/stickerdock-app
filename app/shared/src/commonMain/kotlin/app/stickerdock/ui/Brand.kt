@@ -371,16 +371,16 @@ fun DockTopBar(title: String? = null, actions: @Composable RowScope.() -> Unit =
 data class DockItem(val key: String, val label: String, val icon: ImageVector, val avatarPath: String? = null)
 
 /**
- * 60 dp bar (Material's is 80 dp) with a volt pill behind the selected icon, and a raised ink Create button at the
+ * 64 dp bar (Material's is 80 dp) with a rounded square around the open tab, and a raised Create button at the
  * centre — the Sticker.ly-style "plus in the middle" pattern from the research, in our own colours.
  */
 @Composable
 fun DockBar(items: List<DockItem>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().background(colors.surface)) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.sd.bar)) {
         HorizontalDivider(color = colors.outlineVariant, thickness = 1.dp)
         Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(60.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val half = items.size / 2
@@ -401,9 +401,8 @@ fun isLowAndWide(): Boolean {
 /** [DockBar] standing at the left edge, for [isLowAndWide]: the same tabs in the same order, Create in the middle. */
 @Composable
 fun DockRail(items: List<DockItem>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxHeight().background(colors.surface)
+        Modifier.fillMaxHeight().background(MaterialTheme.sd.bar)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).width(72.dp),
     ) {
         val half = items.size / 2
@@ -416,31 +415,27 @@ fun DockRail(items: List<DockItem>, selected: String, onSelect: (String) -> Unit
 @Composable
 private fun DockTab(item: DockItem, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    Column(
-        modifier.clickable(interaction, indication = null, role = Role.Tab, onClick = onClick)
-            .pressScale(interaction),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    val color = if (selected) MaterialTheme.sd.onTab else MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier.selectable(selected, interaction, indication = null, role = Role.Tab, onClick = onClick).pressScale(interaction),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(Radius.pill))
-                .background(if (selected) MaterialTheme.sd.volt else Color.Transparent),
-            contentAlignment = Alignment.Center,
+        Column(
+            Modifier.widthIn(min = 56.dp).height(54.dp).clip(RoundedCornerShape(Radius.lg - 3.dp))
+                .background(if (selected) MaterialTheme.sd.tab else Color.Transparent).padding(horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             if (item.avatarPath != null) {
                 // Sticker.ly shows the profile photo as its own tab icon; the host only hands back a path that exists.
                 AsyncImage(localModel(item.avatarPath), null,
                     Modifier.size(22.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            } else {
-                Icon(item.icon, null, Modifier.size(22.dp),
-                    tint = if (selected) MaterialTheme.sd.onVolt else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            } else Icon(item.icon, null, Modifier.size(22.dp), tint = color)
+            // Grows with the phone's font size only as far as the tab is wide: "Discover" lost its last letter at 1.6.
+            val label = MaterialTheme.typography.labelSmall
+            val size = with(LocalDensity.current) { minOf(label.fontSize.toPx(), 13.dp.toPx()).toSp() }
+            Text(item.label, Modifier.padding(top = 3.dp), style = label.copy(fontSize = size, lineHeight = size * 1.2f), maxLines = 1,
+                color = color, textAlign = TextAlign.Center)
         }
-        // Grows with the phone's font size only as far as the tab is wide: "Discover" lost its last letter at 1.6.
-        val label = MaterialTheme.typography.labelSmall
-        val size = with(LocalDensity.current) { minOf(label.fontSize.toPx(), 14.dp.toPx()).toSp() }
-        Text(item.label, Modifier.padding(top = 2.dp), style = label.copy(fontSize = size, lineHeight = size * 1.2f), maxLines = 1,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center)
     }
 }
 
@@ -449,13 +444,13 @@ private fun CreateButton(onClick: () -> Unit, raise: Dp = 6.dp) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier.offset(y = -raise).size(50.dp).pressScale(interaction).shadow(6.dp, CircleShape)
-            .clip(CircleShape).background(MaterialTheme.sd.ink)
+            .clip(CircleShape).background(MaterialTheme.colorScheme.primary)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Make a sticker" },
         contentAlignment = Alignment.Center,
     ) {
         // Volt plus on ink in light mode; in dark mode ink is near-white, so the plus turns ink-black.
-        Icon(DockIcons.Plus, null, Modifier.size(26.dp), tint = if (isDarkSd()) MaterialTheme.sd.onInk else MaterialTheme.sd.volt)
+        Icon(DockIcons.Plus, null, Modifier.size(26.dp), tint = if (isDarkSd()) MaterialTheme.sd.onVolt else MaterialTheme.sd.volt)
     }
 }
 
