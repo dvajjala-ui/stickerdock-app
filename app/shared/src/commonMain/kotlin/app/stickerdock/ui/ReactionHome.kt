@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -163,7 +165,12 @@ internal fun ReactionHome(
     // A tablet, or a phone held sideways.
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
     val gutter = PaddingValues(horizontal = Spacing.lg)
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xl),
+    val list = rememberLazyListState()
+    // Two cards side by side, four where there is room: everything ready to send is in sight or one flick away.
+    val cardColumns = if (wide) 4 else 2
+    val cards = remember(hero, cardColumns) { hero.chunked(cardColumns) }
+    val playing by rememberPlayingCards(list, cards, HomeMotion.HERO)
+    LazyColumn(modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         val sections = homeSections(loaded, term.isNotEmpty(), hero.isNotEmpty(), app.discover.configured)
         sections.forEach { section ->
@@ -182,10 +189,10 @@ internal fun ReactionHome(
                         query = ""; focus.clearFocus()
                     }
                 }
-                HomeSection.HERO -> item("hero") {
-                    Column {
-                        HomeTitle(HomeIcons.Send, HomeText.HERO_TITLE, Modifier.padding(gutter))
-                        HeroRow(app, hero, fresh = !greeted, onOpen = open)
+                HomeSection.HERO -> {
+                    item("hero") { HomeTitle(HomeIcons.Send, HomeText.HERO_TITLE, Modifier.padding(gutter)) }
+                    itemsIndexed(cards, key = { i, _ -> heroKey(i) }) { i, row ->
+                        HeroCards(app, row, i * cardColumns, cardColumns, playing, fresh = !greeted, Modifier.padding(gutter), onOpen = open)
                     }
                 }
                 HomeSection.WAITING -> if (slow) item("waiting") {

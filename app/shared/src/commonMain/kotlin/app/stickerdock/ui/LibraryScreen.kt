@@ -106,31 +106,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Provenance is recorded at import time. A restored sticker can predate source tracking. */
-internal fun stickerSourceText(origin: String): String? = when (origin) {
-    Origin.DISCOVER.name -> "From Discover"
-    Origin.CREATE.name -> "Made by you"
-    Origin.IMPORT.name -> "Imported"
-    Origin.SHARE.name -> "Shared from app"
-    Origin.RESTORE.name -> "From backup"
-    else -> null
-}
-
-@Composable
-private fun SourceLabel(origin: String) {
-    stickerSourceText(origin)?.let {
-        Text(it, Modifier.fillMaxWidth().padding(top = 2.dp),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 private enum class LibraryMode { STICKERS, PACKS }
 private const val PAGE = 300
 private const val KEY_SORT = "library_sort"
 internal const val KEY_IMPORT_DISMISSED = "import_banner_dismissed"
 private const val KEY_TIDY_DISMISSED = "pack_tidy_dismissed"
-private enum class KindFilter(val label: String) { ALL("All"), FAVORITES("Liked"), SENT("Sent"), STATIC("Still"), ANIMATED("Moving") }
+/** The last two say where a sticker came from, so no sticker has to carry it under its picture (owner, TODO). */
+private enum class KindFilter(val label: String) {
+    ALL("All"), FAVORITES("Liked"), SENT("Sent"), STATIC("Still"), ANIMATED("Moving"), MADE("Made by you"), DISCOVER("From Discover")
+}
 
 /** Which view Mine should open into when reached from Profile or another tab (its tiles and counts). */
 enum class MineView { STICKERS, PACKS, LIKED, SENT }
@@ -207,6 +191,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
         kind = when (kindFilter) { KindFilter.STATIC -> StickerKind.STATIC; KindFilter.ANIMATED -> StickerKind.ANIMATED; else -> null },
         favoritesOnly = kindFilter == KindFilter.FAVORITES,
         sentOnly = kindFilter == KindFilter.SENT,
+        origin = when (kindFilter) { KindFilter.MADE -> Origin.CREATE; KindFilter.DISCOVER -> Origin.DISCOVER; else -> null },
         includeAdult = app.adultEnabled || app.vaultOpen,
         vault = app.vaultOpen,
         limit = PAGE * pages,
@@ -390,21 +375,17 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                         // (owner, 12 Dec — Sticker.ly style, replacing the chip-row Select button). While selecting, a
                         // tap picks or drops it, and a hold-and-drag picks a run. TalkBack can also reach Like.
                         val picked = item.id in selection
-                        Column {
-                            StickerTile(
-                                model = app.model(item), description = item.spokenName(packNames[item.id]), selected = picked,
-                                favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
-                                onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
-                                onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
-                                onLongClickLabel = if (selecting) null else StickerGestures.select(false),
-                                onClick = { if (selecting) selection = selection.toggle(item.id) else detailId = item.id },
-                                onLongClick = if (selecting) null else ({ selectMode = true; selection = setOf(item.id) }),
-                            )
-                            if (!app.vaultOpen && !selecting) SourceLabel(item.origin)
-                        }
+                        StickerTile(
+                            model = app.model(item), description = item.spokenName(packNames[item.id]), selected = picked,
+                            favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
+                            onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
+                            onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
+                            onLongClickLabel = if (selecting) null else StickerGestures.select(false),
+                            onClick = { if (selecting) selection = selection.toggle(item.id) else detailId = item.id },
+                            onLongClick = if (selecting) null else ({ selectMode = true; selection = setOf(item.id) }),
+                        )
                     }
                     if (likedFromDiscover.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "liked-discover-heading") { SectionRow("From Discover") }
                         items(likedFromDiscover, key = { "liked-discover-${it.id}" }) { sticker ->
                             StickerTile(app.discover.imageUrl(sticker.filePath), sticker.spokenName(), favorite = true,
                                 animated = sticker.animated, sound = sticker.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
@@ -709,6 +690,12 @@ private fun StickersEmpty(query: String, kindFilter: KindFilter, vault: Boolean,
         kindFilter == KindFilter.ANIMATED -> EmptyState("No moving stickers yet",
             "Make one from a short video or GIF. It takes a few seconds.",
             if (vault) null else "Make a moving sticker" to host::createFromVideo, "Show all stickers" to onShowAll)
+        kindFilter == KindFilter.MADE -> EmptyState("Nothing made by you yet",
+            "Make one from a photo: we cut out the subject and you add the caption.",
+            if (vault) null else "Make a sticker from a photo" to host::createFromPhoto, "Show all stickers" to onShowAll)
+        kindFilter == KindFilter.DISCOVER -> EmptyState("Nothing from Discover yet",
+            "Open a sticker in Discover and tap Save. It shows up here.",
+            "Show all stickers" to onShowAll)
         else -> EmptyState("No still stickers yet",
             "Make one from a photo: we cut out the subject and you add the caption.",
             if (vault) null else "Make a sticker from a photo" to host::createFromPhoto, "Show all stickers" to onShowAll)

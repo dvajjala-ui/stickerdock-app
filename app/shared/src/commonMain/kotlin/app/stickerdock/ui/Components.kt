@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +122,8 @@ object StickerGestures {
     const val OPEN = "Open sticker"
     const val SHARE = "Share sticker"
     const val HINT = "Tap a sticker to open it, hold to share it."
+    /** On an opened sticker, which has Send right below it, a hold and a tap like it instead (owner, TODO). */
+    const val LIKE = "Like sticker"
 
     /** While stickers are being selected, a tap or a hold picks or drops one instead. */
     fun select(selected: Boolean) = if (selected) "Deselect sticker" else "Select sticker"
@@ -216,18 +219,19 @@ fun StickerTile(
 }
 
 /**
- * For a sticker shown large on its own page, where a tap has nothing more to open: a long press shares it, with the
- * same buzz as a tile, and TalkBack offers it as [StickerGestures.SHARE]. [onTap] plays the sound of one that has a sound.
+ * For a sticker shown large on its own page, where a tap has nothing more to open: a hold likes it, with the same buzz as
+ * a tile, and so does a tap. One with a sound plays it on a tap instead ([onPlay]).
  */
 @Composable
-internal fun Modifier.holdToShare(onTap: (() -> Unit)? = null, onShare: () -> Unit): Modifier {
+internal fun Modifier.touchToLike(onPlay: (() -> Unit)? = null, onLike: () -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
-    val heldToShare = LocalHeldToShare.current
-    val share by rememberUpdatedState({ heldToShare(); onShare() })
-    val tap by rememberUpdatedState(onTap)
-    return pointerInput(haptics) {
-        detectTapGestures(onTap = { tap?.invoke() }, onLongPress = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); share() })
-    }.semantics(mergeDescendants = true) { onLongClick(StickerGestures.SHARE) { share(); true } }
+    val like by rememberUpdatedState({ haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLike() })
+    val tap by rememberUpdatedState(onPlay ?: { like() })
+    return pointerInput(Unit) { detectTapGestures(onTap = { tap() }, onLongPress = { like() }) }
+        .semantics(mergeDescendants = true) {
+            onClick(if (onPlay != null) ListenText.LISTEN else StickerGestures.LIKE) { tap(); true }
+            onLongClick(StickerGestures.LIKE) { like(); true }
+        }
 }
 
 @Composable

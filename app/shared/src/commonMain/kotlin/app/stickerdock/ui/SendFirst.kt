@@ -132,9 +132,10 @@ object SendFirst {
     }
 
     /** Same, for a Discover sticker: save it first, then offer the tray. */
-    fun addRemoteToTray(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState) {
+    fun addRemoteToTray(app: AppModel, sticker: RemoteSticker, scope: CoroutineScope, snackbar: SnackbarHostState, busy: (Boolean) -> Unit = {}) {
         scope.launch {
-            val result = runCatching { app.saver.saveSticker(sticker) }
+            busy(true)
+            val result = try { runCatching { app.saver.saveSticker(sticker) } } finally { busy(false) }
             val id = (result.getOrNull() as? AddResult.Added)?.id ?: (result.getOrNull() as? AddResult.Duplicate)?.id
             if (id == null) {
                 val why = (result.getOrNull() as? AddResult.Rejected)?.reason

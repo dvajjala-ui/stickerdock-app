@@ -173,6 +173,8 @@ data class StickerFilter(
     val favoritesOnly: Boolean = false,
     /** Only stickers you have sent, newest send first (Profile's Sent tile, TODO 11); [sort] is not used then. */
     val sentOnly: Boolean = false,
+    /** Only stickers that came to the library this way: made here, saved from Discover, and so on. */
+    val origin: Origin? = null,
     val includeAdult: Boolean = false,
     val vault: Boolean = false,
     val limit: Int = 600,
@@ -350,7 +352,7 @@ class Library(
         if (!f.typos || exact.size >= f.limit || !Tags.typoCandidate(f.query)) return exact
         val have = exact.mapTo(HashSet()) { it.id }
         val near = q.browseStickers(f.kind?.name, if (f.favoritesOnly) 1L else 0L, if (f.includeAdult) 1L else 0L, f.vault,
-            StickerSort.NEWEST.name, TYPO_POOL.toLong(), 0L).executeAsList().asSequence()
+            f.origin?.name, StickerSort.NEWEST.name, TYPO_POOL.toLong(), 0L).executeAsList().asSequence()
             .filter { it.id !in have }
             .mapNotNull { row ->
                 Tags.typoRank(f.query, "${row.label} ${row.tags} ${row.auto_tags} ${row.auto_caption} ${row.origin_ref.orEmpty()}")
@@ -460,14 +462,21 @@ class Library(
         q.savedDiscoverSticker(rating.name, sha256.orEmpty(), remoteId)
             .asFlow().mapToOneOrNull(Dispatchers.Default).map { it != null }
 
-    fun toggleDiscoverLike(remoteId: String, sha256: String?, rating: Rating) = q.transaction {
+    fun toggleDiscoverLike(remoteId: String, sha256: String?, rating: Rating) = changeDiscoverLike(remoteId, sha256, rating) { !it }
+
+    /** Likes it. One that is liked already stays liked, and nothing is written again. */
+    fun likeDiscover(remoteId: String, sha256: String?, rating: Rating) = changeDiscoverLike(remoteId, sha256, rating) { true }
+
+    private fun changeDiscoverLike(remoteId: String, sha256: String?, rating: Rating, wanted: (liked: Boolean) -> Boolean) = q.transaction {
         val linkedSha = q.discoverLike(remoteId).executeAsOneOrNull()
         val sha = linkedSha ?: sha256.orEmpty()
         val liked = q.isDiscoverLiked(remoteId, rating.name, sha).executeAsOneOrNull() != null
+        val like = wanted(liked)
+        if (like == liked) return@transaction
         val time = now()
-        if (liked) q.deleteDiscoverLike(remoteId) else q.insertDiscoverLike(remoteId, sha, rating.name, time)
-        q.setLocalDiscoverFavorite(!liked, time, rating.name, sha, remoteId)
-        q.queueLikeChange(remoteId, !liked, false, time)
+        if (like) q.insertDiscoverLike(remoteId, sha, rating.name, time) else q.deleteDiscoverLike(remoteId)
+        q.setLocalDiscoverFavorite(like, time, rating.name, sha, remoteId)
+        q.queueLikeChange(remoteId, like, false, time)
     }
 
     // ---------------- likes across phones (sync/SyncManager sends and fetches; this phone's likes stay the truth) ----------------
@@ -931,8 +940,8 @@ class Library(
         if (count >= StickerRules.MIN_PACK) return TrayPrep(packId, emptyList())
         val inPack = q.packStickers(packId).executeAsList().map { it.id }.toSet()
         val general = pack.rating == Rating.GENERAL.name
-        val pool = (q.browseStickers(pack.kind, 1L, 1L, pack.vault, StickerSort.NEWEST.name, 100L, 0L).executeAsList() +
-            q.browseStickers(pack.kind, 0L, 1L, pack.vault, StickerSort.NEWEST.name, 200L, 0L).executeAsList())
+        val pool = (q.browseStickers(pack.kind, 1L, 1L, pack.vault, null, StickerSort.NEWEST.name, 100L, 0L).executeAsList() +
+            q.browseStickers(pack.kind, 0L, 1L, pack.vault, null, StickerSort.NEWEST.name, 200L, 0L).executeAsList())
             .distinctBy { it.id }
             .filter { it.id !in inPack && (!general || it.rating == Rating.GENERAL.name) }
             .take(StickerRules.MIN_PACK - count)
@@ -1525,9 +1534,9 @@ class Library(
     private fun stickerQuery(f: StickerFilter) = if (f.sentOnly && Tags.searchPattern(f.query) == null) {
         q.recentStickers(f.vault, if (f.includeAdult) 1L else 0L, f.limit.toLong(), ::Sticker)
     } else Tags.searchPattern(f.query)?.let { pattern ->
-        q.searchStickers(f.vault, if (f.includeAdult) 1L else 0L, f.kind?.name, if (f.favoritesOnly) 1L else 0L, pattern, f.limit.toLong())
+        q.searchStickers(f.vault, if (f.includeAdult) 1L else 0L, f.kind?.name, if (f.favoritesOnly) 1L else 0L, f.origin?.name, pattern, f.limit.toLong())
     } ?: q.browseStickers(f.kind?.name, if (f.favoritesOnly) 1L else 0L, if (f.includeAdult) 1L else 0L, f.vault,
-        f.sort.name, f.limit.toLong(), 0L)
+        f.origin?.name, f.sort.name, f.limit.toLong(), 0L)
 
     private fun cleanPackName(name: String) = name.trim().replace(Regex("\\s+"), " ").take(StickerRules.MAX_NAME).ifBlank { "My stickers" }
 

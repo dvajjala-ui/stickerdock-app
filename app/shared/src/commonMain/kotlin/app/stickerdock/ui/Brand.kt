@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
@@ -58,9 +59,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +85,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -217,13 +223,25 @@ fun SearchPill(
     onSearch: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
+    // Back first puts the keyboard away. The cursor goes with it, so the field does not look busy with nothing to type on.
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val inField = remember { mutableStateOf(false) }
+    LaunchedEffect(keyboard, density, focus) {
+        var open = false
+        snapshotFlow { keyboard.getBottom(density) > 0 }.collect { shown ->
+            if (open && !shown && inField.value) focus.clearFocus()
+            open = shown
+        }
+    }
     BasicTextField(
         value = value, onValueChange = onValueChange, singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
         cursorBrush = SolidColor(MaterialTheme.sd.ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+        modifier = modifier.fillMaxWidth().onFocusChanged { inField.value = it.isFocused }.semantics { contentDescription = placeholder },
         decorationBox = { field ->
             Row(
                 Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(Radius.pill))
@@ -404,7 +422,7 @@ private fun DockTab(item: DockItem, selected: Boolean, modifier: Modifier, onCli
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.width(48.dp).height(28.dp).clip(RoundedCornerShape(Radius.pill))
+            Modifier.width(56.dp).height(32.dp).clip(RoundedCornerShape(Radius.pill))
                 .background(if (selected) MaterialTheme.sd.volt else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
@@ -590,6 +608,14 @@ object DockIcons {
             verticalLineTo(5.5f); arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, -1.5f); close()
             moveTo(4.5f, 17f); lineTo(9.5f, 12f); lineTo(13f, 15.5f); lineTo(15f, 13.5f); lineTo(19.5f, 18f)
             moveTo(17f, 8.5f); arcToRelative(1.5f, 1.5f, 0f, true, true, -3f, 0f); arcToRelative(1.5f, 1.5f, 0f, true, true, 3f, 0f)
+        }
+    }
+
+    /** A pencil: change this. */
+    val Pencil: ImageVector by lazy {
+        stroked("Pencil") {
+            moveTo(4.5f, 19.5f); lineTo(5.5f, 15f); lineTo(16f, 4.5f); lineTo(19.5f, 8f); lineTo(9f, 18.5f); close()
+            moveTo(13.5f, 7f); lineTo(17f, 10.5f)
         }
     }
 

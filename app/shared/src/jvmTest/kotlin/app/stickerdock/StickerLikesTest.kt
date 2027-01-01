@@ -58,6 +58,37 @@ class StickerLikesTest {
         assertTrue(reopened.likedDiscoverIdsFlow(false).first().isEmpty())
     }
 
+    /** A tap or a hold on an opened sticker: liking twice must not take the like away, nor queue a second change for sync. */
+    @Test fun likingAgainKeepsTheLike() = runBlocking {
+        val library = Fixture().library()
+        library.likeDiscover(first, null, Rating.GENERAL)
+        val changes = library.likeChanges()
+        library.likeDiscover(first, null, Rating.GENERAL)
+        assertTrue(library.discoverLikedFlow(first, null, Rating.GENERAL).first())
+        assertEquals(listOf(first), library.likedDiscoverIdsFlow(false).first())
+        assertEquals(changes, library.likeChanges())
+        // A liked copy in the library counts as liked too.
+        val bytes = TestWebp.vp8(salt = 1)
+        val localId = (library.addSticker(bytes, Origin.IMPORT) as AddResult.Added).id
+        library.setFavorite(localId, true)
+        library.likeDiscover(second, Sha256.hex(bytes), Rating.GENERAL)
+        assertTrue(library.sticker(localId)!!.favorite)
+        assertEquals(listOf(first), library.likedDiscoverIdsFlow(false).first())
+    }
+
+    /** Mine's "Made by you" and "From Discover": alone, with a search, and with a slip in the search. */
+    @Test fun theLibraryCanShowOnlyWhatWasMadeHereOrSavedFromDiscover() = runBlocking {
+        val library = Fixture().library()
+        fun add(salt: Int, origin: Origin) = (library.addSticker(TestWebp.vp8(salt = salt), origin, label = "drama $salt") as AddResult.Added).id
+        val made = add(1, Origin.CREATE); val saved = add(2, Origin.DISCOVER); val brought = add(3, Origin.IMPORT)
+        fun ids(origin: Origin?, query: String = "") = library.stickers(StickerFilter(query = query, origin = origin)).map { it.id }.toSet()
+        for (query in listOf("", "drama", "drma")) {
+            assertEquals(setOf(made, saved, brought), ids(null, query), "“$query”, all")
+            assertEquals(setOf(made), ids(Origin.CREATE, query), "“$query”, made here")
+            assertEquals(setOf(saved), ids(Origin.DISCOVER, query), "“$query”, from Discover")
+        }
+    }
+
     @Test fun anExistingFavoriteAndItsDiscoverCopyShareOneHeart() = runBlocking {
         val library = Fixture().library()
         val bytes = TestWebp.vp8(salt = 1)

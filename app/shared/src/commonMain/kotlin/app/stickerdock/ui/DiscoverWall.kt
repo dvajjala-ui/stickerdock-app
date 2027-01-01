@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -219,31 +220,30 @@ private fun PeekCard(app: AppModel, sticker: RemoteSticker, onOpen: () -> Unit, 
     val colors = MaterialTheme.colorScheme
     val listen = rememberListen(app, sticker)
     var menu by remember { mutableStateOf(false) }
-    val source = if (sticker.aiGenerated) "AI-generated" else ""
     Column(modifier.clip(RoundedCornerShape(Radius.xl)).background(colors.surface)) {
-        Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = Spacing.sm)) {
-                sticker.caption?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (source.isNotEmpty()) Text(source, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The menu floats on the picture's corner: a row of its own stood empty above most stickers.
+        Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 380.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
+            .background(wallTint())) {
+            Box(Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
+                onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
+                contentAlignment = Alignment.Center) {
+                AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.spokenName(),
+                    Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                if (listen != null) ListenPill(listen, sticker.soundMs, Modifier.align(Alignment.BottomCenter))
             }
-            Box {
-                IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+            Box(Modifier.align(Alignment.TopEnd)) {
+                IconButton({ menu = true }) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(colors.surface.copy(alpha = 0.86f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.MoreVert, "More", Modifier.size(20.dp), tint = colors.onSurface)
+                    }
+                }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Report this sticker") }, { menu = false; onReport() })
                 }
             }
         }
-        Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 340.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
-            .background(wallTint()).clickable(role = Role.Button, onClickLabel = if (listen != null) ListenText.LISTEN else StickerGestures.OPEN,
-                onClick = listen?.toggle ?: onOpen).padding(Spacing.sm),
-            contentAlignment = Alignment.Center) {
-            AsyncImage(rememberArt(app.discover.imageUrl(sticker.filePath), play = true), sticker.spokenName(),
-                Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            if (listen != null) ListenPill(listen, sticker.soundMs, Modifier.align(Alignment.BottomCenter))
-        }
+        if (sticker.aiGenerated) Text("AI-generated", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 

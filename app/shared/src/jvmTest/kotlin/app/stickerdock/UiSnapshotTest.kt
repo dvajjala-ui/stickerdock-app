@@ -1049,8 +1049,9 @@ class UiSnapshotTest {
             press(portrait)
             tap("Try another illustration")
             assertEquals(nextPortrait(originalPortrait).toString(), host.prefs.getString(PROFILE_PORTRAIT))
-            // Liked opens Mine's Liked view.
-            tap("Liked")
+            // The likes' count opens Mine's Liked view; packs and likes are there once, not as a count and a tile.
+            onAllNodes(hasText("Packs") or hasText("Liked")).assertCountEquals(0)
+            press(hasContentDescription(" Likes", substring = true) and hasClickAction())
             waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Liked one") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             onAllNodes(hasContentDescription("Plain two")).assertCountEquals(0)
             // Vault tile -> a confirm, then the private vault opens.

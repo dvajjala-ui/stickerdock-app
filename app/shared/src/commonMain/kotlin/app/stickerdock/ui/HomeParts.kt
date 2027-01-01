@@ -8,10 +8,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,9 +75,9 @@ internal object HomeIcons {
     val Check: ImageVector by lazy { stroked("Check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
 }
 
-/** The four soft fills Home's tiles take turns with, all from the theme, so both light and dark have their own. */
+/** The four soft fills Home's tiles take turns with. On ink they turn muddy behind a sticker, so there it is one quiet fill. */
 @Composable
-private fun softFill(index: Int): Color = with(MaterialTheme.sd) {
+private fun softFill(index: Int): Color = if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else with(MaterialTheme.sd) {
     when (index % 4) { 0 -> accentSoft; 1 -> popSoft; 2 -> warningSoft; else -> successSoft }
 }
 
@@ -155,26 +155,25 @@ internal fun HomeSticker(
     }
 }
 
-/** The big row Home opens with ([homeHero]). Each card has its own Send, so the first sticker is one tap from a chat. */
+/**
+ * One row of the ready cards Home opens with ([homeHero]). Each card has its own Send under the picture, never on it, so
+ * the first sticker is one tap from a chat and its words can be read. [first] is the place of the row's first card.
+ */
 @Composable
-internal fun HeroRow(app: AppModel, stickers: List<StickerItem>, fresh: Boolean, onOpen: (String) -> Unit) {
-    val row = rememberLazyListState()
-    val moving = remember(stickers) { playingIds(stickers, stickers.size) }
-    val playing by rememberPlaying(row, moving, HomeMotion.HERO)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val tileSize = minOf(HERO_SIZE, ((maxWidth - Spacing.lg * 2 - Spacing.md) / 2).coerceAtLeast(96.dp))
-        LazyRow(state = row, contentPadding = PaddingValues(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            itemsIndexed(stickers, key = { _, it -> it.id }) { index, sticker ->
-                Box(Modifier.animateItem().popIn(index, fresh).size(tileSize)) {
-                    HomeSticker(app, sticker, Modifier.size(tileSize), sticker.id in playing, softFill(index), inset = 10.dp) { onOpen(sticker.id) }
-                    SendButton(spokenName(app, sticker), Modifier.align(Alignment.BottomEnd)) { SendFirst.sendLocal(app, sticker.id) }
+internal fun HeroCards(app: AppModel, stickers: List<StickerItem>, first: Int, columns: Int, playing: Set<String>, fresh: Boolean,
+                       modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        stickers.forEachIndexed { i, sticker ->
+            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(RoundedCornerShape(Radius.lg)).background(softFill(first + i))) {
+                HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing, inset = 10.dp) { onOpen(sticker.id) }
+                SendButton(spokenName(app, sticker), Modifier.fillMaxWidth().padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.xs)) {
+                    SendFirst.sendLocal(app, sticker.id)
                 }
             }
         }
+        repeat(columns - stickers.size) { Spacer(Modifier.weight(1f)) }
     }
 }
-
-internal val HERO_SIZE = 152.dp
 
 @Composable
 private fun SendButton(sticker: String, modifier: Modifier, onClick: () -> Unit) {
@@ -183,9 +182,9 @@ private fun SendButton(sticker: String, modifier: Modifier, onClick: () -> Unit)
         .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = HomeText.send(sticker) }, contentAlignment = Alignment.Center) {
         Row(
-            Modifier.pressScale(interaction).clip(RoundedCornerShape(Radius.pill))
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).pressScale(interaction).clip(RoundedCornerShape(Radius.pill))
                 .background(MaterialTheme.colorScheme.primary).padding(horizontal = Spacing.md, vertical = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
             val onPrimary = MaterialTheme.colorScheme.onPrimary
             Icon(HomeIcons.Send, null, Modifier.size(16.dp), tint = onPrimary)
@@ -218,14 +217,14 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
                     .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Box(Modifier.pressScale(interaction).size(64.dp)
-                    .background(if (on) MaterialTheme.sd.volt else softFill(index + 2), shape)
+                Box(Modifier.pressScale(interaction).size(64.dp).clip(shape)
+                    .background(if (on) MaterialTheme.sd.volt else softFill(index + 2))
                     .then(if (on) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier),
                     contentAlignment = Alignment.Center) {
                     val face = faces?.get(word)
                     // The word says it; a screen reader need not name the picture too.
-                    // The disc does not cut the sticker: a caption in its corner would lose its ends.
-                    if (face != null) LiveSticker(app, face, Modifier.fillMaxSize().clip(CircleShape).padding(2.dp), word in playing)
+                    // A photo fills the disc and a cut-out sits whole inside it. The picked one leaves its ring in sight.
+                    if (face != null) LiveSticker(app, face, Modifier.fillMaxSize().padding(if (on) 5.dp else 0.dp).clip(shape), word in playing, round = true)
                     else if (faces != null) Text(emoji, Modifier.clearAndSetSemantics {}, fontSize = emojiSize)
                 }
                 Text(word, style = MaterialTheme.typography.labelMedium, maxLines = 1,

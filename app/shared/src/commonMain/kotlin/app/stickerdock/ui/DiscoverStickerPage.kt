@@ -5,9 +5,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,13 +36,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,13 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.stickerdock.core.Rating
 import app.stickerdock.discover.DiscoverRules
 import app.stickerdock.discover.RemoteSticker
 import coil3.compose.AsyncImage
@@ -74,9 +73,9 @@ private class StickerRelatedState : ViewModel() {
 }
 
 /**
- * A Discover sticker's own page: a large preview, what it says, its tags (each one a search), where it came from,
- * Send and Save, Report, and more like it. Tapping a related sticker opens that sticker's page on top, so Back
- * returns to this one; holding one shares it.
+ * A Discover sticker's own page: the sticker large, what can be done with it, and more like it close below. Its tags (each
+ * one a search) stay behind a word. A tap or a hold on it likes it. Tapping a related sticker opens that sticker's page
+ * on top, so Back returns to this one; holding one shares it.
  */
 @Composable
 internal fun DiscoverStickerPage(app: AppModel, stickerId: String, onBack: () -> Unit,
@@ -162,10 +161,8 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
     var menu by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf(false) }
     var showTags by remember(stickerId) { mutableStateOf(false) }
-    val rating = if (current.adult) Rating.ADULT else Rating.GENERAL
-    val liked by remember(app.library, current.id, current.sha256, rating) {
-        app.library.discoverLikedFlow(current.id, current.sha256, rating)
-    }.collectAsState(null)
+    var likes by remember(stickerId) { mutableIntStateOf(0) }
+    var adding by remember(stickerId) { mutableStateOf(false) }
     val tags = remember(current.tags) { current.tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_TAGS) }
     val grid = rememberLazyGridState()
     // After process recreation the scroll can be restored before the results arrive. Keep enough rows for that offset.
@@ -173,15 +170,12 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         if (grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0) RELATED_STICKERS else RELATED_PLACEHOLDERS
     }
 
-    DiscoverPage("Sticker", onBack,
+    // The sticker says what this is; its page needs no name (owner, TODO).
+    DiscoverPage("", onBack,
         actions = {
             Box {
                 IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Add to WhatsApp") }, {
-                        menu = false
-                        SendFirst.addRemoteToTray(app, current, scope, snackbar)
-                    })
                     DropdownMenuItem({ Text("Report this sticker") }, { menu = false; report = true })
                 }
             }
@@ -214,57 +208,49 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        // Holding the big sticker shares it, as holding any sticker does; Send below does the same.
+                        // Send is right below, so touching the big sticker is free to like it.
                         Box(Modifier.size(232.dp).clip(RoundedCornerShape(Radius.xl))
                             .background(if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
-                            .holdToShare(onTap = listen?.toggle) { if (!sending) SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
+                            .touchToLike(onPlay = listen?.toggle) { likes++; likeRemote(app, current) },
                             contentAlignment = Alignment.Center) {
                             AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.size(200.dp),
                                 contentScale = ContentScale.Fit)
-                        }
-                        IconToggleButton(
-                            checked = liked == true,
-                            onCheckedChange = { toggleRemoteLike(app, current) },
-                            enabled = liked != null,
-                            modifier = Modifier.align(Alignment.TopEnd),
-                        ) {
-                            Icon(if (liked == true) DockIcons.HeartFilled else DockIcons.Heart,
-                                if (liked == true) "Unlike sticker" else "Like sticker")
+                            LikeBurst(likes)
                         }
                     }
-                    // The two sound actions stand right under the sticker: hear it, and make it say something yourself.
-                    if (listen != null || voice != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally)) {
+                    // What else can be done with it stands right under it: hear it, take it to WhatsApp, give it your voice.
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        val snug = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)
                         if (listen != null) ListenPill(listen, current.soundMs)
-                        if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp)) {
+                        OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } },
+                            Modifier.heightIn(min = 48.dp), enabled = !adding, contentPadding = snug) {
+                            Text("Add to WhatsApp", maxLines = 1)
+                        }
+                        if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), contentPadding = snug) {
                             Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
                             Text(SoundText.ADD, maxLines = 1)
                         }
                     }
                     if (canSwipe && !ui.swiped) Text("Swipe for the next sticker", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    current.caption?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     if (current.aiGenerated || current.adult) {
                         Text(listOfNotNull("AI-generated".takeIf { current.aiGenerated }, "18+".takeIf { current.adult }).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (current.hasSound) {
-                        Text(ListenText.NOT_WITH_SEND, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) }, Modifier.heightIn(min = 48.dp)) {
-                            Text("Add to WhatsApp", maxLines = 1)
-                        }
-                    }
+                    if (current.hasSound) Text(ListenText.NOT_WITH_SEND, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilmLine(current.film, onSearch)
-                    if (tags.isNotEmpty()) {
-                        TextButton({ showTags = !showTags }, Modifier.heightIn(min = 48.dp)) {
-                            Text(if (showTags) "Hide tags" else "Tags")
+                    // The tags lead to more stickers too, so they wait on this line instead of pushing it down.
+                    SectionRow("More like this", action = if (tags.isEmpty()) null else if (showTags) "Hide tags" else "Tags",
+                        onAction = { showTags = !showTags })
+                    if (showTags) FlowRow(Modifier.fillMaxWidth()) {
+                        tags.forEachIndexed { i, tag ->
+                            Text(if (i < tags.lastIndex) "$tag," else tag, Modifier.clickable(role = Role.Button) { onSearch(tag) }
+                                .padding(end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (showTags) ChipRow(tags, selected = { false }, label = { "#$it" }, onClick = onSearch,
-                            modifier = Modifier.bleed(Spacing.lg))
                     }
-                    SectionRow("More like this", Modifier.padding(top = Spacing.sm))
                     when {
                         relatedFailed -> LoadFailed({ relatedAttempt++ })
                         more != null && more.isEmpty() -> Text("Nothing similar yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)

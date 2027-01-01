@@ -25,7 +25,12 @@ import androidx.compose.ui.unit.dp
 import app.stickerdock.ui.StickerDockTheme
 import app.stickerdock.ui.StickerGestures
 import app.stickerdock.ui.StickerTile
-import app.stickerdock.ui.holdToShare
+import app.stickerdock.ui.ListenText
+import app.stickerdock.ui.touchToLike
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.click
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 import kotlin.test.Test
@@ -95,9 +100,11 @@ class StickerGesturesTest {
         assertFalse(SemanticsActions.OnLongClick in choice, "no long press without an action for it")
     }
 
-    /** The big sticker on a Discover sticker's page: nothing more to open, so a tap does nothing and a hold shares. */
-    @Test fun theBigStickerOnItsPageSharesOnAHoldAndIgnoresATap() = runDesktopComposeUiTest(300, 300) {
-        var shared = 0
+    /** The big sticker on a Discover sticker's page: nothing more to open, so a tap and a hold like it (owner, TODO). */
+    @Test fun theBigStickerOnItsPageIsLikedByAHoldAndByATap() = runDesktopComposeUiTest(300, 300) {
+        var liked = 0
+        var played = 0
+        var sound by mutableStateOf(false)
         val buzzes = mutableListOf<HapticFeedbackType>()
         val haptics = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { buzzes += hapticFeedbackType }
@@ -105,7 +112,7 @@ class StickerGesturesTest {
         setContent {
             StickerDockTheme(dark = false) {
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                    Box(Modifier.size(200.dp).holdToShare { shared++ }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(200.dp).touchToLike(onPlay = if (sound) ({ played++ }) else null) { liked++ }, contentAlignment = Alignment.Center) {
                         Image(ColorPainter(Color(0xFF2E7D32)), "Monday mood", Modifier.size(160.dp))
                     }
                 }
@@ -113,15 +120,24 @@ class StickerGesturesTest {
         }
         val big = onNode(hasContentDescription("Monday mood") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
         val config = big.fetchSemanticsNode().config
-        assertEquals("Share sticker", config[SemanticsActions.OnLongClick].label)
-        assertFalse(SemanticsActions.OnClick in config, "no tap action to announce")
+        assertEquals("Like sticker", config[SemanticsActions.OnLongClick].label)
+        assertEquals("Like sticker", config[SemanticsActions.OnClick].label)
 
-        big.performClick()
-        assertEquals(0, shared, "a tap does nothing here")
+        big.performTouchInput { click() }
+        assertEquals(1, liked, "a tap likes")
         big.performTouchInput { longClick() }
-        assertEquals(1, shared, "a hold shares")
-        assertTrue(HapticFeedbackType.LongPress in buzzes, "the hold buzzes")
+        assertEquals(2, liked, "a hold likes")
+        assertEquals(2, buzzes.count { it == HapticFeedbackType.LongPress }, "each of them buzzes")
         big.performSemanticsAction(SemanticsActions.OnLongClick)
-        assertEquals(2, shared, "TalkBack's long press shares too")
+        assertEquals(3, liked, "TalkBack's long press likes too")
+
+        // One with a sound plays it on a tap; a hold still likes it.
+        sound = true
+        waitForIdle()
+        assertEquals(ListenText.LISTEN, big.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        big.performTouchInput { click() }
+        assertEquals(listOf(1, 3), listOf(played, liked))
+        big.performTouchInput { longClick() }
+        assertEquals(listOf(1, 4), listOf(played, liked))
     }
 }

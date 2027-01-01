@@ -16,6 +16,9 @@ What the owner decided and what research settled. Screens may change; these stay
 - **Discover:** stickers on the first screen; packs only as one-row strips between them.
 - **A pack** shows its first five real stickers and its one action. With fewer, the rest stays empty: no grey boxes.
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
+- **On an opened sticker, a tap or a hold likes it** and only the heart takes a like away. One with a sound plays it on a tap. Send is right below.
+- **A sticker carries no words about itself:** no source, no name under it, no label. Where it came from is a filter in Mine.
+- **Nothing covers a sticker's words.** Buttons stand under the picture, not on it.
 - On a pack's page the action is Remove, so a sticker is never deleted from the library by mistake. Deleting can be undone.
 - A pack needs three stickers for WhatsApp. A smaller one is filled with the person's own stickers, and we say so. Never invisible ones.
 - The way to "Find a reply" stays available from Create and Profile. A banner that somebody closed does not come back.

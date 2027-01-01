@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -113,11 +114,9 @@ internal fun ProfileScreen(
             Stat((likedIds?.size ?: 0).toString(), "Likes", Modifier.weight(1f)) { onOpenMineView(MineView.LIKED) }
         }
 
-        // Sticker.ly-style quick tabs into the library's three faces: packs, your likes, the private vault.
+        // The two ways into the library the counts above do not lead to.
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            TabTile("Packs", DockIcons.Library, Modifier.weight(1f)) { onOpenMineView(MineView.PACKS) }
-            TabTile("Liked", DockIcons.Heart, Modifier.weight(1f)) { onOpenMineView(MineView.LIKED) }
             TabTile("Sent", DockIcons.Clock, Modifier.weight(1f)) { onOpenMineView(MineView.SENT) }
             TabTile("Vault", DockIcons.Lock, Modifier.weight(1f), onClick = onOpenVault)
         }
@@ -222,7 +221,7 @@ private fun Avatar(app: AppModel, size: Dp, onEdit: () -> Unit) {
         }
         Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(colors.surface)
             .padding(4.dp), contentAlignment = Alignment.Center) {
-            Icon(DockIcons.Picture, null, Modifier.fillMaxSize(), tint = colors.onSurfaceVariant)
+            Icon(DockIcons.Pencil, null, Modifier.fillMaxSize(), tint = colors.onSurface)
         }
     }
 }
@@ -242,19 +241,19 @@ private fun Stat(value: String, label: String, modifier: Modifier, onClick: () -
     }
 }
 
-/** A square icon tab (Sticker.ly's profile tabs): an icon over a label, opening one face of the library. */
+/** An icon and a word side by side, opening one face of the library. */
 @Composable
 private fun TabTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(
+    Row(
         modifier.clip(RoundedCornerShape(Radius.md)).background(colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
-            .padding(vertical = Spacing.md),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .heightIn(min = 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = colors.onSurface)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurface)
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 

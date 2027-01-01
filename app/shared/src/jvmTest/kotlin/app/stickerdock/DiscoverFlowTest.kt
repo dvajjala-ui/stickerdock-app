@@ -30,6 +30,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -401,6 +402,10 @@ class DiscoverFlowTest {
         waitFor("Tap a sticker to open it")
     }
 
+    /** The opened sticker itself, large on its page. Only there does a hold like; a tile with the same words shares. */
+    private fun big(description: String) = hasContentDescription(description) and
+        SemanticsMatcher("a hold likes it") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == StickerGestures.LIKE }
+
     private fun ComposeUiTest.searchField() = onAllNodes(hasContentDescription("Search, or paste a pack code")).onFirst()
 
     /**
@@ -457,20 +462,29 @@ class DiscoverFlowTest {
 
         openPack("Big feelings")
         tapDescribed("Sticker 1")
-        waitFor("Sticker", substring = false)   // the page's own bar title
-        assertTrue(shows("Sticker 1") && shows("Send", substring = false) && shows("Save", substring = false))
+        waitFor("More like this")
+        assertTrue(onAllNodes(big("Sticker 1")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(shows("Send", substring = false) && shows("Save", substring = false) && shows("Add to WhatsApp", substring = false))
+        assertFalse(shows("Sticker", substring = false), "the page needs no name")
+        assertFalse(shows("Sticker 1"), "the sticker says its words itself; they are not written again under it")
         assertFalse(shows("Still · Office"))
         assertFalse(shows("Source: Imgflip"), "the source is off the sticker page")
-        assertFalse(shows("#office") || shows("#monday"))
+        assertFalse(shows("office,", substring = false) || shows("monday", substring = false))
         tap("Tags", substring = false)
-        assertTrue(shows("#office") && shows("#monday"))
+        assertTrue(shows("office,", substring = false) && shows("monday", substring = false), "one plain line, with commas")
         assertTrue(shows("More like this"))
         // More like this falls back to the sticker's category: the other two stickers, never the sticker itself.
         await("the related stickers") { onAllNodes(hasContentDescription("Sticker 2")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasContentDescription("Sticker 3")).fetchSemanticsNodes().isNotEmpty())
-        assertFalse(shows("Report this sticker"))
+        // Report is one tap away, and the only thing in the menu.
+        tapDescribed("More")
+        await("Report in the menu") { inMenu("Report this sticker").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(inMenu("Add to WhatsApp").fetchSemanticsNodes().isEmpty())
+        inMenu("Report this sticker").onFirst().performClick()
+        tap("Cancel", substring = false)
+        await("the report to close") { !shows("Report this sticker") }
         // A tag is a search: Discover opens on it, with a count on each tab, and the search is remembered on the device.
-        tap("#office", substring = false)
+        tap("office,", substring = false)
         waitFor("Stickers · 3", substring = false)
         waitFor("Packs · 0", substring = false)
         assertEquals("""["office"]""", host.prefs.getString(SearchHistory.KEY))
@@ -480,14 +494,15 @@ class DiscoverFlowTest {
     /**
      * Owner decision 9 Dec 2026: a tap opens a sticker's page and a long press shares it. Since 24 Dec a long press on
      * Discover's wall holds the sticker up instead, with Send one tap away; the pages behind it share at once as before.
+     * Since 1 Jan the one that is already open is liked by a tap or a hold: Send is right below it.
      */
-    @Test fun aTapOpensADiscoverStickerAndAHoldSharesItOnTheDiscoverPages() = flow { _, host, _ ->
+    @Test fun aTapOpensADiscoverStickerAndAHoldSharesItOnTheDiscoverPages() = flow { _, host, library ->
         openDiscover()
         // A pack's page.
         openPack("Big feelings")
         holdTile("Sticker 2")
         await("the held sticker to reach the share sheet") { host.shared.size == 1 }
-        assertFalse(shows("Report this sticker"), "a hold shares without opening the sticker's page")
+        assertTrue(onAllNodes(big("Sticker 2")).fetchSemanticsNodes().isEmpty(), "a hold shares without opening the sticker's page")
         // The hint has done its job once a sticker was shared by holding it, here and on every later screen.
         await("the hint to go after the first hold") { !shows(StickerGestures.HINT) }
         assertTrue(host.prefs.getBoolean(AppModel.KEY_HELD_TO_SHARE))
@@ -495,23 +510,30 @@ class DiscoverFlowTest {
         waitFor("More like this")
         assertEquals(1, host.shared.size, "a tap opens the page and shares nothing")
 
-        // The sticker's page: a related sticker, then the big sticker itself, held with a real finger.
+        // The sticker's page: a related sticker is shared by a hold, the big one is liked, with a real finger.
         holdTile("Sticker 3")
         await("the related sticker to reach the share sheet") { host.shared.size == 2 }
-        val big = hasContentDescription("Sticker 1") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !hasClickAction()
-        assertEquals(StickerGestures.SHARE, onAllNodes(big).onFirst().fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
-        onAllNodes(big).onFirst().performTouchInput { longClick() }
-        await("the big sticker to reach the share sheet") { host.shared.size == 3 }
+        val unlike = hasContentDescription("Unlike sticker") and hasClickAction()
+        onAllNodes(big("Sticker 1")).onFirst().performTouchInput { longClick() }
+        await("the heart to fill") { onAllNodes(unlike).fetchSemanticsNodes().isNotEmpty() }
+        // Once more, by a tap: a like is only taken away with the heart.
+        onAllNodes(big("Sticker 1")).onFirst().performTouchInput { click() }
+        waitForIdle()
+        assertEquals(1, onAllNodes(unlike).fetchSemanticsNodes().size, "still liked, and with one heart button, not two")
+        assertEquals(2, host.shared.size, "liking shares nothing")
+        assertEquals(0L, library.counts().values.sum(), "and saves nothing")
+        onAllNodes(unlike).onFirst().performClick()
+        await("the heart to empty") { onAllNodes(unlike).fetchSemanticsNodes().isEmpty() }
 
         // The wall of stickers in the feed.
         tapDescribed("Back")
-        await("the pack's page again") { shows("Save only", substring = false) && !shows("Report this sticker") }
+        waitFor("Save only", substring = false)
         tapDescribed("Back")
         await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("Save only", substring = false) }
         await("the feed's stickers") { onAllNodes(hasContentDescription("Sticker 1")).fetchSemanticsNodes().isNotEmpty() }
         tapTile("Sticker 1")
         waitFor("More like this")
-        assertEquals(3, host.shared.size)
+        assertEquals(2, host.shared.size)
     }
 
     /** Phone check, 8 Dec: a screen reader said only "Sticker" for one without words, though more is known about it. */
@@ -524,7 +546,7 @@ class DiscoverFlowTest {
         tile("Sticker: facepalm, office, monday")
         tile("Sticker from Big feelings")
         tapTile("Sticker: facepalm, office, monday")
-        await("its page") { onAllNodes(hasContentDescription("Sticker: facepalm, office, monday") and !hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        await("its page") { onAllNodes(big("Sticker: facepalm, office, monday")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Owner, 24 Dec: Discover like Instagram, where holding a tile holds the picture up. */
@@ -538,7 +560,7 @@ class DiscoverFlowTest {
         }
         fun ComposeUiTest.closed() = await("the quick look to close") { !shows("Send", substring = false) }
         peek()
-        assertTrue(host.shared.isEmpty() && !shows("Report this sticker"), "a hold neither sends nor opens the page")
+        assertTrue(host.shared.isEmpty() && onAllNodes(big("Sticker 1")).fetchSemanticsNodes().isEmpty(), "a hold neither sends nor opens the page")
         assertFalse(shows("From Imgflip"), "the quick look no longer shows the source")
         assertTrue(host.prefs.getBoolean("discover_peeked"))
         val rows = listOf("Send", "Save", "Like", WallText.MORE).map { top(it) }
@@ -761,8 +783,7 @@ class DiscoverFlowTest {
 
     @Test fun theSwipeFollowsTheWallWhenAMovingStickerTookTheBigPlace() = flow { feed, _, _ ->
         feed.moving = true
-        fun big(caption: String) = onAllNodes(hasContentDescription(caption) and
-            SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !hasClickAction())
+        fun big(caption: String) = onAllNodes(this@DiscoverFlowTest.big(caption))
         openDiscover()
         val sizes = (1..3).map { tile("Sticker $it").fetchSemanticsNode().size.width }
         assertTrue(sizes[1] > sizes[0] * 1.9 && sizes[0] == sizes[2], "the moving one is the big one: $sizes")
@@ -860,8 +881,7 @@ class DiscoverFlowTest {
 
     /** Owner, 24 Dec: Discover like Instagram. A sticker opened from the wall swipes on to the one beside it. */
     @Test fun aSwipeOnAStickersPageGoesToTheNextOneInTheWall() = flow { _, host, _ ->
-        fun big(caption: String) = onAllNodes(hasContentDescription(caption) and
-            SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !hasClickAction())
+        fun big(caption: String) = onAllNodes(this@DiscoverFlowTest.big(caption))
         openDiscover()
         tapTile("Sticker 1")
         waitFor("Swipe for the next sticker")
@@ -872,15 +892,14 @@ class DiscoverFlowTest {
         assertEquals(0, host.shared.size, "a swipe shares nothing")
         // One Back leaves the row, however far it was swiped.
         tapDescribed("Back")
-        await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("Report this sticker") }
+        await("Discover again") { shows(TypeChipText.TYPE, substring = false) && !shows("More like this") }
     }
 
     @Test fun relatedStickersStartAtTheTopAndBackRestoresThePreviousScroll() = flow(height = 850) { _, _, _ ->
         val grid = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
         fun scrollPosition() = onAllNodes(grid).fetchSemanticsNodes().singleOrNull()
             ?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
-        fun hasPreview(caption: String) = onAllNodes(hasContentDescription(caption) and
-            SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) and !hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+        fun hasPreview(caption: String) = onAllNodes(big(caption)).fetchSemanticsNodes().isNotEmpty()
 
         openDiscover()
         tapTile("Sticker 1")
@@ -985,7 +1004,6 @@ class DiscoverFlowTest {
         tapDescribed("Back")
         tap("Mine", substring = false)
         tap("Liked", substring = false)
-        waitFor("From Discover", substring = false)
         tapTile("Sticker 1")
         val unlike = hasContentDescription("Unlike sticker") and hasClickAction() and isEnabled()
         await("the persisted like") { onAllNodes(unlike).fetchSemanticsNodes().isNotEmpty() }
