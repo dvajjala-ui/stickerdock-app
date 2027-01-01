@@ -387,6 +387,9 @@ class Library(
     fun counts(): Map<StickerKind, Long> =
         q.countStickers().executeAsList().associate { StickerKind.valueOf(it.kind) to it.n }
 
+    /** Stickers the person made here, as the "Made by you" filter in Mine shows them. */
+    fun countMade(includeAdult: Boolean): Long = q.countMade(if (includeAdult) 1L else 0L).executeAsOne()
+
     fun updateMeta(id: String, label: String, tags: String, emojis: String) {
         q.transaction {
             q.updateStickerMeta(Tags.cleanLabel(label), Tags.normalize(tags), Tags.emojis(emojis).joinToString(","), now(), id)

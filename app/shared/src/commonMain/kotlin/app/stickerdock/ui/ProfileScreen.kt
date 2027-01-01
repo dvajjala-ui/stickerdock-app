@@ -83,9 +83,11 @@ internal fun ProfileScreen(
     val includeAdult = app.adultEnabled
     val packs by remember(includeAdult) { app.library.packsFlow(includeAdult) }.collectAsState(emptyList())
     val likedIds by remember(includeAdult) { app.library.likedDiscoverIdsFlow(includeAdult) }.collectAsState(null)
-    val stickerCount by produceState(0L, packs.size, likedIds) {
-        value = withContext(Dispatchers.Default) { runCatching { app.library.counts().values.sum() }.getOrDefault(0L) }
-    }
+    val (stickerCount, madeCount) = produceState(0L to 0L, packs.size, likedIds, includeAdult) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { app.library.counts().values.sum() to app.library.countMade(includeAdult) }.getOrDefault(0L to 0L)
+        }
+    }.value
     val whatsApp by app.host.whatsApp.collectAsState()
     val readyCount = whatsApp.targets.count { it.ready }
     var editingName by remember { mutableStateOf(false) }
@@ -104,13 +106,23 @@ internal fun ProfileScreen(
                 Text(app.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // The collection is what a person has built up here, so its size is the biggest thing on the card.
+            if (stickerCount > 0) Column(
+                Modifier.clip(RoundedCornerShape(Radius.md)).clickable(role = Role.Button) { onOpenMineView(MineView.STICKERS) }
+                    .clearAndSetSemantics { contentDescription = "$stickerCount ${savedWords(stickerCount)}" }
+                    .heightIn(min = 48.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(stickerCount.toString(), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(savedWords(stickerCount), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
         }
 
         // Counts — each taps through to the matching view in Mine.
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Stat(madeCount.toString(), "Made by you", Modifier.weight(1f)) { onOpenMineView(MineView.MADE) }
             Stat(packs.size.toString(), "Packs", Modifier.weight(1f)) { onOpenMineView(MineView.PACKS) }
-            Stat(stickerCount.toString(), "Stickers", Modifier.weight(1f)) { onOpenMineView(MineView.STICKERS) }
             Stat((likedIds?.size ?: 0).toString(), "Likes", Modifier.weight(1f)) { onOpenMineView(MineView.LIKED) }
         }
 
@@ -137,6 +149,8 @@ internal fun ProfileScreen(
     if (editingName) EditProfileDialog(app, onDismiss = { editingName = false })
     if (monthOpen) MonthRecapSheet(app) { monthOpen = false }
 }
+
+private fun savedWords(count: Long) = if (count == 1L) "sticker saved" else "stickers saved"
 
 /** The words of Profile's twins; tests read them from here. */
 internal object TwinText {

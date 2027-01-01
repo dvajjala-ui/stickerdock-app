@@ -117,7 +117,7 @@ private enum class KindFilter(val label: String) {
 }
 
 /** Which view Mine should open into when reached from Profile or another tab (its tiles and counts). */
-enum class MineView { STICKERS, PACKS, LIKED, SENT }
+enum class MineView { STICKERS, PACKS, LIKED, SENT, MADE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,6 +176,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                 MineView.PACKS -> { mode = LibraryMode.PACKS; kindFilter = KindFilter.ALL }
                 MineView.LIKED -> { mode = LibraryMode.STICKERS; kindFilter = KindFilter.FAVORITES }
                 MineView.SENT -> { mode = LibraryMode.STICKERS; kindFilter = KindFilter.SENT }
+                MineView.MADE -> { mode = LibraryMode.STICKERS; kindFilter = KindFilter.MADE }
             }
             query = ""
             likedPacksOpen = false
