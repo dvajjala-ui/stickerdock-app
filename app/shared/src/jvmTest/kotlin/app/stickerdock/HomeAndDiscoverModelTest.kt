@@ -11,8 +11,6 @@ import app.stickerdock.ui.HomeSection
 import app.stickerdock.ui.LikeText
 import app.stickerdock.ui.discoverItems
 import app.stickerdock.ui.featuredPack
-import app.stickerdock.ui.homeColumns
-import app.stickerdock.ui.homeGridSize
 import app.stickerdock.ui.homeHero
 import app.stickerdock.ui.homeSections
 import app.stickerdock.ui.moodFaces
@@ -26,16 +24,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
-/** What Home and Discover show and in what order, so the two keep their different jobs. */
+/** What Reply and Discover show and in what order, so the two keep their different jobs. */
 class HomeAndDiscoverModelTest {
     private fun stickers(count: Int) = (1..count).map { RemoteSticker("s$it", filePath = "$it.webp") }
     private fun pack(id: String, count: Int = 12, rating: String = "general") = RemotePack(id, id, stickerCount = count, rating = rating)
 
-    @Test fun homeShowsItsMainActionsAndKeepsEmptyAndSearchStatesDistinct() {
-        assertEquals(listOf(HomeSection.SEARCH, HomeSection.MOODS, HomeSection.HERO), homeSections(true, false, true, true))
-        assertEquals(listOf(HomeSection.SEARCH, HomeSection.MOODS, HomeSection.START, HomeSection.DISCOVER), homeSections(true, false, false, true))
-        assertEquals(listOf(HomeSection.SEARCH, HomeSection.MOODS, HomeSection.WAITING), homeSections(false, false, false, true))
-        assertEquals(listOf(HomeSection.SEARCH, HomeSection.MOODS, HomeSection.RESULTS), homeSections(true, true, true, true))
+    @Test fun replyShowsMoodsFirstAndKeepsEmptyAndSearchStatesDistinct() {
+        assertEquals(listOf(HomeSection.MOODS, HomeSection.HERO), homeSections(true, false, true, true))
+        assertEquals(listOf(HomeSection.MOODS, HomeSection.START, HomeSection.DISCOVER), homeSections(true, false, false, true))
+        assertEquals(listOf(HomeSection.MOODS, HomeSection.WAITING), homeSections(false, false, false, true))
+        assertEquals(listOf(HomeSection.MOODS, HomeSection.RESULTS), homeSections(true, true, true, true))
     }
 
     private fun own(id: String, moving: Boolean = false, label: String = id, tags: String = "") = StickerItem(id, id,
@@ -61,9 +59,7 @@ class HomeAndDiscoverModelTest {
         assertEquals(inside, moodFaces(listOf("lol"), mapOf("lol" to listOf(packOnly, inside)))["lol"])
     }
 
-    @Test fun theGridFillsItsRows() {
-        assertEquals(listOf(2, 2, 3, 3, 5), listOf(homeColumns(1, false), homeColumns(4, false), homeColumns(5, false), homeColumns(24, false), homeColumns(2, true)))
-        assertEquals(listOf(10, 9, 10), listOf(2, 3, 5).map(::homeGridSize))
+    @Test fun onlyTheFirstMovingOnesPlay() {
         assertEquals(setOf("a", "c"), playingIds(listOf(own("a", true), own("b"), own("c", true), own("d", true)), 2))
     }
 

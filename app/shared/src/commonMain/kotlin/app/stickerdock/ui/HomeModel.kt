@@ -4,23 +4,8 @@ import app.stickerdock.core.StickerKind
 import app.stickerdock.core.Tags
 import app.stickerdock.library.StickerItem
 
-/** Stickers on Home's grid: three rows of three on a phone, two rows of five where there is room. */
-internal const val HOME_COLUMNS = 3
-internal const val HOME_STICKERS = 9
-private const val WIDE_COLUMNS = 5
-
 /** How many recent, liked and new stickers to consider for the ready row. */
 internal const val HOME_POOL = 24
-
-/** A handful of stickers is shown big, two to a row, so a new library does not look like a gap. */
-internal fun homeColumns(stickers: Int, wide: Boolean): Int = when {
-    wide -> WIDE_COLUMNS
-    stickers <= 4 -> 2
-    else -> HOME_COLUMNS
-}
-
-/** Whole rows only, as near to [HOME_STICKERS] as the columns allow. */
-internal fun homeGridSize(columns: Int): Int = (HOME_STICKERS + columns - 1) / columns * columns
 
 /** The big row at the top: at most this many stickers. */
 internal const val HERO_STICKERS = 8
@@ -60,11 +45,10 @@ internal fun moodFaces(words: List<String>, matches: Map<String, List<StickerIte
     }
 }
 
-/** Home stays focused on finding and sending stickers. */
-internal enum class HomeSection { SEARCH, MOODS, HERO, WAITING, RESULTS, START, DISCOVER }
+/** What stands under Reply's box while no message is being answered. */
+internal enum class HomeSection { MOODS, HERO, WAITING, RESULTS, START, DISCOVER }
 
 internal fun homeSections(loaded: Boolean, searching: Boolean, hasStickers: Boolean, discover: Boolean): List<HomeSection> = buildList {
-    add(HomeSection.SEARCH)
     add(HomeSection.MOODS)
     when {
         searching -> add(HomeSection.RESULTS)

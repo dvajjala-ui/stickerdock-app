@@ -81,8 +81,8 @@ import app.stickerdock.library.StickerFiles
 import app.stickerdock.library.StickerFilter
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.ForYouText
-import app.stickerdock.ui.HOME_STICKERS
 import app.stickerdock.ui.HomeText
+import app.stickerdock.ui.ReplyText
 import app.stickerdock.ui.KeyboardPanel
 import app.stickerdock.ui.Onboarding
 import app.stickerdock.ui.PackGestures
@@ -219,26 +219,23 @@ class UiSnapshotTest {
             assertTrue(host.prefs.getBoolean(AppModel.KEY_ADULT))
             adultSwitch().performClick()
             assertFalse(host.prefs.getBoolean(AppModel.KEY_ADULT))
-            tab("Home")
+            tab("Reply")
             if (System.getenv("STICKERDOCK_SNAPSHOTS") == "1") shot("paper-02-home-320dp")
             // The centre Create button opens the maker sheet; "as they are" imports pictures without editing.
             onAllNodes(hasContentDescription("Make a sticker") and hasClickAction()).onFirst().performClick()
             tap("Use pictures as they are")
             assertEquals(1, host.imageImports)
-            // The reply finder is available from Profile and Create.
-            tab("Profile")
-            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
+            // Reply is a tab of its own: a message, then how the answer should sound.
+            tab("Reply")
             if (System.getenv("STICKERDOCK_SNAPSHOTS") == "1") shot("reply-entry-320dp")
+            action(ReplyText.EXAMPLE).performClick()
+            action(ReplyText.FIND).performScrollTo().performClick()
             action("Warm").assertIsDisplayed().performClick()
-            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("No warm stickers in your library yet.")).fetchSemanticsNodes().isNotEmpty() }
-            onAllNodes(hasText("No warm stickers in your library yet.")).onFirst().performScrollTo().assertIsDisplayed()
-            action("Try an example").performScrollTo().performClick()
-            action("Find stickers").performScrollTo().performClick()
-            action("Copy reply").performScrollTo().assertIsDisplayed()
+            awaitText("No close matches in your stickers yet.")
+            action(ReplyText.COPY).performScrollTo().assertIsDisplayed()
             if (System.getenv("STICKERDOCK_SNAPSHOTS") == "1") shot("paper-03-reply-320dp")
-            action("Clear message").performScrollTo().performClick()
-            onAllNodes(hasText("Copy reply") and hasClickAction()).assertCountEquals(0)
-            back()
+            onAllNodes(hasContentDescription(ReplyText.CLEAR) and hasClickAction()).onFirst().performScrollTo().performClick()
+            onAllNodes(hasText(ReplyText.COPY) and hasClickAction()).assertCountEquals(0)
             tab("Profile")
             tab("WhatsApp")  // the WhatsApp row on Profile opens the WhatsApp page
             // The keyboard is surfaced plainly, and no raw developer commands (adb) leak into the setup screen.
@@ -317,9 +314,8 @@ class UiSnapshotTest {
                     StickerDockRoot(host, library, discover, dark = true)
                 }
             }
-            tab("Profile")
-            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
-            tap("Choose screenshot")
+            tab("Reply")
+            tap(ReplyText.PICTURE)
             tap("Can we move the call to tomorrow?")
             onAllNodes(hasText("Copy reply") and hasClickAction()).assertCountEquals(0)
             action("Find stickers").performScrollTo().performClick()
@@ -480,11 +476,8 @@ class UiSnapshotTest {
         }
     }
 
-    /**
-     * Stickers first (owner, 9 Dec, TODO 15). Since 24 Dec the first screen opens with the big row, ready to send, and
-     * the grid of nine starts under it; until then all nine stood on the first screen.
-     */
-    @Test fun homeOpensWithTheBigRowAndTheGridStartsOnTheFirstScreen() {
+    /** Stickers first (owner, 9 Dec, TODO 15): what is ready to send stands on Reply's first screen, each with its own Send. */
+    @Test fun replyOpensWithRowsOfStickersReadyToSend() {
         val library = libraryWith(emptyList())
         (1..10).forEach { i -> library.addSticker(TestWebp.vp8(salt = i), Origin.IMPORT, label = "Reaction $i") }
         val host = FakeHost().apply { prefs.putBoolean(AppModel.KEY_WELCOME, true) }
@@ -495,14 +488,13 @@ class UiSnapshotTest {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
             awaitText(HomeText.HERO_TITLE)
-            val tiles = onAllNodes(hasContentDescription("Reaction ", substring = true) and hasClickAction())
-            // A grid tile is a third of the screen, 104 dp; the big row's are 152 dp and their Send buttons 48 dp.
-            fun grid() = tiles.fetchSemanticsNodes().filter { it.size.width in 200..216 }
-            assertTrue(grid().isEmpty(), "the library grid lives in Mine")
+            val sends = onAllNodes(hasContentDescription("Send Reaction", substring = true) and hasClickAction()).fetchSemanticsNodes()
+            assertTrue(sends.size >= 6, "two whole rows on a 360 x 700 dp screen, not ${sends.size} stickers")
+            assertTrue(sends.all { it.size.width in 200..240 && it.size.height >= 96 }, "three to a row, each 48 dp to touch")
         }
     }
 
-    /** Home keeps search and mood results while the full library stays in Mine. */
+    /** Reply answers a mood with your own stickers; the full library stays in Mine. */
     @Test fun homeReactionsShowMatchingStickersAndReturnToReadyToSend() {
         val library = libraryWith(emptyList())
         library.addSticker(TestWebp.vp8(salt = 1), Origin.IMPORT, label = "Pyaar wala")
@@ -543,7 +535,7 @@ class UiSnapshotTest {
             awaitText("1 added · 1 already saved · 1 couldn't be brought in")
             host.importProgress.value = ImportProgress("Import finished", 3, 1, 1, 1, running = false)
             awaitText("Import finished")
-            tab("Home")
+            tab("Reply")
             onAllNodes(hasText("View import progress")).assertCountEquals(0)
         }
     }
@@ -570,7 +562,7 @@ class UiSnapshotTest {
                 awaitText("More like this")
                 back()
                 awaitText("boss")
-                tab("Home")
+                tab("Reply")
                 tab("Discover")
                 awaitText("boss")
             }
@@ -644,9 +636,9 @@ class UiSnapshotTest {
                 if (!FeatureReady.PACK_HISTORY) onAllNodes(hasText("Pack history")).assertCountEquals(0)
                 onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 library.markUsed(mine)
-                tab("Home")
+                tab("Reply")
                 tab("Profile")
-                awaitText(HomeText.REPLY_TITLE)
+                awaitText("Settings")
                 onAllNodes(hasText(TwinText.TITLE)).assertCountEquals(0)
                 onAllNodes(hasContentDescription("Boss is here")).assertCountEquals(0)
                 assertTrue(asked.none { "boss" in it.lowercase() || mine in it }, asked.toString())
@@ -882,16 +874,10 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            // Profile has its own permanent door to the reply finder (TODO 28).
-            tab("Profile")
-            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
-            awaitText("Find a reply")
-            back()
+            // Reply is one tap from everywhere (TODO 28).
             tab("Discover")
-            press(hasContentDescription("Make a sticker") and hasClickAction())
-            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
-            awaitText("Find a reply")
-            back()
+            tab("Reply")
+            awaitText(ReplyText.PRIVATE)
             // TODO 6: WhatsApp lets no app remove a pack, so the WhatsApp page says how to do it in WhatsApp.
             tab("Profile")
             tab("WhatsApp")  // the WhatsApp row on Profile opens the WhatsApp page
@@ -913,15 +899,16 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            awaitText("Find a reply")
+            awaitText(ReplyText.PRIVATE)
             awaitText(excerpt)
             host.postReply(ReplyShare.Screenshot("content://example/screenshot"))
             tap(line)
             onAllNodes(hasText(excerpt)).assertCountEquals(0)
             onAllNodes(hasText("Copy reply") and hasClickAction()).assertCountEquals(0)
-            back()
+            // Chat text is gone as soon as the tab is left.
             tab("Profile")
-            action(HomeText.REPLY_TITLE).performScrollTo().performClick()
+            tab("Reply")
+            awaitText(ReplyText.PRIVATE)
             onAllNodes(hasText(line)).assertCountEquals(0)
         }
     }
@@ -970,7 +957,7 @@ class UiSnapshotTest {
                     }
                 }
                 // An empty library's Home points to Discover, which leads with a fresh pack.
-                tab("Home")
+                tab("Reply")
                 scrollHome("discover-link")
                 tap("Browse Discover")
                 waitUntil(timeoutMillis = 30_000) {
@@ -1246,7 +1233,7 @@ class UiSnapshotTest {
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(2f, 2f)) { StickerDockRoot(host, library, discover, dark = false) }
             }
-            listOf("Home", "Discover", "Mine", "Profile").forEach { assertNotCutOff(it, "font scale 2") }
+            listOf("Discover", "Reply", "Mine", "Profile").forEach { assertNotCutOff(it, "font scale 2") }
         }
     }
 
@@ -1410,7 +1397,7 @@ class UiSnapshotTest {
         waitUntil(timeoutMillis = 5_000) { runCatching { onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToKey(key) }.isSuccess }
     }
 
-    private fun ComposeUiTest.homeSearch() = onAllNodes(hasText("Search your stickers", substring = true)).onFirst()
+    private fun ComposeUiTest.homeSearch() = onAllNodes(hasText(ReplyText.PRIVATE)).onFirst()
 
     private fun ComposeUiTest.back() = onAllNodes(hasContentDescription("Back") and hasClickAction()).onFirst().performClick()
 

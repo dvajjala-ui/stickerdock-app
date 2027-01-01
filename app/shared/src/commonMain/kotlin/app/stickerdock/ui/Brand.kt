@@ -514,12 +514,16 @@ object DockIcons {
                 strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
         }.build()
 
-    val Home: ImageVector by lazy {
-        stroked("Home") {
-            moveTo(4f, 10.5f); lineTo(12f, 4f); lineTo(20f, 10.5f); verticalLineTo(18.5f)
-            arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, 1.5f); horizontalLineTo(15f); verticalLineTo(14.5f)
-            horizontalLineTo(9f); verticalLineTo(20f); horizontalLineTo(5.5f)
-            arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, -1.5f); close()
+    /** A chat bubble that smiles: answer with a sticker. */
+    val Reply: ImageVector by lazy {
+        stroked("Reply") {
+            moveTo(4f, 6.5f); arcToRelative(2.5f, 2.5f, 0f, false, true, 2.5f, -2.5f); horizontalLineTo(17.5f)
+            arcToRelative(2.5f, 2.5f, 0f, false, true, 2.5f, 2.5f); verticalLineTo(14f)
+            arcToRelative(2.5f, 2.5f, 0f, false, true, -2.5f, 2.5f); horizontalLineTo(10f); lineTo(5.5f, 20f)
+            verticalLineTo(16.4f); arcToRelative(2.5f, 2.5f, 0f, false, true, -1.5f, -2.3f); close()
+            moveTo(9.4f, 8f); lineTo(9.4f, 8.1f)
+            moveTo(14.6f, 8f); lineTo(14.6f, 8.1f)
+            moveTo(8.8f, 11.2f); quadTo(12f, 14.6f, 15.2f, 11.2f)
         }
     }
 

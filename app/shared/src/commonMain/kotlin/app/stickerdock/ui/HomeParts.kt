@@ -25,21 +25,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -50,17 +51,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.stickerdock.core.StickerKind
 import app.stickerdock.library.StickerFilter
-import androidx.compose.runtime.collectAsState
 import app.stickerdock.library.StickerItem
 
-/** Icons only Home uses, on the same 24 grid and 2 dp round stroke as [DockIcons]. */
+/** Icons only Reply uses, on the same 24 grid and 2 dp round stroke as [DockIcons]. */
 internal object HomeIcons {
     private fun stroked(name: String, block: PathBuilder.() -> Unit) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round,
@@ -74,31 +73,9 @@ internal object HomeIcons {
             moveTo(20.5f, 3.5f); lineTo(10.8f, 13.2f)
         }
     }
-
-    val Check: ImageVector by lazy { stroked("Check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
 }
 
-/** A section's heading: an icon on a mango tile, the title, and where the rest is. */
-@Composable
-internal fun HomeTitle(icon: ImageVector, title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Box(Modifier.size(28.dp).clip(RoundedCornerShape(Radius.sm)).background(MaterialTheme.sd.accent), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.sd.onAccent)
-        }
-        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        if (action != null) Row(
-            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.pill)).clickable(role = Role.Button, onClick = onAction)
-                .padding(start = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(DockIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Opens a sticker's sheet from anywhere on Home: the grid, the big row. Call the answer with the sticker's id. */
+/** Opens a sticker's sheet from anywhere in Reply and Discover. Call the answer with the sticker's id. */
 @Composable
 internal fun rememberStickerOpener(app: AppModel): (String) -> Unit {
     val scope = rememberCoroutineScope()
@@ -119,7 +96,7 @@ internal fun rememberStickerOpener(app: AppModel): (String) -> Unit {
 }
 
 /**
- * One of your stickers on Home: the picture itself, with no white card around it. A tap opens it, a hold shares it, as
+ * One of your stickers in Reply: the picture itself, with no white card around it. A tap opens it, a hold shares it, as
  * everywhere ([StickerGestures]). The moving mark shows only while the sticker stands still; playing says it better.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -154,47 +131,38 @@ internal fun HomeSticker(
 }
 
 /**
- * One row of the ready cards Home opens with ([homeHero]). Each card has its own Send under the picture, never on it, so
- * the first sticker is one tap from a chat and its words can be read. [first] is the place of the row's first card.
+ * One row of what is ready to send ([homeHero]). Each sticker has its own Send under the picture, never on it, so it is one tap from a
+ * chat and its words can be read. [first] is the place of the row's first card.
  */
 @Composable
 internal fun HeroCards(app: AppModel, stickers: List<StickerItem>, first: Int, columns: Int, playing: Set<String>, fresh: Boolean,
                        modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
         stickers.forEachIndexed { i, sticker ->
-            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.sd.tile)) {
-                HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing, inset = 10.dp) { onOpen(sticker.id) }
-                SendButton(spokenName(app, sticker), Modifier.fillMaxWidth().padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.xs)) {
-                    SendFirst.sendLocal(app, sticker.id)
-                }
+            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(TileShape).background(MaterialTheme.sd.tile)) {
+                HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing, inset = 6.dp, shape = TileShape) { onOpen(sticker.id) }
+                SendButton(spokenName(app, sticker), Modifier.fillMaxWidth()) { SendFirst.sendLocal(app, sticker.id) }
             }
         }
         repeat(columns - stickers.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
+/** Quiet on purpose: one stands under every sticker, so none of them may shout. */
 @Composable
 private fun SendButton(sticker: String, modifier: Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
-        .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = HomeText.send(sticker) }, contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 40.dp).pressScale(interaction).clip(RoundedCornerShape(Radius.pill))
-                .background(MaterialTheme.colorScheme.primary).padding(horizontal = Spacing.md, vertical = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val onPrimary = MaterialTheme.colorScheme.onPrimary
-            Icon(HomeIcons.Send, null, Modifier.size(16.dp), tint = onPrimary)
-            Text("Send", Modifier.clearAndSetSemantics {}, color = onPrimary, style = MaterialTheme.typography.labelLarge)
-        }
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = HomeText.send(sticker) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Icon(HomeIcons.Send, null, Modifier.size(16.dp), tint = ink)
+        Text("Send", Modifier.clearAndSetSemantics {}, color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
 /**
  * The moods, each shown by a sticker of your own that says it ([moodFaces]); the emoji stands in where you have none.
  * [faces] is null until the library has answered, and the tiles stay empty until then instead of showing an emoji that
- * turns into a sticker. A tap fills Home with your stickers for that word; a second tap goes back.
+ * turns into a sticker. A tap fills Reply with your stickers for that word; a second tap goes back.
  */
 @Composable
 internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: Map<String, StickerItem>?, selected: String, fresh: Boolean,
@@ -240,7 +208,7 @@ internal fun RoundSign(sign: String) {
     Text(sign, Modifier.clearAndSetSemantics {}, fontSize = size, style = MaterialTheme.typography.titleMedium)
 }
 
-/** What is ready to send, at most [limit], kept up to date; null until the library has answered. For Home's cards and Discover's "Yours". */
+/** What is ready to send, at most [limit], kept up to date; null until the library has answered. For Reply's cards and Discover's "Yours". */
 @Composable
 internal fun rememberReady(app: AppModel, limit: Int = HERO_STICKERS): List<StickerItem>? {
     val adult = app.adultEnabled

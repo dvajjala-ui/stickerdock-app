@@ -72,7 +72,6 @@ internal fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenMineView: (MineView) -> Unit,
     onOpenVault: () -> Unit,
-    onFindReply: () -> Unit,
     onOpenRemoteSticker: (RemoteSticker) -> Unit = {},
     /** Opens the packs by month; null leaves the row out. */
     onOpenPackHistory: (() -> Unit)? = null,
@@ -136,7 +135,6 @@ internal fun ProfileScreen(
         Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, onOpenWhatsApp)
-            ProfileRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Sparkle, onFindReply)
             if (FeatureReady.MONTH_RECAP) ProfileRow(MonthRecap.TITLE, "What you used, and a picture to share", DockIcons.Heart) { monthOpen = true }
             if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Clock, it) }
             ProfileRow("Settings", "Theme, backup, 18+", DockIcons.Settings, onOpenSettings)

@@ -41,6 +41,7 @@ import app.stickerdock.library.StickerFiles
 import app.stickerdock.ui.AppModel
 import app.stickerdock.ui.HomeMotion
 import app.stickerdock.ui.HomeText
+import app.stickerdock.ui.ReplyText
 import app.stickerdock.ui.MOODS
 import app.stickerdock.ui.StickerDockRoot
 import app.stickerdock.ui.StickerGestures
@@ -58,7 +59,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
-/** Home on a whole app: the big row, the moods' own stickers, what plays, and packs one tap from WhatsApp. */
+/** Reply on a whole app: what is ready to send, the moods' own stickers, what plays, and packs one tap from WhatsApp. */
 @OptIn(ExperimentalTestApi::class)
 class HomeScreenTest {
     private val sent = "Send "
@@ -166,7 +167,7 @@ class HomeScreenTest {
             val library = if (kind == "empty") library() else full()
             val (width, height) = if (kind == "sideways") 1560 to 720 else 720 to 1500
             home(Host(), library, dark, width, height, if (kind == "large-font") 1.6f else 1f) {
-                waitFor(hasText("Search your stickers", substring = true))
+                waitFor(hasText(ReplyText.PRIVATE))
                 fun shot(part: String) {
                     repeat(12) { Thread.sleep(100); mainClock.advanceTimeBy(200) }
                     val bitmap = onAllNodes(isRoot()).onFirst().captureToImage().asSkiaBitmap()

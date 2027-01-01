@@ -99,6 +99,7 @@ import kotlinx.serialization.Serializable
 @Serializable object HomeRoute
 @Serializable object WelcomeRoute
 @Serializable object OnboardingRoute
+/** A page of its own until Reply became a tab. A phone that kept it open across that update lands on the tab. */
 @Serializable object FindReplyRoute
 @Serializable data class PackRoute(val id: String)
 @Serializable object SettingsRoute
@@ -322,17 +323,10 @@ fun StickerDockRoot(
         val openWhatsApp: () -> Unit = {
             if (nav.currentDestination?.hasRoute<WhatsAppRoute>() != true) nav.navigate(WhatsAppRoute)
         }
-        val openFindReply: () -> Unit = {
-            if (nav.currentDestination?.hasRoute<FindReplyRoute>() != true) nav.navigate(FindReplyRoute)
-        }
         LaunchedEffect(host, nav) {
             host.replyShares.collect { input ->
-                val destination = nav.currentDestination
-                if (destination?.hasRoute<WelcomeRoute>() == true || destination?.hasRoute<OnboardingRoute>() == true) {
-                    backToHome(HomeTab.HOME)
-                }
                 replyShare = input
-                openFindReply()
+                showHome(HomeTab.HOME)
             }
         }
         // Discover pages. The tapped item is kept so its page draws at once; a second tap on the same one is ignored.
@@ -422,7 +416,7 @@ fun StickerDockRoot(
                         }, packsRequest = packsRequest, mineRequestView = mineRequestView,
                         onOpenPack = openPack, onOpenSettings = openSettings,
                         onOpenWhatsApp = openWhatsApp,
-                        onFindReply = { replyShare = null; openFindReply() },
+                        replyShare = replyShare, onReplyShareHandled = { if (replyShare === it) replyShare = null },
                         onOpenRemotePack = openRemotePack, onOpenRemoteSticker = openRemoteSticker,
                         onOpenPackHistory = { nav.navigate(PackHistoryRoute) },
                         onOpenMineView = openMineView, onOpenVault = { askVault = true },
@@ -444,14 +438,7 @@ fun StickerDockRoot(
                     }
                 }
                 composable<FindReplyRoute> {
-                    val input = replyShare
-                    FindReplyScreen(
-                        app,
-                        onBack = goBack,
-                        onBrowse = { showHome(if (app.discover.configured) HomeTab.DISCOVER else HomeTab.MINE) },
-                        sharedInput = input,
-                        onSharedInputHandled = { if (replyShare === input) replyShare = null },
-                    )
+                    LaunchedEffect(Unit) { showHome(HomeTab.HOME) }
                 }
                 composable<PackRoute> { entry ->
                     // Deleting a pack both pops and makes the pack vanish (which pops again); only pop while this pack
@@ -504,7 +491,7 @@ fun StickerDockRoot(
                     DockFrame(app, tab, onSelectTab = {
                         if (it != HomeTab.MINE) app.vaultOpen = false
                         showHome(it)
-                    }, onFindReply = { replyShare = null; openFindReply() }) { dock ->
+                    }) { dock ->
                         Box(Modifier.weight(1f)) {
                             DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
                                 onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
@@ -525,11 +512,14 @@ fun StickerDockRoot(
 // settings); the 18+ switch and Settings gear live only on its top bar. The WhatsApp controls stay on a row on
 // Profile and a pushed WhatsAppRoute.
 internal enum class HomeTab(val label: String, val title: String) {
-    HOME("Home", "Home"), DISCOVER("Discover", "Discover"), MINE("Mine", "Mine"), PROFILE("Profile", "Profile");
+    DISCOVER("Discover", "Discover"),
+    /** Called Home until version 2. The phone keeps the open tab by this name, also across an update, so the name stays. */
+    HOME("Reply", "Reply"),
+    MINE("Mine", "Mine"), PROFILE("Profile", "Profile");
 
     val icon: ImageVector get() = when (this) {
-        HOME -> DockIcons.Home
         DISCOVER -> DockIcons.Discover
+        HOME -> DockIcons.Reply
         MINE -> DockIcons.Library
         PROFILE -> DockIcons.Profile
     }
@@ -540,7 +530,7 @@ internal enum class HomeTab(val label: String, val title: String) {
  * given; sideways that bar is empty, because the rail stands outside.
  */
 @Composable
-private fun DockFrame(app: AppModel, tab: HomeTab, onSelectTab: (HomeTab) -> Unit, onFindReply: () -> Unit,
+private fun DockFrame(app: AppModel, tab: HomeTab, onSelectTab: (HomeTab) -> Unit,
                       page: @Composable RowScope.(dock: @Composable () -> Unit) -> Unit) {
     var createOpen by rememberSaveable { mutableStateOf(false) }
     val avatar by app.host.avatar.collectAsState()
@@ -564,7 +554,6 @@ private fun DockFrame(app: AppModel, tab: HomeTab, onSelectTab: (HomeTab) -> Uni
         onPhoto = { createOpen = false; app.host.createFromPhoto() },
         onVideo = { createOpen = false; app.host.createFromVideo() },
         onText = { createOpen = false; app.host.createTextSticker() },
-        onFindReply = { createOpen = false; onFindReply() },
         onImport = { createOpen = false; app.host.importImages() },
         onImportArchive = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importArchives() },
         onWhatsAppFolder = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importPhoneFolder() },
@@ -582,7 +571,8 @@ private fun HomeScreen(
     onOpenPack: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenWhatsApp: () -> Unit,
-    onFindReply: () -> Unit,
+    replyShare: ReplyShare?,
+    onReplyShareHandled: (ReplyShare) -> Unit,
     onOpenRemotePack: (RemotePack) -> Unit,
     onOpenRemoteSticker: (RemoteSticker) -> Unit,
     onOpenPackHistory: () -> Unit,
@@ -595,7 +585,7 @@ private fun HomeScreen(
     var askAge by remember { mutableStateOf(false) }
     val importProgress by app.host.importProgress.collectAsState()
     val side = isLowAndWide()
-    DockFrame(app, tab, onSelectTab, onFindReply) { dock ->
+    DockFrame(app, tab, onSelectTab) { dock ->
     Scaffold(
         modifier = Modifier.weight(1f),
         topBar = {
@@ -608,7 +598,7 @@ private fun HomeScreen(
                     IconButton(onOpenSettings) { Icon(DockIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurface) }
                 }
             } else if (tab == HomeTab.HOME) {
-                // Home starts with search, below the system status bar.
+                // Reply starts with its box, below the system status bar.
                 Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars))
             } else if (tab == HomeTab.DISCOVER && app.discover.configured) {
                 // Discover starts with its search field: a title over it only pushed the stickers down.
@@ -653,12 +643,13 @@ private fun HomeScreen(
             val inVault = tab == HomeTab.MINE && app.vaultOpen
             tabs.SaveableStateProvider(if (inVault) "vault" else tab.name) {
                 when (tab) {
-                    HomeTab.HOME -> ReactionHome(app, content,
+                    HomeTab.HOME -> ReplyScreen(app, content,
                         onLibrary = onOpenMineView,
                         onDiscover = { words ->
                             if (words != null) app.discoverUi.request = DiscoverRequest(query = words)
                             onSelectTab(HomeTab.DISCOVER)
                         },
+                        sharedInput = replyShare, onSharedInputHandled = { replyShare?.let(onReplyShareHandled) },
                     )
                     HomeTab.DISCOVER -> DiscoverScreen(app, content, scope, onOpenRemotePack, onOpenRemoteSticker)
                     HomeTab.MINE -> LibraryScreen(
@@ -670,7 +661,7 @@ private fun HomeScreen(
                     )
                     HomeTab.PROFILE -> ProfileScreen(
                         app, content, onOpenWhatsApp = onOpenWhatsApp, onOpenSettings = onOpenSettings,
-                        onOpenMineView = onOpenMineView, onOpenVault = onOpenVault, onFindReply = onFindReply,
+                        onOpenMineView = onOpenMineView, onOpenVault = onOpenVault,
                         onOpenRemoteSticker = onOpenRemoteSticker, onOpenPackHistory = onOpenPackHistory,
                         creatorPanel = creatorPanel,
                     )
@@ -719,7 +710,6 @@ private fun CreateSheet(
     onPhoto: () -> Unit,
     onVideo: () -> Unit,
     onText: () -> Unit,
-    onFindReply: () -> Unit,
     onImport: () -> Unit,
     onImportArchive: () -> Unit,
     onWhatsAppFolder: () -> Unit,
@@ -737,7 +727,6 @@ private fun CreateSheet(
                 CreateTile("Video / GIF", "A moving sticker", sd.ink, sd.onInk, DockIcons.Motion, Modifier.weight(1f), onVideo)
             }
             CreateRow("Text sticker", "Type a line and pick a look. No photo needed", DockIcons.Lettering, onText)
-            CreateRow(HomeText.REPLY_TITLE, "Find a sticker from a message or screenshot", DockIcons.Chat, onFindReply)
             CreateRow("Use pictures as they are", "Photos and memes from this phone", DockIcons.Picture, onImport)
             CreateRow("Open a sticker file", "A sticker pack or ZIP from this phone", DockIcons.Archive, onImportArchive)
             if (whatsAppFolder) CreateRow("Bring in WhatsApp stickers", "Pack names come along", DockIcons.BringIn, onWhatsAppFolder)
