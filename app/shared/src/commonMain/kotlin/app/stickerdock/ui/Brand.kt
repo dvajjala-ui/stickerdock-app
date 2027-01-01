@@ -366,9 +366,9 @@ fun SectionRow(title: String, modifier: Modifier = Modifier, action: String? = n
 
 /** The compact top bar used on the tab screens: wordmark (or a title) left, actions right, in line with what is under it. */
 @Composable
-fun DockTopBar(title: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun DockTopBar(title: String? = null, width: Dp = ScreenWidth, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = ScreenWidth).fillMaxWidth()
+        Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = width).fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars).height(56.dp).padding(start = Spacing.lg, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -430,6 +430,11 @@ fun DockBar(items: List<DockItem>, selected: String, onSelect: (String) -> Unit,
     }
 }
 
+@Composable
+internal fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+internal val RailWidth = 72.dp
+
 /** True on a phone held sideways: too low for a bar at the bottom, wide enough for one at the side. */
 @Composable
 fun isLowAndWide(): Boolean {
@@ -442,7 +447,7 @@ fun isLowAndWide(): Boolean {
 fun DockRail(items: List<DockItem>, selected: String, onSelect: (String) -> Unit, onCreate: () -> Unit) {
     Column(
         Modifier.fillMaxHeight().background(MaterialTheme.sd.raised)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).width(72.dp),
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)).width(RailWidth),
     ) {
         val half = items.size / 2
         items.take(half).forEach { DockTab(it, it.key == selected, Modifier.weight(1f).fillMaxWidth()) { onSelect(it.key) } }

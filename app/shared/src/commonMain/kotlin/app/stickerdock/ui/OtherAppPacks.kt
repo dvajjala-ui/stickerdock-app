@@ -13,7 +13,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +40,7 @@ internal fun otherAppsSummary(packs: List<OtherAppPack>): String =
 @Composable
 internal fun OtherAppPacksSheet(packs: List<OtherAppPack>, onImport: (List<String>) -> Unit, onDismiss: () -> Unit) {
     var chosen by remember(packs) { mutableStateOf(packs.filterNot { it.inLibrary }.map { it.key }.toSet()) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.sd.raised) {
+    DockSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = Spacing.xl)) {
             Text("Packs in your other sticker apps", Modifier.padding(horizontal = Spacing.xxl),
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

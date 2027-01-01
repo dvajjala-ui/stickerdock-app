@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
@@ -41,7 +43,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -194,7 +195,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { inner ->
-        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.padding(inner).fillMaxSize(), state = grid,
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.padding(inner).fillMaxWidth().wrapContentWidth().widthIn(max = WallWidth).fillMaxSize(), state = grid,
             contentPadding = gridPadding(Spacing.xl),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -236,7 +237,7 @@ fun PackScreen(app: AppModel, packId: String, onBack: () -> Unit) {
         }
     }
 
-    if (details) ModalBottomSheet(onDismissRequest = { details = false }, containerColor = MaterialTheme.sd.raised) {
+    if (details) DockSheet(onDismissRequest = { details = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) {
             val othersOffered = offered.count { it.whatsAppReady && it.id != current.id }
             WhatsAppAddCard(app, current.id, current.count, current.whatsAppReady, whatsApp.targets, added,

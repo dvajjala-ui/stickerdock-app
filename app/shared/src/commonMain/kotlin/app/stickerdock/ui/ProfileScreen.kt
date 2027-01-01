@@ -110,8 +110,8 @@ internal fun ProfileScreen(
         // One list, one line between the rows. Settings is the gear above.
         Column(Modifier.padding(horizontal = Spacing.md).clip(RoundedCornerShape(Radius.lg)).background(sd.tile)) {
             ProfileRow("WhatsApp", whatsAppStatus(readyCount, whatsApp.targets.size), DockIcons.Chat, first = true, onClick = onOpenWhatsApp)
-            ProfileRow("Sent", "Stickers you sent, the newest first", DockIcons.Clock) { onOpenMineView(MineView.SENT) }
-            if (FeatureReady.MONTH_RECAP) ProfileRow(MonthRecap.TITLE, "What you used, and a picture to share", DockIcons.Heart) { monthOpen = true }
+            ProfileRow("Sent", "What you sent, newest first", DockIcons.Clock) { onOpenMineView(MineView.SENT) }
+            if (FeatureReady.MONTH_RECAP) ProfileRow(MonthRecap.TITLE, "What you used most", DockIcons.Heart) { monthOpen = true }
             if (FeatureReady.PACK_HISTORY) onOpenPackHistory?.let { ProfileRow("Pack history", "Your packs, month by month", DockIcons.Archive, onClick = it) }
             ProfileRow("Vault", "Private stickers, kept on this phone", DockIcons.Lock, onClick = onOpenVault)
         }

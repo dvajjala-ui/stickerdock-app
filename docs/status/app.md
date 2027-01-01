@@ -3,6 +3,14 @@
 The newest fact wins: correct a line instead of adding one below it. Rules for screens: [DESIGN_RULES.md](../DESIGN_RULES.md).
 
 ## Works
+**Version 2 of the design, 2 Jan 2027, on the branch `feature/design-v2`, not released.** The plan is [DESIGN_V2.md](../DESIGN_V2.md).
+- Black or white pages, mango for the one main action, a bar that floats. Every tile has the same size, so more width shows more stickers.
+- Discover starts with circles (Yours, Packs, topics). Like, Send and Save stand in the same order on an opened sticker and in the quick look.
+- Reply is a tab in the place of Home: their message or a picture of the chat, moods, and the person's own stickers ready to send.
+- Mine shows what was used lately and the packs over the collection. Profile has four numbers and one list; Settings is behind the gear.
+- Seen on the owner's S24 Ultra, dark: the five tabs, 12 whole stickers on Discover's first screen, the library unchanged by the update.
+- Found there and changed: sheets ended in a white strip when the app is dark and the phone is light. Not yet seen again on the phone.
+
 **The suggested designs, 2 Jan 2027.** From [the drawn options](../design/options-2027-01-01/README.md); the owner said yes to all six. Seen on their S24 Ultra, light and dark:
 - Calmer lime and one quiet tile behind every sticker; at night the open tab glows instead of shining. The open tab is a rounded square.
 - Every grid is edge to edge with 2 dp between stickers.

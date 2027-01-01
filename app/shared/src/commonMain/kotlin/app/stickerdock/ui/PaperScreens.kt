@@ -46,7 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
+/** The widest a page with words gets: a longer line is hard to read. */
 internal val ScreenWidth = 620.dp
+
+/** The widest a wall of stickers gets: a tablet or a phone on its side shows more of them, not empty margins. */
+internal val WallWidth = 960.dp
 
 /** The compact bar for pushed screens: back arrow, title, optional actions. 56 dp, sans title. */
 @OptIn(ExperimentalMaterial3Api::class)

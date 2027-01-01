@@ -210,7 +210,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                 }
             }
         }
-        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(),
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = WallWidth).fillMaxSize(),
             state = grid,
             contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {

@@ -21,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -149,8 +148,7 @@ internal fun MonthRecapSheet(app: AppModel, first: Int? = null, onDismiss: () ->
     val months by produceState<List<Int>?>(null, adult) { value = withContext(Dispatchers.Default) { app.library.usedMonths(adult) } }
     var chosen by rememberSaveable { mutableStateOf(first) }
     val shown = chosen?.takeIf { it in months.orEmpty() } ?: months?.firstOrNull()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.sd.raised) {
+    DockSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(MonthRecap.TITLE, style = MaterialTheme.typography.titleLarge)

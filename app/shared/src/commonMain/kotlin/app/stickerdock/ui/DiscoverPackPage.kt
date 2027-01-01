@@ -227,7 +227,7 @@ internal fun DiscoverPackPage(app: AppModel, packId: String, onBack: () -> Unit,
                 onSave = { save(false) }, onOpen = { saved?.let(onOpenLocal) })
         },
     ) {
-        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(), state = grid,
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = WallWidth).fillMaxSize(), state = grid,
             contentPadding = gridPadding(Spacing.xl),
             horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {

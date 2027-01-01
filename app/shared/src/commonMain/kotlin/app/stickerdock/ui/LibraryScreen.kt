@@ -49,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -482,7 +481,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     }
 
     // The rows' own colour, so the sheet is one piece. It scrolls: sideways, half of the rows are below the edge.
-    if (showImport) ModalBottomSheet(onDismissRequest = { showImport = false }, containerColor = MaterialTheme.sd.raised) {
+    if (showImport) DockSheet(onDismissRequest = { showImport = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl)) {
             Text("Add stickers", Modifier.padding(horizontal = Spacing.xxl, vertical = Spacing.sm), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (mode == LibraryMode.PACKS) ListItem(headlineContent = { Text("Start a new pack") },
@@ -900,7 +899,7 @@ fun StickerSheet(app: AppModel, item: StickerItem, onDismiss: () -> Unit, onAddT
     // Open fully: half-open, the action row sat at the screen's bottom edge, under the navigation bar.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editing by rememberSaveable(item.id) { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = close, sheetState = sheetState, containerColor = MaterialTheme.sd.raised) {
+    DockSheet(onDismissRequest = close, sheetState = sheetState) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // Hoisted above the preview so the big heart on the sticker and the Like action below share one state.

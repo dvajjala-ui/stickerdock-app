@@ -31,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -605,7 +604,7 @@ private fun HomeScreen(
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
             } else if (tab == HomeTab.MINE && app.vaultOpen) {
                 // The vault keeps its label: it says which space the person is in, not just the screen's name.
-                DockTopBar(title = "Private vault")
+                DockTopBar(title = "Private vault", width = WallWidth)
             } else if (tab == HomeTab.MINE) {
                 // Mine needs no screen-name heading either; start below the status bar like Home.
                 Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
@@ -639,7 +638,8 @@ private fun HomeScreen(
         // The page runs on behind the floating bar; its list keeps the bar's height free at its end.
         CompositionLocalProvider(LocalDockSpace provides padding.calculateBottomPadding()) {
         Box(Modifier.padding(top = padding.calculateTopPadding()).consumeWindowInsets(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val content = Modifier.widthIn(max = ScreenWidth).fillMaxSize()
+            val wall = tab == HomeTab.MINE || tab == HomeTab.DISCOVER && app.discover.configured
+            val content = Modifier.widthIn(max = if (wall) WallWidth else ScreenWidth).fillMaxSize()
             val inVault = tab == HomeTab.MINE && app.vaultOpen
             tabs.SaveableStateProvider(if (inVault) "vault" else tab.name) {
                 when (tab) {
@@ -715,8 +715,7 @@ private fun CreateSheet(
     onWhatsAppFolder: () -> Unit,
 ) {
     val sd = MaterialTheme.sd
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = sd.raised) {
+    DockSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("Make a sticker", style = MaterialTheme.typography.headlineSmall)
