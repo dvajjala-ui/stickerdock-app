@@ -1154,7 +1154,7 @@ class DiscoverFlowTest {
                     CompositionLocalProvider(LocalDensity provides Density(2f), LocalViewModelStoreOwner provides owner) {
                         StickerDockTheme(false) {
                             if (page == "pack") DiscoverPackPage(app, PACK, {}, {}, {}, {}, {}, {}, {})
-                            else DiscoverStickerPage(app, page, {}, {}, {}, {})
+                            else DiscoverStickerPage(app, page, {}, {}, {})
                         }
                     }
                 }
