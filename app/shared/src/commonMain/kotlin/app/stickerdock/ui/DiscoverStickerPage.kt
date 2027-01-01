@@ -12,16 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,10 +26,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import app.stickerdock.core.Rating
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -180,57 +181,57 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
                 }
             }
         },
-        bottomBar = {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Button({ SendFirst.sendRemote(app, current, scope, snackbar) { sending = it } },
-                        Modifier.weight(1.4f).height(48.dp), enabled = !sending) { Text(if (sending) "Getting it…" else "Send", maxLines = 1) }
-                    OutlinedButton({ SendFirst.saveRemote(app, current, saveScope, snackbar) { saving = it } },
-                        Modifier.weight(1f).height(48.dp), enabled = saved == false && !saving) {
-                        Text(if (saved == true) "Saved" else if (saving) "Saving…" else "Save", maxLines = 1)
+    ) {
+        val low = isLowAndWide()
+        /** The sticker. Send is right below it, so touching the picture is free to like it. */
+        val picture: @Composable () -> Unit = {
+            Box(Modifier.size(if (low) 200.dp else 232.dp).clip(RoundedCornerShape(Radius.xl)).background(MaterialTheme.sd.tile)
+                .touchToLike(onPlay = listen?.toggle) { likes++; likeRemote(app, current) }, contentAlignment = Alignment.Center) {
+                AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.fillMaxSize().padding(Spacing.md),
+                    contentScale = ContentScale.Fit)
+                LikeBurst(likes)
+            }
+        }
+        /** Like, Save and Send hang under the sticker and scroll away with it; the tabs stay. */
+        val actions: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(Modifier.widthIn(max = 300.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    LikeTile(app, current, LikeText.count(ui.likes[stickerId]), Modifier.weight(1f))
+                    ActionTile(DockIcons.Save, if (saved == true) "Saved" else if (saving) "Saving…" else "Save", Modifier.weight(1f),
+                        enabled = saved == false && !saving) { SendFirst.saveRemote(app, current, saveScope, snackbar) { saving = it } }
+                    ActionTile(HomeIcons.Send, if (sending) "Getting it…" else "Send", Modifier.weight(1.3f), main = true, enabled = !sending) {
+                        SendFirst.sendRemote(app, current, scope, snackbar) { sending = it }
                     }
-                    RemoteLikeButton(app, current)
-                    LikeText.count(ui.likes[stickerId])?.let { count ->
-                        Text(count, Modifier.clearAndSetSemantics { contentDescription = LikeText.spoken(count) },
-                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                // What else can be done with it: hear it, take it to WhatsApp, give it your voice.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    val snug = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)
+                    if (listen != null) ListenPill(listen, current.soundMs)
+                    OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } },
+                        Modifier.heightIn(min = 48.dp), enabled = !adding, contentPadding = snug) {
+                        Text("Add to WhatsApp", maxLines = 1)
+                    }
+                    if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), contentPadding = snug) {
+                        Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
+                        Text(SoundText.ADD, maxLines = 1)
                     }
                 }
             }
-        },
-    ) {
-        LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.widthIn(max = ScreenWidth).fillMaxSize(),
+        }
+        LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = ScreenWidth).fillMaxSize(),
             state = grid,
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            contentPadding = PaddingValues(bottom = Spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        // Send is right below, so touching the big sticker is free to like it.
-                        Box(Modifier.size(232.dp).clip(RoundedCornerShape(Radius.xl))
-                            .background(if (isDarkSd()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
-                            .touchToLike(onPlay = listen?.toggle) { likes++; likeRemote(app, current) },
-                            contentAlignment = Alignment.Center) {
-                            AsyncImage(client.imageUrl(current.filePath), current.spokenName(), Modifier.size(200.dp),
-                                contentScale = ContentScale.Fit)
-                            LikeBurst(likes)
-                        }
-                    }
-                    // What else can be done with it stands right under it: hear it, take it to WhatsApp, give it your voice.
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        val snug = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm)
-                        if (listen != null) ListenPill(listen, current.soundMs)
-                        OutlinedButton({ SendFirst.addRemoteToTray(app, current, saveScope, snackbar) { adding = it } },
-                            Modifier.heightIn(min = 48.dp), enabled = !adding, contentPadding = snug) {
-                            Text("Add to WhatsApp", maxLines = 1)
-                        }
-                        if (voice != null) OutlinedButton({ voice(current) }, Modifier.heightIn(min = 48.dp), contentPadding = snug) {
-                            Icon(DockIcons.Mic, null, Modifier.padding(end = Spacing.sm).size(18.dp))
-                            Text(SoundText.ADD, maxLines = 1)
-                        }
+                Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // Sideways there is no height for the actions under the sticker, and plenty of width beside it.
+                    if (low) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
+                        picture()
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { actions() }
+                    } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        picture()
+                        actions()
                     }
                     if (canSwipe && !ui.swiped) Text("Swipe for the next sticker", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -268,4 +269,36 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         }
     }
     if (report) ReportDialog(app, "sticker", current.id, onDismiss = { report = false })
+}
+
+/** One thing to do with the sticker above: an icon over its word. [main] is the one in ink (lime at night). */
+@Composable
+internal fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, main: Boolean = false, enabled: Boolean = true,
+                        iconColor: Color? = null, semantics: SemanticsPropertyReceiver.() -> Unit = {}, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val onColor = (if (main) colors.onPrimary else colors.onSurface).copy(alpha = if (enabled || main) 1f else 0.6f)
+    val interaction = remember { MutableInteractionSource() }
+    Column(modifier.heightIn(min = 54.dp).pressScale(interaction).clip(RoundedCornerShape(Radius.lg - 3.dp))
+        .background(if (main) colors.primary else MaterialTheme.sd.tile)
+        .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick).semantics(properties = semantics)
+        .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+        Icon(icon, null, Modifier.size(20.dp), tint = iconColor ?: onColor)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = onColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The heart as an [ActionTile]; under it the number of likes, or the word while there are too few to count. */
+@Composable
+private fun LikeTile(app: AppModel, sticker: RemoteSticker, count: String?, modifier: Modifier) {
+    val rating = if (sticker.adult) Rating.ADULT else Rating.GENERAL
+    val state by remember(app.library, sticker.id, sticker.sha256, rating) {
+        app.library.discoverLikedFlow(sticker.id, sticker.sha256, rating)
+    }.collectAsState(null)
+    val liked = state == true
+    ActionTile(if (liked) DockIcons.HeartFilled else DockIcons.Heart, count ?: if (liked) "Liked" else "Like", modifier, enabled = state != null,
+        semantics = {
+            contentDescription = if (liked) "Unlike sticker" else "Like sticker"
+            if (count != null) stateDescription = LikeText.spoken(count)
+        }) { toggleRemoteLike(app, sticker) }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -496,9 +497,21 @@ fun StickerDockRoot(
                         onSearch = { showInDiscover(DiscoverRequest(query = it)) })
                 }
                 composable<RemoteStickerRoute> { entry ->
-                    DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
-                        onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
-                        onOpenSticker = openRemoteSticker, onSearch = { showInDiscover(DiscoverRequest(query = it)) })
+                    // The tabs stay under an opened sticker, so Home and Mine are one tap away. The tab it was opened from
+                    // is the open one; tapping it goes back to where that tab was.
+                    DockFrame(app, tab, onSelectTab = {
+                        if (it != HomeTab.MINE) app.vaultOpen = false
+                        showHome(it)
+                    }, onFindReply = { replyShare = null; openFindReply() }) { dock ->
+                        Column(Modifier.weight(1f)) {
+                            Box(Modifier.weight(1f)) {
+                                DiscoverStickerPage(app, entry.toRoute<RemoteStickerRoute>().id,
+                                    onBack = { if (nav.currentBackStackEntry?.id == entry.id) nav.popBackStack() },
+                                    onOpenSticker = openRemoteSticker, onSearch = { showInDiscover(DiscoverRequest(query = it)) })
+                            }
+                            dock()
+                        }
+                    }
                 }
             }
             }
@@ -522,6 +535,40 @@ internal enum class HomeTab(val label: String, val title: String) {
     }
 }
 
+/**
+ * The tabs and the + menu around a page: the bar under it, or at its left on a phone held sideways. [page] places the bar it is
+ * given; sideways that bar is empty, because the rail stands outside.
+ */
+@Composable
+private fun DockFrame(app: AppModel, tab: HomeTab, onSelectTab: (HomeTab) -> Unit, onFindReply: () -> Unit,
+                      page: @Composable RowScope.(dock: @Composable () -> Unit) -> Unit) {
+    var createOpen by rememberSaveable { mutableStateOf(false) }
+    val avatar by app.host.avatar.collectAsState()
+    val items = remember(avatar) {
+        HomeTab.entries.map { DockItem(it.name, it.label, it.icon, avatarPath = if (it == HomeTab.PROFILE) avatar else null) }
+    }
+    val select: (String) -> Unit = { key -> onSelectTab(HomeTab.valueOf(key)) }
+    // Sideways the bar stands at the left, so the stickers get the height; the outer padding keeps everything clear of
+    // the camera hole and of Android's own buttons, which move to a side as well.
+    val side = isLowAndWide()
+    Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        if (side) DockRail(items, selected = tab.name, onSelect = select, onCreate = { createOpen = true })
+        page { if (!side) DockBar(items, selected = tab.name, onSelect = select, onCreate = { createOpen = true }) }
+    }
+    if (createOpen) CreateSheet(
+        whatsAppFolder = app.host.canOpenWhatsAppFolder,
+        onDismiss = { createOpen = false },
+        onDraft = { createOpen = false; app.host.continueDraft() }.takeIf { remember { app.library.hasDraft() } },
+        onPhoto = { createOpen = false; app.host.createFromPhoto() },
+        onVideo = { createOpen = false; app.host.createFromVideo() },
+        onText = { createOpen = false; app.host.createTextSticker() },
+        onFindReply = { createOpen = false; onFindReply() },
+        onImport = { createOpen = false; app.host.importImages() },
+        onImportArchive = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importArchives() },
+        onWhatsAppFolder = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importPhoneFolder() },
+    )
+}
+
 @Composable
 private fun HomeScreen(
     app: AppModel,
@@ -543,19 +590,10 @@ private fun HomeScreen(
 ) {
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
-    var createOpen by rememberSaveable { mutableStateOf(false) }
     var askAge by remember { mutableStateOf(false) }
-    val avatar by app.host.avatar.collectAsState()
     val importProgress by app.host.importProgress.collectAsState()
-    val dockItems = remember(avatar) {
-        HomeTab.entries.map { DockItem(it.name, it.label, it.icon, avatarPath = if (it == HomeTab.PROFILE) avatar else null) }
-    }
-    // Sideways the bar stands at the left, so the stickers get the height; the outer padding keeps everything clear of
-    // the camera hole and of Android's own buttons, which move to a side as well.
     val side = isLowAndWide()
-    Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-    if (side) DockRail(dockItems, selected = tab.name, onSelect = { key -> onSelectTab(HomeTab.valueOf(key)) },
-        onCreate = { createOpen = true })
+    DockFrame(app, tab, onSelectTab, onFindReply) { dock ->
     Scaffold(
         modifier = Modifier.weight(1f),
         topBar = {
@@ -601,8 +639,7 @@ private fun HomeScreen(
                         )
                     }
                 }
-                if (!side) DockBar(dockItems, selected = tab.name, onSelect = { key -> onSelectTab(HomeTab.valueOf(key)) },
-                    onCreate = { createOpen = true })
+                dock()
             }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -638,18 +675,6 @@ private fun HomeScreen(
         }
     }
     }
-    if (createOpen) CreateSheet(
-        whatsAppFolder = app.host.canOpenWhatsAppFolder,
-        onDismiss = { createOpen = false },
-        onDraft = { createOpen = false; app.host.continueDraft() }.takeIf { remember { app.library.hasDraft() } },
-        onPhoto = { createOpen = false; app.host.createFromPhoto() },
-        onVideo = { createOpen = false; app.host.createFromVideo() },
-        onText = { createOpen = false; app.host.createTextSticker() },
-        onFindReply = { createOpen = false; onFindReply() },
-        onImport = { createOpen = false; app.host.importImages() },
-        onImportArchive = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importArchives() },
-        onWhatsAppFolder = { createOpen = false; onSelectTab(HomeTab.MINE); app.host.importPhoneFolder() },
-    )
     if (askAge) AgeGateDialog(onConfirm = { app.setAdult(true); askAge = false }, onDismiss = { askAge = false })
 }
 
