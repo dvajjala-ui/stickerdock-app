@@ -5,7 +5,7 @@ Started 2 Jan 2027 on the branch `feature/design-v2`. The owner asked for it: to
 
 The 2 Jan follow-up brings back a mixed Browse grid. Large stickers and packs alternate sides, with a row of equal tiles in between. Search stays equal.
 
-The next Discover pass puts the art closer together: 3 dp between tiles, 6 dp at the sides, and smaller topic circles. The pack and related-sticker grids use the same spacing. Those grids show still previews, and both the quick look and opened sticker follow Reduce motion. See the [editable grid spacing diagram](design/discover-grid-spacing.svg).
+The next Discover pass puts the art closer together: 3 dp between tiles, 6 dp at the sides, and smaller topic circles. The pack and related-sticker grids use the same spacing. Those grids show still previews, and both the quick look and opened sticker follow Reduce motion. Mine and Reply share the same compact tile styling. Reply's Send buttons sit directly under the artwork with a 48 dp touch target. See the [editable grid spacing diagram](design/discover-grid-spacing.svg).
 
 ## What was wrong, measured
 The owner's phone (S24 Ultra) is set to a larger display size: 360 x 780 dp instead of 384 wide.
@@ -37,8 +37,8 @@ Structure only, never their names, icons, colours or words.
 | Night | page `0B0B0C`, tile `18181A`, raised `1E1E21` and `26262A`, text `F5F5F6`, quiet text `9B9BA1` |
 | Day | page `FFFFFF`, tile `F3F3F5`, raised `E8E8EC`, text `111113`, quiet text `66666D` |
 | Mango | `FFAB2E` with `1F1200` on it. Only the one main action of a screen, and what is chosen at night. By day a chosen thing is ink: mango on white is under 3:1 |
-| Side margin, grid gap | Discover 6 dp, 3 dp. Library 12 dp, 6 dp |
-| Corners | Discover tile 8 dp, library tile 14 dp, card 18 dp, sheet 26 dp |
+| Side margin, grid gap | Discover, Mine and Reply 6 dp, 3 dp |
+| Corners | Compact tile 8 dp, card 18 dp, sheet 26 dp |
 | Discover sticker tile | At least 92 dp wide. 320 and 360 dp: 3 columns, 411: 4, 600: 6, 840: 8 |
 | Search | 40 dp high, 48 to touch |
 | Main button, round button | 48 dp |

@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,7 +48,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -64,14 +62,6 @@ import kotlinx.coroutines.CoroutineScope
 
 /** The side of a tile in a strip. It grows with the phone's font size like the words beside it. */
 private val StripTile = 92.dp
-
-internal val DiscoverGridMargin = 6.dp
-internal val DiscoverGridGap = 3.dp
-internal val DiscoverTileShape = RoundedCornerShape(Spacing.sm)
-internal val DiscoverArtInset = 2.dp
-
-@Composable
-internal fun discoverTileColor(): Color = lerp(MaterialTheme.colorScheme.background, MaterialTheme.sd.tile, 0.55f)
 
 /** The words of the wall; tests read them from here. */
 internal object WallText {
@@ -112,21 +102,18 @@ internal fun Modifier.glowing(color: Color?): Modifier =
 
 /** The wall's outline while it loads, in the shapes that will fill it. */
 @Composable
-internal fun BandPlaceholder(index: Int, columns: Int, mixed: Boolean, compact: Boolean = true) {
+internal fun BandPlaceholder(index: Int, columns: Int, mixed: Boolean) {
     val shape = if (mixed) WALL_PATTERN[index % WALL_PATTERN.size] else BlockShape.ROW
-    val quiet = if (compact) Modifier.clip(DiscoverTileShape).background(discoverTileColor())
-        else Modifier.clip(TileShape).background(MaterialTheme.sd.tile)
-    val margin = if (compact) DiscoverGridMargin else Spacing.md
-    val gap = if (compact) DiscoverGridGap else TileGap
-    if (!shape.big) WallRow(columns, margin, gap) { _, size -> Box(size.then(quiet)) }
+    val quiet = Modifier.clip(CompactTileShape).background(compactTileColor())
+    if (!shape.big) WallRow(columns) { _, size -> Box(size.then(quiet)) }
     else WallBand(shape, if (shape.left) 0 else columns - 2, columns) { repeat(1 + 2 * (columns - 2)) { Box(quiet) } }
 }
 
 /** Two rows high: its children as they are read, the one at [bigIndex] four times the size at its side. */
 @Composable
 private fun WallBand(shape: BlockShape, bigIndex: Int, columns: Int, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxWidth().padding(horizontal = DiscoverGridMargin)) { measurables, constraints ->
-        val gap = DiscoverGridGap.roundToPx()
+    Layout(content, Modifier.fillMaxWidth().padding(horizontal = CompactGridMargin)) { measurables, constraints ->
+        val gap = CompactGridGap.roundToPx()
         val width = constraints.maxWidth
         // Edges are rounded one by one, so the last column ends exactly where the rows above and below it do.
         fun x(column: Int) = (width + gap) * column / columns
@@ -145,8 +132,8 @@ private fun WallBand(shape: BlockShape, bigIndex: Int, columns: Int, content: @C
 
 /** [columns] equal squares beside each other, with the page's side margins. */
 @Composable
-internal fun WallRow(columns: Int, margin: Dp = DiscoverGridMargin, gap: Dp = DiscoverGridGap, tile: @Composable (Int, Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(gap)) {
+internal fun WallRow(columns: Int, tile: @Composable (Int, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = CompactGridMargin), horizontalArrangement = Arrangement.spacedBy(CompactGridGap)) {
         repeat(columns) { i -> Box(Modifier.weight(1f).aspectRatio(1f)) { tile(i, Modifier.fillMaxSize()) } }
     }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -131,6 +132,15 @@ object StickerGestures {
 internal val TileGap = 6.dp
 internal val TileShape = RoundedCornerShape(Radius.md)
 internal val TileMin = 92.dp
+
+internal val CompactGridMargin = 6.dp
+internal val CompactGridGap = 3.dp
+internal val CompactTileShape = RoundedCornerShape(Spacing.sm)
+internal val CompactArtInset = 2.dp
+internal val CompactPickDiameter = 56.dp
+
+@Composable
+internal fun compactTileColor(): Color = lerp(MaterialTheme.colorScheme.background, MaterialTheme.sd.tile, 0.55f)
 
 /** The padding of a sticker grid. What spans the whole row in it has margins of its own and takes [bleed] of [Spacing.md]. */
 internal fun gridPadding(bottom: Dp, top: Dp = 0.dp, side: Dp = Spacing.md) =
@@ -309,17 +319,17 @@ fun PackCard(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(Radius.lg)
+    val shape = RoundedCornerShape(Radius.sm)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        Modifier.fillMaxWidth().clip(shape).background(compactTileColor())
             .then(if (selected == true) Modifier.border(2.5.dp, MaterialTheme.sd.ink, shape) else Modifier)
             .combinedClickable(
                 onClickLabel = selected?.let(PackGestures::select) ?: PackGestures.OPEN,
                 onLongClickLabel = PackGestures.PICK_SEVERAL.takeIf { onLongClick != null },
                 hapticFeedbackEnabled = true, onClick = onClick, onLongClick = onLongClick)
             .semantics { if (selected != null) this.selected = selected }
-            .padding(Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            .padding(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(CompactGridMargin),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (selected != null) Box(
@@ -352,14 +362,13 @@ fun PackCard(
         }
         // Grey boxes after the last sticker read as pictures still loading (screen review, 9 Dec): the slots keep their
         // width so every card's thumbnails line up, but only real stickers get a box.
-        if (previews.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (previews.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(CompactGridGap)) {
             (0 until PACK_CARD_THUMBS).forEach { index ->
                 val item = previews.getOrNull(index)
                 if (item == null) Spacer(Modifier.weight(1f))
-                else Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(Radius.sm))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)) {
+                else Box(Modifier.weight(1f).aspectRatio(1f).clip(CompactTileShape)) {
                     // Decoration: the card already says the pack's name and size, five sticker names would be noise.
-                    AsyncImage(modelFor(item), null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
+                    AsyncImage(modelFor(item), null, Modifier.fillMaxSize().padding(CompactArtInset), contentScale = ContentScale.Fit)
                 }
             }
         }

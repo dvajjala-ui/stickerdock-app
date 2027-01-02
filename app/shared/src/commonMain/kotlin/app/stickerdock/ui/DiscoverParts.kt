@@ -474,7 +474,7 @@ internal fun categoryLabel(key: String): String =
 /** The square a sticker will fill, shown while its grid loads: never a blank screen, never a lone spinner. */
 @Composable
 internal fun StickerTilePlaceholder(modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(1f).clip(DiscoverTileShape).background(discoverTileColor()))
+    Box(modifier.aspectRatio(1f).clip(CompactTileShape).background(compactTileColor()))
 }
 
 /** A pack row's outline while the pack list loads. */
@@ -731,11 +731,11 @@ private fun PackThumb(app: AppModel, paths: List<String>?, index: Int, modifier:
  */
 @Composable
 internal fun PackHand(app: AppModel, pack: RemotePack?, modifier: Modifier, glow: Color, blurred: Boolean, note: String?, onHide: (() -> Unit)?, onOpen: () -> Unit) {
-    val surface = discoverTileColor()
-    if (pack == null) return Box(modifier.clip(DiscoverTileShape).background(surface))
+    val surface = compactTileColor()
+    if (pack == null) return Box(modifier.clip(CompactTileShape).background(surface))
     var menu by remember { mutableStateOf(false) }
     val thumbs = packThumbs(app, pack)
-    Column(modifier.clip(DiscoverTileShape).background(surface).glowing(glow)
+    Column(modifier.clip(CompactTileShape).background(surface).glowing(glow)
         .combinedClickable(role = Role.Button, onClickLabel = PackGestures.OPEN, onLongClickLabel = onHide?.let { HidePackText.HIDE },
             onLongClick = onHide?.let { { menu = true } }, onClick = onOpen)) {
         if (onHide != null) DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(HidePackText.HIDE) }, { menu = false; onHide() }) }
@@ -749,8 +749,8 @@ internal fun PackHand(app: AppModel, pack: RemotePack?, modifier: Modifier, glow
                         rotationZ = side * 9f
                         translationX = side * size.width * 0.42f
                         translationY = if (side == 0f) 0f else size.height * 0.06f
-                    }.shadow(if (side == 0f) 2.dp else 1.dp, DiscoverTileShape)
-                        .clip(DiscoverTileShape).background(if (isDarkSd()) MaterialTheme.sd.glow else MaterialTheme.colorScheme.surface).padding(2.dp),
+                    }.shadow(if (side == 0f) 2.dp else 1.dp, CompactTileShape)
+                        .clip(CompactTileShape).background(if (isDarkSd()) MaterialTheme.sd.glow else MaterialTheme.colorScheme.surface).padding(2.dp),
                 ) { PackThumb(app, thumbs, index, Modifier.fillMaxSize(), blurred) }
             }
         }

@@ -291,7 +291,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         // few of the wall play ([wallPlaying]), and none does with Reduce motion on.
         StickerTile(rememberArt(client.imageUrl(sticker.filePath), play = play && !reduceMotion), sticker.spokenName(),
             Modifier.fillMaxSize(), animated = sticker.animated, sound = sticker.hasSound, blurred = sticker.adult && !adult, square = false, glow = glow,
-            shape = DiscoverTileShape, tint = discoverTileColor(), artPadding = if (glow == null) DiscoverArtInset else Spacing.sm,
+            shape = CompactTileShape, tint = compactTileColor(), artPadding = if (glow == null) CompactArtInset else Spacing.sm,
             onClickLabel = StickerGestures.OPEN, onLongClickLabel = WallText.PEEK,
             onSave = { save(sticker) }, onClick = { open(sticker, row) },
             onLongClick = { gated(sticker) { ui.notePeeked(); peek = sticker to row } })
@@ -344,7 +344,7 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
         // Behind a sticker held up, the wall steps back. Android before 12 draws no blur; the dialog's shade is enough there.
         .then(if (peek != null) Modifier.blur(20.dp) else Modifier)) {
     LazyColumn(Modifier.fillMaxSize(), state = list,
-        contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current), verticalArrangement = Arrangement.spacedBy(DiscoverGridGap)) {
+        contentPadding = PaddingValues(bottom = Spacing.xl + LocalDockSpace.current), verticalArrangement = Arrangement.spacedBy(CompactGridGap)) {
         item(key = "header") {
             val side = Modifier.padding(horizontal = Spacing.md)
             Column {
@@ -496,7 +496,6 @@ fun DiscoverScreen(app: AppModel, modifier: Modifier, scope: CoroutineScope, onO
 private fun TopicCircles(app: AppModel, mine: StickerItem?, yours: Boolean, category: String?, packs: Boolean, loaded: Boolean,
                          onYours: () -> Unit, onPacks: () -> Unit, onTopic: (String) -> Unit) {
     val faces = app.discoverUi.topicFaces
-    val diameter = 56.dp
     val topics = DISCOVER_CATEGORIES.drop(1)
     val row = rememberLazyListState()
     val lead = if (mine == null) 1 else 2
@@ -515,15 +514,15 @@ private fun TopicCircles(app: AppModel, mine: StickerItem?, yours: Boolean, cate
     }
     LazyRow(Modifier.fillMaxWidth().padding(bottom = Spacing.xs), row, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
         if (mine != null) item(key = "yours") {
-            RoundPick(WallText.YOURS, yours, onPick = onYours, diameter = diameter) {
+            RoundPick(WallText.YOURS, yours, onPick = onYours, diameter = CompactPickDiameter) {
                 LiveSticker(app, mine, Modifier.fillMaxSize(), false, round = true)
             }
         }
         item(key = "packs") {
-            RoundPick(WallText.PACKS, packs, onPick = onPacks, diameter = diameter) { Icon(DockIcons.Library, null, Modifier.size(24.dp)) }
+            RoundPick(WallText.PACKS, packs, onPick = onPacks, diameter = CompactPickDiameter) { Icon(DockIcons.Library, null, Modifier.size(24.dp)) }
         }
         items(topics, key = { it.first!! }) { (key, word) ->
-            RoundPick(word, category == key, onPick = { onTopic(key!!) }, diameter = diameter) {
+            RoundPick(word, category == key, onPick = { onTopic(key!!) }, diameter = CompactPickDiameter) {
                 val face = faces[key]
                 if (face != null) AsyncImage(rememberArt(app.discover.imageUrl(face.filePath), play = false), null,
                     Modifier.fillMaxSize().padding(Spacing.xs), contentScale = ContentScale.Fit)

@@ -2,13 +2,13 @@ package app.stickerdock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -290,8 +290,8 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
     ) { inner ->
         // The bar for picking stands above the floating tabs and has already taken that space off the lists.
         val end = Spacing.xl + if (selecting || pickingPacks) 0.dp else LocalDockSpace.current
-        Column(Modifier.padding(inner).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs, top = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(inner).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 SearchPill(query, { query = it }, if (mode == LibraryMode.PACKS) "Search your packs" else "Search your stickers",
                     Modifier.weight(1f), onSearch = { focus.clearFocus() })
                 if (app.vaultOpen) TextButton({ app.vaultOpen = false }) { Text("Close vault") }
@@ -350,6 +350,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     StickerTile(
                         model = app.model(item), description = item.spokenName(packNames[item.id]), modifier = size, selected = picked,
                         favorite = item.favorite, animated = item.kind == StickerKind.ANIMATED, sound = item.id in soundMarks.stickers,
+                        shape = CompactTileShape, tint = compactTileColor(), artPadding = CompactArtInset,
                         onLike = if (selecting) null else ({ SendFirst.toggleFavorite(app, item) }),
                         onClickLabel = if (selecting) StickerGestures.select(picked) else StickerGestures.OPEN,
                         onLongClickLabel = if (selecting) null else StickerGestures.select(false),
@@ -367,21 +368,21 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     // While selecting, hold and drag across the grid to pick a run of stickers, like Gallery.
                     modifier = if (selecting) Modifier.dragToSelect(gridState, stickers.map { it.id }, selection, above) { selection = it }
                         else Modifier,
-                    state = gridState, contentPadding = gridPadding(end, top = Spacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(TileGap), verticalArrangement = Arrangement.spacedBy(TileGap),
+                    state = gridState, contentPadding = gridPadding(end, side = CompactGridMargin),
+                    horizontalArrangement = Arrangement.spacedBy(CompactGridGap), verticalArrangement = Arrangement.spacedBy(CompactGridGap),
                 ) {
                     if (showLately) item(span = { GridItemSpan(maxLineSpan) }, key = "lately") {
-                        Column(Modifier.bleed(Spacing.md)) {
+                        Column(Modifier.bleed(CompactGridMargin)) {
                             StripHead("Used lately")
-                            LazyRow(contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = CompactGridMargin), horizontalArrangement = Arrangement.spacedBy(CompactGridGap)) {
                                 items(lately, key = { it.id }) { tile(it, Modifier.size(STRIP_TILE)) }
                             }
                         }
                     }
                     if (showPacks) item(span = { GridItemSpan(maxLineSpan) }, key = "packs") {
-                        Column(Modifier.bleed(Spacing.md)) {
+                        Column(Modifier.bleed(CompactGridMargin)) {
                             StripHead("Packs", onClick = { mode = LibraryMode.PACKS })
-                            LazyRow(contentPadding = PaddingValues(horizontal = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = CompactGridMargin), horizontalArrangement = Arrangement.spacedBy(CompactGridMargin)) {
                                 items(packs.take(PACKS_IN_STRIP), key = { it.id }) { pack -> PackSquare(app, pack) { onOpenPack(pack.id) } }
                             }
                         }
@@ -408,6 +409,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     if (likedFromDiscover.isNotEmpty()) {
                         items(likedFromDiscover, key = { "liked-discover-${it.id}" }) { sticker ->
                             StickerTile(app.discover.imageUrl(sticker.filePath), sticker.spokenName(), favorite = true,
+                                shape = CompactTileShape, tint = compactTileColor(), artPadding = CompactArtInset,
                                 animated = sticker.animated, sound = sticker.hasSound, onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                                 onLike = { toggleRemoteLike(app, sticker) }, onClick = { onOpenRemoteSticker(sticker) },
                                 onLongClick = {
@@ -437,7 +439,7 @@ fun LibraryScreen(app: AppModel, modifier: Modifier, onOpenPack: (String) -> Uni
                     "Start a pack" to { newPack = true },
                     if (app.vaultOpen) null
                     else (if (host.canOpenWhatsAppFolder) "Bring in my WhatsApp stickers" else HomeText.FOLDER) to host::importPhoneFolder)
-                else -> LazyColumn(contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = end), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                else -> LazyColumn(contentPadding = gridPadding(end, side = CompactGridMargin), verticalArrangement = Arrangement.spacedBy(CompactGridMargin)) {
                     if (!pickingPacks) item(key = "list-head") {
                         ListHead(null, canSelect = true, onSelect = { packSelectMode = true }) {
                             TextButton({ newPack = true }, contentPadding = PaddingValues(horizontal = Spacing.sm),
@@ -591,12 +593,13 @@ private enum class PackView(val label: String) { LIKED("Liked packs"), WHATSAPP(
 /** The line over a list: what it is or how it is sorted, and Select at the end. It scrolls away with the list. */
 @Composable
 private fun ListHead(title: String?, canSelect: Boolean, onSelect: () -> Unit, options: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CompactGridMargin),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically) {
         if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
         options()
-        Spacer(Modifier.weight(1f))
         if (canSelect) TextButton(onSelect, contentPadding = PaddingValues(horizontal = Spacing.sm),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text("Select") }
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text("Select", maxLines = 1, softWrap = false) }
     }
 }
 
@@ -604,11 +607,12 @@ private fun ListHead(title: String?, canSelect: Boolean, onSelect: () -> Unit, o
 @Composable
 private fun PackSquare(app: AppModel, pack: PackInfo, onOpen: () -> Unit) {
     val previews = remember(pack.id, pack.dataVersion) { app.library.packPreview(pack.id).take(4) }
-    Column(Modifier.width(112.dp).clip(TileShape).clickable(role = Role.Button, onClickLabel = PackGestures.OPEN, onClick = onOpen)
+    Column(Modifier.width(112.dp).clip(CompactTileShape).clickable(role = Role.Button, onClickLabel = PackGestures.OPEN, onClick = onOpen)
         .semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Column(Modifier.size(112.dp).clip(TileShape).background(MaterialTheme.sd.tile).padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Column(Modifier.size(112.dp).clip(CompactTileShape).background(compactTileColor()).padding(CompactArtInset),
+            verticalArrangement = Arrangement.spacedBy(CompactGridGap)) {
             repeat(2) { row ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(CompactGridGap)) {
                     repeat(2) { column ->
                         Box(Modifier.weight(1f).fillMaxSize()) {
                             previews.getOrNull(row * 2 + column)?.let { AsyncImage(app.model(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }

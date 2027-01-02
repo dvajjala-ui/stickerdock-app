@@ -20,7 +20,7 @@ What the owner decided and what research settled. Screens may change; these stay
 - **A pack** shows its first five real stickers and its one action. With fewer, the rest stays empty: no grey boxes.
 - **A tap opens a sticker, a hold is a shortcut** (Discover: preview with named actions; Mine: pick several; elsewhere: share). Tapping reaches it all.
 - **On an opened sticker, a tap or a hold likes it** and only the heart takes a like away. One with a sound plays it on a tap. Send is right below.
-- **Sticker tiles** are at least 92 dp in the supported widths. Discover keeps 3 dp between tiles and 6 dp at the sides. The library keeps its 6 dp gap.
+- **Sticker tiles** are at least 92 dp in the supported widths. Discover, Mine and Reply keep 3 dp between tiles and 6 dp at the sides.
   Tiles are equal except for the big places on Discover. Wider screens make room for more columns.
 - **Mango marks the one main action** on a screen and what is chosen, nothing else. The pages are black or white; the stickers bring the colour.
 - **Like, Send, Save** stand in that order wherever a sticker is opened.

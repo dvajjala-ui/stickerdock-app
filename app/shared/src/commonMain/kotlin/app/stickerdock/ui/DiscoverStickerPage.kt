@@ -213,10 +213,10 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
         }
         LazyVerticalGrid(GridCells.Adaptive(TileMin), Modifier.widthIn(max = WallWidth).fillMaxSize(),
             state = grid,
-            contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current, side = DiscoverGridMargin),
-            horizontalArrangement = Arrangement.spacedBy(DiscoverGridGap), verticalArrangement = Arrangement.spacedBy(DiscoverGridGap)) {
+            contentPadding = gridPadding(Spacing.xl + LocalDockSpace.current, side = CompactGridMargin),
+            horizontalArrangement = Arrangement.spacedBy(CompactGridGap), verticalArrangement = Arrangement.spacedBy(CompactGridGap)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(Modifier.bleed(DiscoverGridMargin).padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(Modifier.bleed(CompactGridMargin).padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // Sideways there is no height for the actions under the sticker, and plenty of width beside it.
                     if (low) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                         picture()
@@ -253,7 +253,7 @@ private fun StickerPage(app: AppModel, stickerId: String, canSwipe: Boolean, onB
             if (more == null && !relatedFailed) items(placeholderCount, key = { "wait-$it" }) { StickerTilePlaceholder() }
             items(more.orEmpty(), key = { it.id }) { s ->
                 StickerTile(rememberArt(client.imageUrl(s.filePath), play = false), s.spokenName(), animated = s.animated, sound = s.hasSound,
-                    shape = DiscoverTileShape, tint = discoverTileColor(), artPadding = DiscoverArtInset,
+                    shape = CompactTileShape, tint = compactTileColor(), artPadding = CompactArtInset,
                     onClickLabel = StickerGestures.OPEN, onLongClickLabel = StickerGestures.SHARE,
                     onSave = { SendFirst.saveRemote(app, s, scope, snackbar) },
                     onClick = { ui.keep(s, more.orEmpty()); onOpenSticker(s) },

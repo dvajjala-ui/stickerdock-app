@@ -6,13 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,9 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -148,7 +145,7 @@ internal fun ReplyScreen(
     /** A message or a chat picture another app shared with StickerDock. */
     sharedInput: ReplyShare? = null,
     onSharedInputHandled: () -> Unit = {},
-) {
+) = BoxWithConstraints(modifier.fillMaxSize()) {
     var message by remember { mutableStateOf("") }
     /** What was read from a chat picture, to choose one line from. */
     var lines by remember { mutableStateOf(emptyList<String>()) }
@@ -234,14 +231,14 @@ internal fun ReplyScreen(
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(SLOW_LIBRARY_MS); slow = true }
 
-    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.coerceAtMost(ScreenWidth)
-    val columns = wallColumns(width.value, margin = Spacing.md, gap = TileGap)
+    val columns = wallColumns(maxWidth.value)
     val cards = remember(ready, columns) { ready.orEmpty().chunked(columns) }
     val list = rememberLazyListState()
     val playing by rememberPlayingCards(list, cards, HomeMotion.HERO)
     val side = Modifier.padding(horizontal = Spacing.md)
-    LazyColumn(modifier.fillMaxSize().imePadding(), list, contentPadding = PaddingValues(top = Spacing.sm, bottom = Spacing.xl + LocalDockSpace.current),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val gridSide = Modifier.padding(horizontal = CompactGridMargin)
+    LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl + LocalDockSpace.current),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         item("message") {
             Column(side, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 MessageBox(message, ::write, reading, onFind = ::find,
@@ -266,8 +263,9 @@ internal fun ReplyScreen(
         if (answer != null) {
             item("tones") { ToneRow(tone) { tone = it } }
             if (term.isNotEmpty() && matches.isNotEmpty()) item("results") {
-                Column(side, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    SectionRow(if (results.isEmpty()) "Closest matches" else "Your stickers", action = "Open all", onAction = { onLibrary(MineView.STICKERS) })
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    SectionRow(if (results.isEmpty()) "Closest matches" else "Your stickers", side,
+                        action = "Open all", onAction = { onLibrary(MineView.STICKERS) })
                     QuickStickerGrid(app, matches, columns = columns)
                 }
             } else if (term.isEmpty() || searched) item("suggestions") {
@@ -291,14 +289,14 @@ internal fun ReplyScreen(
                 HomeSection.HERO -> {
                     item("hero") { SectionRow(HomeText.HERO_TITLE, side) }
                     itemsIndexed(cards, key = { i, _ -> heroKey(i) }) { i, row ->
-                        HeroCards(app, row, i * columns, columns, playing, fresh = !greeted, side, onOpen = open)
+                        HeroCards(app, row, i * columns, columns, playing, fresh = !greeted, gridSide, onOpen = open)
                     }
                 }
-                HomeSection.WAITING -> if (slow) items(WAITING_ROWS) { BandPlaceholder(0, columns, mixed = false, compact = false) }
+                HomeSection.WAITING -> if (slow) items(WAITING_ROWS) { BandPlaceholder(0, columns, mixed = false) }
                 HomeSection.RESULTS -> {
                     if (matches.isNotEmpty()) {
                         if (results.isEmpty()) item("results-title") { SectionRow("Closest matches", side) }
-                        item("results") { QuickStickerGrid(app, matches, side, columns = columns) }
+                        item("results") { QuickStickerGrid(app, matches, columns = columns) }
                         if (app.discover.configured) item("discover-link") {
                             HomeLink(HomeText.moreInDiscover(term), null, { onDiscover(term) }, side)
                         }
@@ -323,7 +321,7 @@ internal fun ReplyScreen(
 private fun MessageBox(message: String, onMessage: (String) -> Unit, reading: Boolean, onFind: () -> Unit, onClear: (() -> Unit)?,
                        onExample: (() -> Unit)?, onPicture: (() -> Unit)?) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.sd.tile)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(compactTileColor())) {
         Row {
             BasicTextField(
                 message, onMessage, Modifier.weight(1f).semantics { contentDescription = ReplyText.FIELD }, enabled = !reading,
@@ -331,7 +329,7 @@ private fun MessageBox(message: String, onMessage: (String) -> Unit, reading: Bo
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onFind() }),
                 maxLines = 4,
                 decorationBox = { field ->
-                    Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = Spacing.lg, vertical = 14.dp)) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
                         if (message.isEmpty()) Text(if (reading) "Reading the picture…" else ReplyText.FIELD,
                             style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                         field()
@@ -342,23 +340,23 @@ private fun MessageBox(message: String, onMessage: (String) -> Unit, reading: Bo
                 Icon(Icons.Filled.Clear, ReplyText.CLEAR, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
             }
         }
-        FlowRow(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        FlowRow(Modifier.padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (onPicture != null) BoxTool(DockIcons.Picture, ReplyText.PICTURE, !reading, onPicture)
             if (onExample != null) BoxTool(null, ReplyText.EXAMPLE, !reading, onExample)
         }
-        Text(ReplyText.PRIVATE, Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md),
+        Text(ReplyText.PRIVATE, Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.sm),
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 
-/** A small button inside the box: drawn 36 dp high, 48 dp to touch. */
+/** A small button inside the box: drawn 32 dp high, 48 dp to touch. */
 @Composable
 private fun BoxTool(icon: ImageVector?, label: String, enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(Modifier.heightIn(min = 48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Row(Modifier.pressScale(interaction).heightIn(min = 36.dp).clip(RoundedCornerShape(Radius.pill)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.pressScale(interaction).heightIn(min = 32.dp).clip(RoundedCornerShape(Radius.pill)).background(MaterialTheme.sd.tile)
+            .padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CompactGridMargin)) {
             if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
@@ -371,7 +369,7 @@ private fun PickLine(lines: List<String>, modifier: Modifier, onPick: (String) -
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(ReplyText.PICK_LINE, style = MaterialTheme.typography.titleMedium)
         lines.forEach { line ->
-            Box(Modifier.fillMaxWidth().clip(TileShape).background(MaterialTheme.sd.tile).clickable(role = Role.Button) { onPick(line) }
+            Box(Modifier.fillMaxWidth().clip(CompactTileShape).background(compactTileColor()).clickable(role = Role.Button) { onPick(line) }
                 .heightIn(min = 48.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm), contentAlignment = Alignment.CenterStart) {
                 Text(line, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
@@ -384,7 +382,7 @@ private fun PickLine(lines: List<String>, modifier: Modifier, onPick: (String) -
 private fun ToneRow(tone: ReplyTone, onPick: (ReplyTone) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm)) {
         ReplyTone.entries.forEach { option ->
-            RoundPick(option.title, option == tone, onPick = { onPick(option) }) {
+            RoundPick(option.title, option == tone, onPick = { onPick(option) }, diameter = CompactPickDiameter) {
                 Image(painterResource(when (option) {
                     ReplyTone.PLAYFUL -> Res.drawable.reply_playful
                     ReplyTone.WARM -> Res.drawable.reply_warm
@@ -409,21 +407,22 @@ private fun Suggestions(app: AppModel, tone: ReplyTone, intent: ReplyIntent?, co
                 byWord.indices.sumOf { index ->
                     if (sticker.id !in byWord[index]) 0 else if (words[index] in intentWords) 4 else 2
                 } + if (sticker.favorite) 1 else 0
-            }.take(columns * SUGGESTED_ROWS)
+            }
         }
     }.collectAsState(initial = null)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val stickers = suggestions
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionRow(if (intent != null) "Suggested stickers" else "${tone.title} stickers")
+    val stickers = suggestions?.take(columns * SUGGESTED_ROWS)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        SectionRow(if (intent != null) "Suggested stickers" else "${tone.title} stickers", modifier)
         when {
             stickers == null -> Unit
             stickers.isEmpty() -> {
-                Text(if (intent == null) "No ${tone.title.lowercase()} stickers in your library yet." else "No close matches in your stickers yet.", color = muted)
-                OutlinedButton(onBrowse, Modifier.heightIn(min = 48.dp)) { Text(if (app.discover.configured) "Browse Discover" else "Open your stickers") }
+                Text(if (intent == null) "No ${tone.title.lowercase()} stickers in your library yet." else "No close matches in your stickers yet.",
+                    modifier, color = muted)
+                OutlinedButton(onBrowse, modifier.heightIn(min = 48.dp)) { Text(if (app.discover.configured) "Browse Discover" else "Open your stickers") }
             }
             else -> {
-                if (intent == null) Text(ReplyText.NO_MATCH, style = MaterialTheme.typography.bodySmall, color = muted)
+                if (intent == null) Text(ReplyText.NO_MATCH, modifier, style = MaterialTheme.typography.bodySmall, color = muted)
                 QuickStickerGrid(app, stickers, columns = columns)
             }
         }
@@ -433,9 +432,9 @@ private fun Suggestions(app: AppModel, tone: ReplyTone, intent: ReplyIntent?, co
 /** Words to send along, for who would rather type. */
 @Composable
 private fun ReplyWords(words: String, modifier: Modifier, onCopy: () -> Unit) {
-    Row(modifier.fillMaxWidth().clip(TileShape).background(MaterialTheme.sd.tile).padding(start = Spacing.lg, end = Spacing.xs),
+    Row(modifier.fillMaxWidth().clip(CompactTileShape).background(compactTileColor()).padding(start = Spacing.md, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(words, Modifier.weight(1f).padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+        Text(words, Modifier.weight(1f).padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
         TextButton(onCopy, Modifier.heightIn(min = 48.dp)) { Text(ReplyText.COPY, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
@@ -444,8 +443,8 @@ private fun ReplyWords(words: String, modifier: Modifier, onCopy: () -> Unit) {
 @Composable
 private fun StartCard(app: AppModel, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.sd.tile)
-            .padding(Spacing.lg),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(compactTileColor())
+            .padding(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         // Sideways there is no height to spare for it.
@@ -491,8 +490,8 @@ internal object HomeText {
 
 @Composable
 private fun NoResults(term: String, discover: Boolean, onDiscover: () -> Unit, clear: String, onClear: () -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(MaterialTheme.colorScheme.surfaceContainerLow)
-        .padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(compactTileColor())
+        .padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Nothing for “$term” yet", style = MaterialTheme.typography.titleMedium)
         Text(HomeText.NO_RESULTS,
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -508,7 +507,7 @@ private fun NoResults(term: String, discover: Boolean, onDiscover: () -> Unit, c
 @Composable
 private fun HomeLink(title: String, description: String?, onClick: () -> Unit, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.md)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.sm)).background(compactTileColor())
             .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -529,19 +528,19 @@ private fun HomeLink(title: String, description: String?, onClick: () -> Unit, m
  * Lays out in rows, so it can sit in a LazyColumn.
  */
 @Composable
-internal fun QuickStickerGrid(app: AppModel, stickers: List<StickerItem>, modifier: Modifier = Modifier, columns: Int,
+private fun QuickStickerGrid(app: AppModel, stickers: List<StickerItem>, columns: Int,
                               /** How many moving ones play at once; the rest show their first frame. */
                               playing: Int = HomeMotion.GRID) {
     val open = rememberStickerOpener(app)
     val live = remember(stickers, playing) { playingIds(stickers, playing) }
-    val fill = MaterialTheme.sd.tile
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(TileGap)) {
+    val fill = compactTileColor()
+    Column(verticalArrangement = Arrangement.spacedBy(CompactGridGap)) {
         stickers.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                row.forEach { sticker ->
-                    HomeSticker(app, sticker, Modifier.weight(1f).aspectRatio(1f), sticker.id in live, fill, shape = TileShape) { open(sticker.id) }
+            WallRow(columns) { index, size ->
+                row.getOrNull(index)?.let { sticker ->
+                    HomeSticker(app, sticker, size, sticker.id in live, fill, inset = CompactArtInset,
+                        shape = CompactTileShape) { open(sticker.id) }
                 }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

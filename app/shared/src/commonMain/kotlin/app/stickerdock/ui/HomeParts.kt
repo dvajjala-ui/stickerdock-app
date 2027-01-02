@@ -137,10 +137,12 @@ internal fun HomeSticker(
 @Composable
 internal fun HeroCards(app: AppModel, stickers: List<StickerItem>, first: Int, columns: Int, playing: Set<String>, fresh: Boolean,
                        modifier: Modifier = Modifier, onOpen: (String) -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+    val surface = compactTileColor()
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CompactGridGap)) {
         stickers.forEachIndexed { i, sticker ->
-            Column(Modifier.weight(1f).popIn(first + i, fresh).clip(TileShape).background(MaterialTheme.sd.tile)) {
-                HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing, inset = 6.dp, shape = TileShape) { onOpen(sticker.id) }
+            Column(Modifier.weight(1f).popIn(first + i, fresh)) {
+                HomeSticker(app, sticker, Modifier.fillMaxWidth().aspectRatio(1f), sticker.id in playing,
+                    fill = surface, inset = CompactArtInset, shape = CompactTileShape) { onOpen(sticker.id) }
                 SendButton(spokenName(app, sticker), Modifier.fillMaxWidth()) { SendFirst.sendLocal(app, sticker.id) }
             }
         }
@@ -170,10 +172,10 @@ internal fun MoodRail(app: AppModel, moods: List<Pair<String, String>>, faces: M
     val row = rememberLazyListState()
     val moving = remember(faces) { faces.orEmpty().filterValues { it.kind == StickerKind.ANIMATED }.keys }
     val playing by rememberPlaying(row, moving, HomeMotion.MOODS)
-    LazyRow(Modifier.fillMaxWidth(), row, contentPadding = PaddingValues(horizontal = Spacing.md)) {
+    LazyRow(Modifier.fillMaxWidth(), row, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
         itemsIndexed(moods, key = { _, it -> it.second }) { index, (emoji, word) ->
             val on = word == selected
-            RoundPick(word, on, Modifier.popIn(index, fresh), { onPick(word) }) {
+            RoundPick(word, on, Modifier.popIn(index, fresh), { onPick(word) }, diameter = CompactPickDiameter) {
                 val face = faces?.get(word)
                 if (face != null) LiveSticker(app, face, Modifier.fillMaxSize(), word in playing, round = true)
                 else if (faces != null) RoundSign(emoji)

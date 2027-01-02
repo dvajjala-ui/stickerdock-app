@@ -1,6 +1,5 @@
 package app.stickerdock.ui
 
-import androidx.compose.ui.unit.Dp
 import app.stickerdock.discover.RemotePack
 import app.stickerdock.discover.RemoteSticker
 
@@ -25,8 +24,9 @@ private const val MAX_WALL_COLUMNS = 8
 private const val FEATURED_STICKERS = 5
 
 /** As many tiles of at least [TileMin] as fit beside each other: a wider screen shows more stickers, never bigger ones. */
-internal fun wallColumns(widthDp: Float, margin: Dp = DiscoverGridMargin, gap: Dp = DiscoverGridGap): Int =
-    ((widthDp - 2 * margin.value + gap.value) / (TileMin + gap).value).toInt().coerceIn(WALL_COLUMNS, MAX_WALL_COLUMNS)
+internal fun wallColumns(widthDp: Float): Int =
+    ((widthDp - 2 * CompactGridMargin.value + CompactGridGap.value) / (TileMin + CompactGridGap).value)
+        .toInt().coerceIn(WALL_COLUMNS, MAX_WALL_COLUMNS)
 
 /** The wall's rhythm: a big sticker, a pack, each time on the other side, with a plain row to rest the eye in between. */
 internal val WALL_PATTERN = listOf(BlockShape.BIG_LEFT, BlockShape.ROW, BlockShape.PACK_RIGHT, BlockShape.ROW,
