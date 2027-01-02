@@ -71,15 +71,20 @@ class DiscoverUiTest {
         assertTrue(requests.isEmpty(), "history never touches the network")
     }
 
-    @Test fun aListIsKeptWhileItsFiltersStayTheSame() {
+    @Test fun theLastFewListsAreKeptByTheirFilters() {
         val ui = ui()
         var made = 0
         fun make() = FeedPager<RemoteSticker>(10, { it.id }) { _, _ -> emptyList() }.also { made++ }
-        val first = ui.stickerPager(listOf(null, "ALL", "", false), ::make)
-        assertSame(first, ui.stickerPager(listOf(null, "ALL", "", false), ::make), "back from a pack page: the same list, the same place")
-        assertNotSame(first, ui.stickerPager(listOf("office", "ALL", "", false), ::make))
-        assertNotSame(first, ui.stickerPager(listOf(null, "ALL", "", false), ::make), "only the current list is kept")
-        assertEquals(3, made)
+        fun list(topic: String?) = ui.stickerPager(listOf(topic, "ALL", "", false), ::make)
+        val all = list(null)
+        assertSame(all, list(null), "back from a pack page: the same list, the same place")
+        val office = list("office")
+        assertNotSame(all, office)
+        assertSame(all, list(null), "one topic on and off again: everything is still there")
+        listOf("memes", "funny", "hinglish").forEach { list(it) }
+        assertSame(all, list(null), "four lists are kept")
+        assertNotSame(office, list("office"), "the one looked at longest ago is let go")
+        assertEquals(6, made)
     }
 
     @Test fun seenPacksAndStickersOpenTheirPagesWithoutAFetch() {
